@@ -76,6 +76,7 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
                 val request = ImageRequest.Builder(context)
                     .data(uri.toString())
                     .allowHardware(false) // Software bitmap required for RemoteViews/Notification
+                    .size(512) // Notification and lock screen art never need the full-size image
                     .build()
                 val result = (imageLoader.execute(request) as? SuccessResult)?.drawable
                 val bitmap = (result as? BitmapDrawable)?.bitmap
@@ -120,9 +121,9 @@ class MusicService : MediaSessionService() {
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        try {
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
-        } catch (e: Exception) { e.logIgnored("MusicService") }
+        // No thread priority change here: this is the main thread, and ExoPlayer already runs its
+        // playback on its own audio-priority threads. Raising the main thread only made it
+        // compete with the UI.
 
         AudioFxManager.init(applicationContext)
         AutoEqManager.init(applicationContext)

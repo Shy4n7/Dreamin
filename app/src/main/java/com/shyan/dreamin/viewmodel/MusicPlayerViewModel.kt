@@ -55,11 +55,22 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONObject
 
+private val VM_RE_1 = Regex("[^a-z0-9]")
+private val VM_RE_2 = Regex("(?i)\\b(tamil|telugu|hindi|malayalam|kannada|punjabi|english)\\b")
+private val VM_RE_3 = Regex("""\s*[\(\[].*?[\)\]]""")
+
+/** Returns this same list when no song needs the new poster, so callers can skip rebuilding state. */
+private fun List<Song>.withPoster(songId: String, poster: String): List<Song> {
+    if (none { it.id == songId && it.artworkUrl != poster }) return this
+    return map { if (it.id == songId && it.artworkUrl != poster) it.copy(artworkUrl = poster) else it }
+}
+
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class MusicPlayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val MAX_LISTEN_TICK_MS = 3_000L
+        const val SERVICE_CONNECT_DELAY_MS = 250L
         const val PAUSED_POLL_EXTRA_DELAY_MS = 400L
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
@@ -159,7 +170,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     init {
-        clearAllCaches()
         // Fire-and-forget warmup so the server is ready before onboarding completes
         viewModelScope.launch(Dispatchers.IO) { runCatching { api.health() } }
         // Full-file prefetch was removed; drop files an older build left behind.
@@ -204,7 +214,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
         }
 
-        connectToService()
+        // Connecting binds MusicService, which builds ExoPlayer and the session. Doing that in the
+        // same frames as the first screen made startup stutter, so it starts a moment later
+        // (playing a song before then connects immediately).
+        viewModelScope.launch {
+            delay(SERVICE_CONNECT_DELAY_MS)
+            connectToService()
+        }
         loadChart()
 
         // Priority 2: Run all database warmups in parallel child coroutines on IO
@@ -251,17 +267,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 // Throttle background poster resolution for top 5 recently played after initial render settles
                 delay(3000L)
                 songs.take(5).forEach { song ->
-                    launch(Dispatchers.IO) {
-                        try {
-                            if (song.artworkUrl.isBlank() || song.artworkUrl.contains("default") || com.shyan.dreamin.data.service.OfficialArtworkService.getCachedPoster(song) == null) {
-                                val poster = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song)
-                                if (!poster.isNullOrBlank() && poster != song.artworkUrl) {
-                                    updateSongArtworkAcrossApp(song.id, poster)
-                                    historyRepo.updateArtwork(song.id, poster)
-                                }
-                            }
-                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                    }
+                    launch(Dispatchers.IO) { applyOfficialPoster(song, persistToHistory = true) }
                 }
             }
         }
@@ -274,17 +280,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 // Throttle background poster resolution for top 5 top songs after initial render settles
                 delay(4000L)
                 songs.take(5).forEach { song ->
-                    launch(Dispatchers.IO) {
-                        try {
-                            if (song.artworkUrl.isBlank() || song.artworkUrl.contains("default") || com.shyan.dreamin.data.service.OfficialArtworkService.getCachedPoster(song) == null) {
-                                val poster = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song)
-                                if (!poster.isNullOrBlank() && poster != song.artworkUrl) {
-                                    updateSongArtworkAcrossApp(song.id, poster)
-                                    historyRepo.updateArtwork(song.id, poster)
-                                }
-                            }
-                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                    }
+                    launch(Dispatchers.IO) { applyOfficialPoster(song, persistToHistory = true) }
                 }
             }
         }
@@ -726,10 +722,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         // 4. Substring & artist overlap check against existing songs
         val targetArtistsNormalized = track.artist.lowercase()
             .split(",", "&", "feat.", "ft.", "/", ";")
-            .map { it.replace(Regex("[^a-z0-9]"), "").trim() }
+            .map { it.replace(VM_RE_1, "").trim() }
             .filter { it.length >= 2 }
 
-        val targetBaseKey = baseKey.replace(Regex("[^a-z0-9]"), "")
+        val targetBaseKey = baseKey.replace(VM_RE_1, "")
         if (targetBaseKey.length >= 4) {
             val existsWithArtist = existingSongs.any { s ->
                 val sKey = com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(s.displayTitle)
@@ -738,7 +734,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     com.shyan.dreamin.data.recommendation.IntelliMatchEngine.jaroWinkler(sKey, targetBaseKey) >= 0.85
                 if (!titleMatches) return@any false
 
-                val sArtistNorm = s.artist.lowercase().replace(Regex("[^a-z0-9]"), "")
+                val sArtistNorm = s.artist.lowercase().replace(VM_RE_1, "")
                 targetArtistsNormalized.isEmpty() || targetArtistsNormalized.any { sArtistNorm.contains(it) || it.contains(sArtistNorm) }
             }
             if (existsWithArtist) return true
@@ -860,7 +856,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val rawArtist = track.artist
 
         // 1. Language Detection from track title
-        val langRegex = Regex("(?i)\\b(tamil|telugu|hindi|malayalam|kannada|punjabi|english)\\b")
+        val langRegex = VM_RE_2
         val trackLangMatch = langRegex.find(rawTitle)
         val targetLang = trackLangMatch?.value?.lowercase() ?: playlistLanguage.ifBlank { "tamil" }
 
@@ -872,8 +868,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         try {
             val cached = importMatchDao.getMatch(signature)
             if (cached != null) {
-                val cachedTitleClean = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(cached.songTitle).first.lowercase().replace(Regex("[^a-z0-9]"), "")
-                val targetTitleClean = cleanBaseTitle.lowercase().replace(Regex("[^a-z0-9]"), "")
+                val cachedTitleClean = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(cached.songTitle).first.lowercase().replace(VM_RE_1, "")
+                val targetTitleClean = cleanBaseTitle.lowercase().replace(VM_RE_1, "")
                 val sim = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.jaroWinkler(cachedTitleClean, targetTitleClean)
                 val isSimilar = sim >= 0.60 ||
                     (cachedTitleClean.length >= 4 && targetTitleClean.contains(cachedTitleClean)) ||
@@ -1122,6 +1118,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun connectToService() {
         if (controller?.isConnected == true) return
+        // A connection is already on its way; starting another would cancel it.
+        if (controllerFuture?.isDone == false) return
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
 
@@ -1399,12 +1397,29 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val backgroundSyncDispatcher = Dispatchers.IO.limitedParallelism(2)
     private var lastPrefetchedTrackId: String? = null
 
+    private var positionPollerJob: Job? = null
+
+    @Volatile
+    private var appVisible = true
+
+    /** Called from the activity: the progress bar only needs fast updates while it can be seen. */
+    fun setAppVisible(visible: Boolean) {
+        appVisible = visible
+    }
+
     private fun startPositionPoller() {
+        // Reconnecting used to start another poller on top of the old one.
+        positionPollerJob?.cancel()
         val powerManager = getApplication<Application>().getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-        viewModelScope.launch {
+        positionPollerJob = viewModelScope.launch {
             while (isActive) {
                 val isScreenOn = powerManager?.isInteractive ?: true
-                val pollDelay = if (isScreenOn) 100L else 2500L
+                // Listen time is still counted while hidden, so stay under MAX_LISTEN_TICK_MS.
+                val pollDelay = when {
+                    !isScreenOn -> 2500L
+                    !appVisible -> 1000L
+                    else -> 100L
+                }
                 delay(pollDelay)
                 val c = controller ?: continue
                 if (!c.isPlaying) {
@@ -1446,7 +1461,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 if (song.id.startsWith("yt_")) return@forEach
                 launch(Dispatchers.IO) {
                     try {
-                        val official = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song)
+                        val official = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song, background = true)
                         if (!official.isNullOrBlank() && official != song.artworkUrl) {
                             updateSongArtworkAcrossApp(song.id, official)
                         }
@@ -1617,7 +1632,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     connectToService()
                     kotlinx.coroutines.withTimeoutOrNull(3000L) {
                         while (isActive && (controller == null || controller?.isConnected == false)) {
-                            val futureVal = runCatching { controllerFuture?.get() }.getOrNull()
+                            // get() blocks the calling thread (the main thread here) until the
+                            // service answers, so only read the future once it has finished.
+                            val pending = controllerFuture
+                            val futureVal = if (pending != null && pending.isDone) {
+                                runCatching { pending.get() }.getOrNull()
+                            } else null
                             if (futureVal != null && futureVal.isConnected) {
                                 controller = futureVal
                                 if (!isListenerAttached) {
@@ -1674,20 +1694,25 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         _uiState.update { state ->
-            fun shouldUpdate(s: Song?): Boolean = s != null && s.id == songId
+            val newCurrentSong = state.currentSong?.takeIf { it.id == songId && it.artworkUrl != officialPoster }
+                ?.copy(artworkUrl = officialPoster) ?: state.currentSong
+            val newQueue = state.queue.withPoster(songId, officialPoster)
+            val newTrending = state.trendingCharts.withPoster(songId, officialPoster)
+            val newRecs = state.recommendations.withPoster(songId, officialPoster)
+            val newSearchResults = state.searchResults.withPoster(songId, officialPoster)
+            val newRecentlyPlayed = state.recentlyPlayed.withPoster(songId, officialPoster)
+            val newTopSongs = state.topSongs.withPoster(songId, officialPoster)
+            val newOpenPlaylistSongs = state.openPlaylistSongs.withPoster(songId, officialPoster)
+            val newFavorites = state.favorites.withPoster(songId, officialPoster)
 
-            val newCurrentSong = if (shouldUpdate(state.currentSong)) {
-                state.currentSong!!.copy(artworkUrl = officialPoster)
-            } else state.currentSong
-
-            val newQueue = state.queue.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newTrending = state.trendingCharts.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newRecs = state.recommendations.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newSearchResults = state.searchResults.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newRecentlyPlayed = state.recentlyPlayed.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newTopSongs = state.topSongs.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newOpenPlaylistSongs = state.openPlaylistSongs.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
-            val newFavorites = state.favorites.map { if (shouldUpdate(it)) it.copy(artworkUrl = officialPoster) else it }
+            // Most songs are in only one or two of these lists. When nothing changed, hand back
+            // the same state so no new state object is built and nothing recomposes.
+            if (newCurrentSong === state.currentSong && newQueue === state.queue &&
+                newTrending === state.trendingCharts && newRecs === state.recommendations &&
+                newSearchResults === state.searchResults && newRecentlyPlayed === state.recentlyPlayed &&
+                newTopSongs === state.topSongs && newOpenPlaylistSongs === state.openPlaylistSongs &&
+                newFavorites === state.favorites
+            ) return@update state
 
             state.copy(
                 currentSong = newCurrentSong,
@@ -2370,13 +2395,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun refreshData() {
         android.util.Log.d("MusicVM", "Refreshing all data...")
-        clearAllCaches()
+        refreshCaches()
+        // The Room collectors (history, favorites, playlists, downloads) are live flows that
+        // were started once in init. Starting them again here only stacked duplicate collectors.
         loadChart(forceRefresh = true)
-        loadRecentlyPlayed()
-        loadTopSongs()
-        loadFavorites()
-        loadPlaylists()
-        loadDownloads()
         _uiState.value.currentSong?.let { fetchRecommendations(it.id) }
     }
 
@@ -2411,7 +2433,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun loadChart(forceRefresh: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            val cached = userPrefs.cachedChart.first()
+            val cached = userPrefs.loadCachedChart()
             val hasStaleJunk = cached.any { it.title.contains("Scooty", ignoreCase = true) || it.title.contains("Don'u", ignoreCase = true) }
             val hasValidCache = cached.isNotEmpty() && !hasStaleJunk && cached.any { it.artist.isNotBlank() }
 
@@ -2434,7 +2456,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val deferredSearches = pairs.take(20).map { (t, a) ->
                     async {
                         chartSemaphore.withPermit {
-                            val cleanT = t.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
+                            val cleanT = t.replace(VM_RE_3, "").trim()
                             val firstArtist = a.split(",").firstOrNull()?.split("&")?.firstOrNull()?.trim() ?: ""
                             catalog.searchOnDevice("$cleanT $firstArtist", limit = 1, targetLanguage = "tamil")
                         }
@@ -2460,20 +2482,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update { it.copy(trendingCharts = finalTrending, isLoadingChart = false) }
                 userPrefs.saveChartCache(finalTrending)
                 // Proactively resolve official movie posters for top 6 charts throttled
-                val posterSemaphore = Semaphore(2)
                 finalTrending.take(6).forEach { chartSong ->
-                    launch(Dispatchers.IO) {
-                        try {
-                            posterSemaphore.withPermit {
-                                if (chartSong.artworkUrl.isBlank() || chartSong.artworkUrl.contains("default") || com.shyan.dreamin.data.service.OfficialArtworkService.getCachedPoster(chartSong) == null) {
-                                    val poster = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(chartSong)
-                                    if (!poster.isNullOrBlank()) {
-                                        updateSongArtworkAcrossApp(chartSong.id, poster)
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                    }
+                    launch(Dispatchers.IO) { applyOfficialPoster(chartSong) }
                 }
             } else {
                 _uiState.update { it.copy(isLoadingChart = false) }
@@ -2481,16 +2491,46 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun clearAllCaches() {
+    /**
+     * Pull to refresh only needs fresh radio results and stream links. Posters and palettes are
+     * kept (they are expensive to rebuild and do not go stale); songs whose cover lookup failed
+     * recently get another chance.
+     */
+    private fun refreshCaches() {
         com.shyan.dreamin.data.repository.CatalogRepository.clearRadioCache()
         com.shyan.dreamin.data.service.AudioStreamResolver.clearCache()
-        com.shyan.dreamin.data.service.OfficialArtworkService.clearCache()
-        com.shyan.dreamin.data.service.PaletteMemoryCache.clearCache()
+        com.shyan.dreamin.data.service.OfficialArtworkService.forgetMisses()
     }
+
+    /**
+     * Gives [song] its official poster: uses the saved one when there is one, otherwise looks it up
+     * in the background. The result is pushed to every list that shows the song.
+     */
+    private suspend fun applyOfficialPoster(song: Song, persistToHistory: Boolean = false) {
+        try {
+            com.shyan.dreamin.data.service.OfficialArtworkService.awaitRestored()
+            val cached = com.shyan.dreamin.data.service.OfficialArtworkService.getCachedPoster(song)
+            val poster = when {
+                !cached.isNullOrBlank() -> cached
+                song.artworkUrl.isBlank() || song.artworkUrl.contains("default") || cached == null ->
+                    com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song, background = true)
+                else -> null
+            }
+            if (!poster.isNullOrBlank() && poster != song.artworkUrl) {
+                updateSongArtworkAcrossApp(song.id, poster)
+                if (persistToHistory) historyRepo.updateArtwork(song.id, poster)
+            }
+        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
+    }
+
+    private var recommendationsJob: Job? = null
 
     private fun fetchRecommendations(songId: String) {
         val seedTitle = _uiState.value.currentSong?.artist
-        viewModelScope.launch(Dispatchers.IO) {
+        // A newer song makes the old lookup pointless, so stop it instead of letting it keep
+        // the network busy while the next song starts.
+        recommendationsJob?.cancel()
+        recommendationsJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val currentSong = _uiState.value.currentSong ?: return@launch
                 val primaryArtist = primaryArtistOf(currentSong.artist)
@@ -2507,16 +2547,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
                 _uiState.update { it.copy(recommendations = finalRecs, recommendationSeedTitle = seedTitle) }
                 finalRecs.forEach { recSong ->
-                    launch(Dispatchers.IO) {
-                        try {
-                            if (recSong.artworkUrl.isBlank() || recSong.artworkUrl.contains("default") || com.shyan.dreamin.data.service.OfficialArtworkService.getCachedPoster(recSong) == null) {
-                                val poster = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(recSong)
-                                if (!poster.isNullOrBlank()) {
-                                    updateSongArtworkAcrossApp(recSong.id, poster)
-                                }
-                            }
-                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                    }
+                    launch(Dispatchers.IO) { applyOfficialPoster(recSong) }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("MusicVM", "fetchRecommendations failed: ${e.message}")

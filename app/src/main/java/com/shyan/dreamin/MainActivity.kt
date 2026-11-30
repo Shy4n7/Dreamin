@@ -8,7 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import com.shyan.dreamin.data.local.AppDatabase
 import com.shyan.dreamin.ui.screens.MusicPlayerScreen
 import com.shyan.dreamin.ui.theme.ResonanceTheme
@@ -16,6 +20,9 @@ import com.shyan.dreamin.ui.theme.ResonanceTheme
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
 class MainActivity : ComponentActivity() {
+    // Same activity-scoped instance that MusicPlayerScreen gets from viewModel().
+    private val playerViewModel: MusicPlayerViewModel by viewModels()
+
     private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,10 +32,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Fast-path splash screen condition: holds for at most 300ms while Room DB and DataStore warm up in background
+        // Keep the splash until the saved name is known (so the first frame is the real screen, not
+        // a blank placeholder), but never longer than SPLASH_MAX_MS.
         splashScreen.setKeepOnScreenCondition {
-            System.currentTimeMillis() - startTime < 220L
+            playerViewModel.uiState.value.userName == null &&
+                System.currentTimeMillis() - startTime < SPLASH_MAX_MS
         }
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> playerViewModel.setAppVisible(true)
+                Lifecycle.Event.ON_STOP -> playerViewModel.setAppVisible(false)
+                else -> Unit
+            }
+        })
 
         // Enforce 120Hz / highest refresh rate on device displays for buttery smooth scrolls
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -60,5 +76,9 @@ class MainActivity : ComponentActivity() {
                 MusicPlayerScreen()
             }
         }
+    }
+
+    private companion object {
+        const val SPLASH_MAX_MS = 700L
     }
 }

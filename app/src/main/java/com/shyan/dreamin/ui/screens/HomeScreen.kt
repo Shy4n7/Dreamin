@@ -560,7 +560,26 @@ fun DreaminSearchBar(
     val colors = LocalDreaminColors.current
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
-    val showRecents = showBackButton && isFocused && query.isEmpty() && recentSearches.isNotEmpty()
+    // The field edits its own copy of the text so every key shows up on the same frame. The
+    // ViewModel (which also computes spelling suggestions and starts the search) hears about it
+    // a few milliseconds later, once typing pauses.
+    var text by remember { mutableStateOf(query) }
+    var lastPushed by remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        // Changed from outside (a recent search was tapped, search was cleared elsewhere).
+        if (query != lastPushed) {
+            text = query
+            lastPushed = query
+        }
+    }
+    LaunchedEffect(text) {
+        if (text != lastPushed) {
+            if (text.isNotEmpty()) kotlinx.coroutines.delay(80)
+            lastPushed = text
+            onQueryChange(text)
+        }
+    }
+    val showRecents = showBackButton && isFocused && text.isEmpty() && recentSearches.isNotEmpty()
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -616,8 +635,8 @@ fun DreaminSearchBar(
 
     Column {
         OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
+            value = text,
+            onValueChange = { text = it },
             interactionSource = interactionSource,
             modifier = Modifier
                 .fillMaxWidth()
@@ -696,7 +715,7 @@ fun DreaminSearchBar(
             },
             trailingIcon = {
                 AnimatedVisibility(
-                    visible = showBackButton || isFocused || query.isNotEmpty(),
+                    visible = showBackButton || isFocused || text.isNotEmpty(),
                     enter = scaleIn(DreaminMotion.bouncy()) + fadeIn(tween(DreaminMotion.DurationShort)),
                     exit = scaleOut(tween(DreaminMotion.DurationShort)) + fadeOut(tween(DreaminMotion.DurationShort))
                 ) {
@@ -707,6 +726,8 @@ fun DreaminSearchBar(
                             isFocused = false
                             keyboard?.hide()
                             focusManager.clearFocus()
+                            text = ""
+                            lastPushed = ""
                             onQueryChange("")
                             onClear()
                             onBack()
