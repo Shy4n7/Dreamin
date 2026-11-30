@@ -372,7 +372,7 @@ fun MiniPlayer(
                             animatedAura.copy(alpha = 0.04f),
                             Color.Transparent
                         ),
-                        center = center,
+                        center = Offset(size.width / 2f, size.height / 2f),
                         radius = 200.dp.toPx()
                     )
                     onDrawBehind {

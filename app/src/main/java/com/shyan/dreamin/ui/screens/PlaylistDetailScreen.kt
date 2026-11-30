@@ -216,7 +216,8 @@ fun PlaylistDetailScreen(
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val itemHeightPx = remember { mutableFloatStateOf(with(LocalDensity.current) { 70.dp.toPx() }) }
+    val defaultRowHeightPx = with(LocalDensity.current) { 70.dp.toPx() }
+    val itemHeightPx = remember { mutableFloatStateOf(defaultRowHeightPx) }
     val headerDensity = LocalDensity.current
     val headerRowStepPx = with(headerDensity) { HEADER_ROW_STEP.toPx() }
     val headerTitleFadePx = with(headerDensity) { HEADER_TITLE_FADE.toPx() }
