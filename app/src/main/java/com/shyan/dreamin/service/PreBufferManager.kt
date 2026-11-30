@@ -10,6 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -18,7 +21,8 @@ import kotlinx.coroutines.launch
  *
  * Jobs are keyed by song id and only the song the service is about to play next is kept:
  * starting a pre-buffer cancels every other one. On a metered network nothing is
- * pre-buffered, so mobile data is only spent on songs that actually play.
+ * pre-buffered unless the listener turned on [preBufferOnMetered], so by default mobile
+ * data is only spent on songs that actually play.
  */
 @OptIn(UnstableApi::class)
 object PreBufferManager {
@@ -26,6 +30,29 @@ object PreBufferManager {
     const val PRE_BUFFER_BYTES = 512L * 1024L
 
     private val jobs = mutableMapOf<String, Job>()
+
+    private const val PREFS = "dreamin_playback_prefs"
+    private const val KEY_PRE_BUFFER_ON_METERED = "pre_buffer_on_metered"
+    private val _preBufferOnMetered = MutableStateFlow(false)
+    @Volatile private var settingLoaded = false
+
+    /** Whether the next song is also pre-buffered on mobile data (off by default). */
+    val preBufferOnMetered: StateFlow<Boolean> = _preBufferOnMetered.asStateFlow()
+
+    fun loadSettings(context: Context) {
+        if (settingLoaded) return
+        _preBufferOnMetered.value = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PRE_BUFFER_ON_METERED, false)
+        settingLoaded = true
+    }
+
+    fun setPreBufferOnMetered(context: Context, enabled: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_PRE_BUFFER_ON_METERED, enabled).apply()
+        _preBufferOnMetered.value = enabled
+        settingLoaded = true
+    }
 
     fun preBufferUpcomingStream(
         context: Context,
@@ -40,7 +67,8 @@ object PreBufferManager {
             jobs.clear()
         }
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        if (cm?.isActiveNetworkMetered == true) return
+        loadSettings(context)
+        if (cm?.isActiveNetworkMetered == true && !_preBufferOnMetered.value) return
 
         val job = scope.launch(Dispatchers.IO) {
             try {

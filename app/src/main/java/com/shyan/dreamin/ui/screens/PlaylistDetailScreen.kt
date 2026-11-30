@@ -145,6 +145,13 @@ enum class PlaylistSortOrder(val label: String) {
 private val ROW_SWIPE_REVEAL = 4.dp
 private val ROW_SWIPE_ACTION = 42.dp
 private val ROW_SWIPE_MAX = 56.dp
+
+// Header scroll effects (were raw pixels tuned on a ~3x screen).
+private val HEADER_ROW_STEP = 73.dp
+private val HEADER_TITLE_FADE = 93.dp
+private val HEADER_ART_COLLAPSE = 150.dp
+private val HEADER_ART_SCROLLED = 133.dp
+
 @Composable
 fun PlaylistDetailScreen(
     playlist: com.shyan.dreamin.data.local.Playlist,
@@ -168,6 +175,7 @@ fun PlaylistDetailScreen(
     onRemoveSong: (String) -> Unit,
     onRemoveSongs: (Set<String>) -> Unit = {},
     onReorderSong: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderFinished: () -> Unit = {},
     onRename: (String) -> Unit,
     onUpdateCover: (android.net.Uri?) -> Unit = {},
     onAddSong: (Song) -> Unit = {},
@@ -204,6 +212,11 @@ fun PlaylistDetailScreen(
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val itemHeightPx = remember { mutableFloatStateOf(70f) }
+    val headerDensity = LocalDensity.current
+    val headerRowStepPx = with(headerDensity) { HEADER_ROW_STEP.toPx() }
+    val headerTitleFadePx = with(headerDensity) { HEADER_TITLE_FADE.toPx() }
+    val headerArtCollapsePx = with(headerDensity) { HEADER_ART_COLLAPSE.toPx() }
+    val headerArtScrolledPx = with(headerDensity) { HEADER_ART_SCROLLED.toPx() }
 
     BackHandler(enabled = isMultiSelectMode) {
         isMultiSelectMode = false
@@ -360,7 +373,7 @@ fun PlaylistDetailScreen(
                 isPlaying = isPlayingThisPlaylist,
                 isHeaderMode = true,
                 scrollOffsetProvider = {
-                    listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * 220f)
+                    listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * headerRowStepPx)
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -554,7 +567,7 @@ fun PlaylistDetailScreen(
                                     val titleAlpha by remember {
                                         derivedStateOf {
                                             if (listState.firstVisibleItemIndex > 0) 1.0f
-                                            else (listState.firstVisibleItemScrollOffset / 280f).coerceIn(0f, 1f)
+                                            else (listState.firstVisibleItemScrollOffset / headerTitleFadePx).coerceIn(0f, 1f)
                                         }
                                     }
                                     Text(
@@ -648,8 +661,8 @@ fun PlaylistDetailScreen(
                                 Box(
                                     contentAlignment = Alignment.BottomEnd,
                                     modifier = Modifier.graphicsLayer {
-                                        val scrollOffset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 400f
-                                        val fraction = (scrollOffset / 450f).coerceIn(0f, 1f)
+                                        val scrollOffset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else headerArtScrolledPx
+                                        val fraction = (scrollOffset / headerArtCollapsePx).coerceIn(0f, 1f)
                                         scaleX = 1f - (fraction * 0.14f)
                                         scaleY = 1f - (fraction * 0.14f)
                                         translationY = scrollOffset * 0.22f
@@ -1176,6 +1189,7 @@ fun PlaylistDetailScreen(
                                     }
                                 },
                                 onDragEnd = {
+                                    if (draggingIndex != null) onReorderFinished()
                                     draggingIndex = null
                                     dragOffsetY = 0f
                                 },

@@ -1046,9 +1046,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val movedSong = currentSongs.removeAt(fromIndex)
         currentSongs.add(toIndex, movedSong)
         _uiState.update { it.copy(openPlaylistSongs = currentSongs) }
+    }
 
+    /** Writes the on-screen order of the open playlist to the database once a drag ends. */
+    fun commitPlaylistOrder(playlistId: Long) {
+        val state = _uiState.value
+        if (state.openPlaylistId != playlistId) return
+        val songIds = state.openPlaylistSongs.map { it.id }
         viewModelScope.launch {
-            val songIds = currentSongs.map { it.id }
             playlistRepo.updateSongPositions(playlistId, songIds)
         }
     }
