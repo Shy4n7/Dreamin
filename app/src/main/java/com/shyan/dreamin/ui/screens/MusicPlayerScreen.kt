@@ -7,14 +7,17 @@ import com.shyan.dreamin.ui.theme.DreaminMotion
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -42,6 +45,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +68,8 @@ import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+import com.shyan.dreamin.ui.components.designPx
+import kotlin.math.roundToInt
 
 enum class Screen(val title: String, val icon: ImageVector) {
     Home("Home", Icons.Outlined.Home),
@@ -77,10 +83,13 @@ fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
     var isNowPlayingOpen by remember { mutableStateOf(false) }
 
     val colors = SonicNocturneColors
+    val reducedMotion by com.shyan.dreamin.ui.components.rememberSystemReducedMotion()
 
     CompositionLocalProvider(
         LocalDreaminColors provides colors,
-        com.shyan.dreamin.ui.components.LocalPlaybackActive provides (state.playbackState is PlaybackState.Playing)
+        com.shyan.dreamin.ui.components.LocalPlaybackActive provides (state.playbackState is PlaybackState.Playing),
+        com.shyan.dreamin.ui.components.LocalReducedMotion provides reducedMotion,
+        com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides !reducedMotion
     ) {
         DreaminRippleTheme {
             when {
@@ -113,6 +122,24 @@ private fun MainAppScaffold(
 ) {
     var isRecognizeMusicOpen by remember { mutableStateOf(false) }
     val colors = LocalDreaminColors.current
+
+    // Visibility of each full-screen overlay. A screen underneath an overlay that has finished
+    // opening is invisible, so its ambient animations are paused until the overlay starts leaving.
+    val openPlaylistVisible = state.openPlaylistId?.let { id -> state.playlists.any { it.id == id } } == true
+    val nowPlayingVisibility = remember { MutableTransitionState(false) }.apply { targetState = isNowPlayingOpen }
+    val playlistVisibility = remember { MutableTransitionState(false) }.apply { targetState = openPlaylistVisible }
+    val recognizeVisibility = remember { MutableTransitionState(false) }.apply { targetState = isRecognizeMusicOpen }
+    val albumVisibility = remember { MutableTransitionState(false) }.apply { targetState = state.selectedAlbum != null }
+    val artistVisibility = remember { MutableTransitionState(false) }.apply { targetState = state.selectedArtistProfile != null }
+    var isNowPlayingPulled by remember { mutableStateOf(false) }
+    val nowPlayingCovers = nowPlayingVisibility.fullyShown() && !isNowPlayingPulled
+    val detailCovers = albumVisibility.fullyShown() || artistVisibility.fullyShown() || recognizeVisibility.fullyShown()
+    val ambientAllowed = com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled.current
+    val playlistAmbient = ambientAllowed && !nowPlayingCovers && !detailCovers
+    val tabAmbient = playlistAmbient && !playlistVisibility.fullyShown()
+    val artistSlidePx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        designPx(ARTIST_SLIDE_DESIGN_PX).roundToInt()
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
@@ -195,10 +222,16 @@ private fun MainAppScaffold(
                             )
                         )
                 ) {
+                    // Expanding as well as sliding lets the content above follow the mini player smoothly
+                    // instead of its bottom padding jumping when the player appears or hides.
                     AnimatedVisibility(
                         visible = !isNowPlayingOpen && state.currentSong != null,
-                        enter = slideInVertically(DreaminMotion.standard()) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
-                        exit = slideOutVertically(DreaminMotion.standard()) { it } + fadeOut(tween(DreaminMotion.DurationShort))
+                        enter = slideInVertically(DreaminMotion.standard()) { it } +
+                            expandVertically(DreaminMotion.standard(), expandFrom = androidx.compose.ui.Alignment.Bottom) +
+                            fadeIn(tween(DreaminMotion.DurationMedium)),
+                        exit = slideOutVertically(DreaminMotion.standard()) { it } +
+                            shrinkVertically(DreaminMotion.standard(), shrinkTowards = androidx.compose.ui.Alignment.Bottom) +
+                            fadeOut(tween(DreaminMotion.DurationShort))
                     ) {
                         CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalArtworkVisibilityScope provides this) {
                         MiniPlayer(
@@ -254,11 +287,13 @@ private fun MainAppScaffold(
                 animationSpec = tween(durationMillis = DreaminMotion.DurationShort),
                 label = "home_tab_alpha"
             )
-            val libraryAlpha by animateFloatAsState(
+            val libraryAlphaState = animateFloatAsState(
                 targetValue = if (isLibrary) 1f else 0f,
                 animationSpec = tween(durationMillis = DreaminMotion.DurationShort),
                 label = "library_tab_alpha"
             )
+            val libraryAlpha by libraryAlphaState
+            val isLibraryShowing by remember { derivedStateOf { libraryAlphaState.value > 0f } }
 
             val homeParallaxX by animateFloatAsState(
                 targetValue = if (isPlaylistOpen && isHome) -0.22f else 0f,
@@ -287,6 +322,7 @@ private fun MainAppScaffold(
                             }
                             .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
                     ) {
+                        CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HomeScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
                             trendingCharts           = trendingCharts,
@@ -342,6 +378,7 @@ private fun MainAppScaffold(
                             onCheckClipboard         = { vm.checkClipboard(context) },
                             onOpenRecognizeMusic     = { isRecognizeMusicOpen = true }
                         )
+                        }
                     }
                 }
 
@@ -356,6 +393,9 @@ private fun MainAppScaffold(
                             }
                             .zIndex(if (isLibrary && !isPlaylistOpen) 1f else 0f)
                     ) {
+                        CompositionLocalProvider(
+                            com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides (tabAmbient && (isLibrary || isLibraryShowing))
+                        ) {
                         LibraryScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
                             state                    = state,
@@ -391,12 +431,13 @@ private fun MainAppScaffold(
                             onPlayNext               = vm::playNext,
                             onAddToQueue             = vm::addToQueue
                         )
+                        }
                     }
                 }
 
                 // 3. Playlist Detail Screen (Seamless horizontal slide transition + persistent bottom bar)
                 AnimatedVisibility(
-                    visible = isPlaylistOpen,
+                    visibleState = playlistVisibility,
                     enter = slideInHorizontally(
                         initialOffsetX = { it },
                         animationSpec = DreaminMotion.standard()
@@ -410,6 +451,7 @@ private fun MainAppScaffold(
                         .zIndex(2f)
                 ) {
                     if (openPlaylist != null) {
+                        CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides playlistAmbient) {
                         PlaylistDetailScreen(
                             playlist = openPlaylist,
                             songs = state.openPlaylistSongs,
@@ -449,12 +491,13 @@ private fun MainAppScaffold(
                             },
                             ambientDominantColor = Color(state.dominantColor)
                         )
+                        }
                     }
                 }
 
                 // 4. Recognize Music Screen (Slides in smoothly, docked MiniPlayer stays visible below)
                 AnimatedVisibility(
-                    visible = isRecognizeMusicOpen,
+                    visibleState = recognizeVisibility,
                     enter = slideInHorizontally(
                         initialOffsetX = { it },
                         animationSpec = DreaminMotion.standard()
@@ -502,7 +545,7 @@ private fun MainAppScaffold(
 
         // 4. Album Detail Screen overlay (slides in from bottom, over home)
         AnimatedVisibility(
-            visible = state.selectedAlbum != null,
+            visibleState = albumVisibility,
             enter = slideInVertically(
                 animationSpec = DreaminMotion.standard()
             ) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
@@ -534,19 +577,19 @@ private fun MainAppScaffold(
         }
 
         AnimatedVisibility(
-            visible = state.selectedArtistProfile != null,
+            visibleState = artistVisibility,
             enter = scaleIn(
                 initialScale = 0.93f,
                 animationSpec = DreaminMotion.emphasized()
             ) + slideInVertically(
                 animationSpec = DreaminMotion.emphasized()
-            ) { 70 } + fadeIn(tween(DreaminMotion.DurationMedium)),
+            ) { artistSlidePx } + fadeIn(tween(DreaminMotion.DurationMedium)),
             exit = scaleOut(
                 targetScale = 0.93f,
                 animationSpec = DreaminMotion.emphasized()
             ) + slideOutVertically(
                 animationSpec = DreaminMotion.emphasized()
-            ) { 70 } + fadeOut(tween(DreaminMotion.DurationMedium)),
+            ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
             modifier = Modifier.fillMaxSize().zIndex(3.5f)
         ) {
             val profile = state.selectedArtistProfile
@@ -568,9 +611,11 @@ private fun MainAppScaffold(
 
         // NowPlaying full-screen sheet overlay (Topmost in stack)
         AnimatedVisibility(
-            visible  = isNowPlayingOpen,
+            visibleState = nowPlayingVisibility,
             enter    = slideInVertically(DreaminMotion.standard()) { it },
-            exit     = slideOutVertically(DreaminMotion.standard()) { it } + fadeOut(tween(DreaminMotion.DurationMedium, easing = FastOutLinearInEasing)),
+            // The fade lasts as long as the visible part of the slide, so the sheet is seen leaving
+            // instead of disappearing halfway down.
+            exit     = slideOutVertically(DreaminMotion.standard()) { it } + fadeOut(tween(DreaminMotion.DurationLong, easing = FastOutLinearInEasing)),
             modifier = Modifier.fillMaxSize().zIndex(4f)
         ) {
             CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalArtworkVisibilityScope provides this) {
@@ -609,6 +654,7 @@ private fun MainAppScaffold(
                 onUpdateSongArtwork  = { song, poster -> vm.updateSongArtworkAcrossApp(song.id, poster) },
                 skipEvents           = vm.skipEvents,
                 onShowMessage        = vm::showMessage,
+                onSheetPulledChange  = { pulled -> isNowPlayingPulled = pulled },
                 onBack               = onCloseNowPlaying
             )
             }
@@ -628,3 +674,7 @@ private fun MainAppScaffold(
     }
     }
 }
+
+private fun MutableTransitionState<Boolean>.fullyShown(): Boolean = isIdle && currentState
+
+private const val ARTIST_SLIDE_DESIGN_PX = 70f

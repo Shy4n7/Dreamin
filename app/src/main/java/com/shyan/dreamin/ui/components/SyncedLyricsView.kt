@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
+import android.os.Build
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,6 +52,8 @@ import kotlinx.coroutines.flow.StateFlow
 private val ACTIVE_LINE_OFFSET = 32.dp
 private const val AUTOSCROLL_RESUME_MS = 3_000L
 private const val INACTIVE_LINE_SCALE = 0.8f
+private const val PAST_LINE_ALPHA = 0.38f * 0.5f
+private const val UPCOMING_LINE_ALPHA = 0.30f * 0.5f
 
 @Composable
 fun SyncedLyricsView(
@@ -142,35 +147,20 @@ fun SyncedLyricsView(
                 val lines = remember(lyricsState.text) {
                     lyricsState.text.lines().map { it.trim() }.filter { it.isNotBlank() }
                 }
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp),
-                    contentPadding = PaddingValues(vertical = 44.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    itemsIndexed(
-                        items = lines,
-                        key = { idx, line -> "${idx}_${line.hashCode()}" },
-                        contentType = { _, _ -> "PlainLyricLine" }
-                    ) { _, line ->
-                        Text(
-                            text = line,
-                            color = Color.White.copy(alpha = 0.88f),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 28.sp
-                        )
-                    }
-                }
+                PlainLyricsList(lines)
             }
 
             is LyricsState.Success -> {
                 val lines = lyricsState.lines
                 if (lines.isEmpty()) {
                     Text("No lyrics found", color = colors.onSurfaceVariant)
+                    return@Box
+                }
+                if (!lyricsState.isSynced) {
+                    // Unsynced lyrics carry no real timing, so they are shown as plain, freely
+                    // scrollable text instead of a karaoke highlight that would drift off the song.
+                    val plainLines = remember(lines) { lines.map { it.text } }
+                    PlainLyricsList(plainLines)
                     return@Box
                 }
 
@@ -234,16 +224,19 @@ fun SyncedLyricsView(
                         val isActive = index == activeIndex
                         val isPast = activeIndex >= 0 && index < activeIndex
 
-                        val targetAlpha = if (isActive) 1f else if (isPast) 0.38f else 0.30f
+                        // The dimming of inactive lines lives entirely in the animated alpha, so a
+                        // line brightens and fades smoothly instead of its colour jumping first.
+                        val targetAlpha = if (isActive) 1f else if (isPast) PAST_LINE_ALPHA else UPCOMING_LINE_ALPHA
                         val animatedAlpha by animateFloatAsState(
                             targetValue = targetAlpha,
                             animationSpec = tween(DreaminMotion.DurationLong),
                             label = "lyric_alpha"
                         )
 
+                        // A line pops in with a little bounce and settles back without wobbling.
                         val animatedScale by animateFloatAsState(
                             targetValue = if (isActive) 1.0f else INACTIVE_LINE_SCALE,
-                            animationSpec = DreaminMotion.bouncy(),
+                            animationSpec = if (isActive) DreaminMotion.bouncy() else DreaminMotion.smooth(),
                             label = "lyric_scale"
                         )
 
@@ -270,26 +263,41 @@ fun SyncedLyricsView(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isActive) {
-                                // Ambient Kinetic Bloom behind active singing line
+                                // Ambient kinetic bloom behind the active singing line. Blur needs
+                                // Android 12; older phones get a wider soft glow drawn directly.
+                                val bloomColor = colors.primary.copy(alpha = 0.38f)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(44.dp)
-                                        .blur(22.dp)
-                                        .background(
-                                            Brush.radialGradient(
-                                                listOf(
-                                                    colors.primary.copy(alpha = 0.38f),
-                                                    Color.Transparent
-                                                )
-                                            )
+                                        .then(
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                Modifier
+                                                    .blur(22.dp)
+                                                    .background(Brush.radialGradient(listOf(bloomColor, Color.Transparent)))
+                                            } else {
+                                                Modifier.drawBehind {
+                                                    val radius = size.height
+                                                    scale(scaleX = size.width / (2f * radius), scaleY = 1f, pivot = center) {
+                                                        drawCircle(
+                                                            brush = Brush.radialGradient(
+                                                                colors = listOf(bloomColor.copy(alpha = 0.26f), Color.Transparent),
+                                                                center = center,
+                                                                radius = radius
+                                                            ),
+                                                            radius = radius,
+                                                            center = center
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         )
                                 )
                             }
 
                             Text(
                                 text = line.text,
-                                color = if (isActive) Color.White else Color.White.copy(alpha = 0.5f),
+                                color = Color.White,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
@@ -334,6 +342,33 @@ fun SyncedLyricsView(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlainLyricsList(lines: List<String>) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp),
+        contentPadding = PaddingValues(vertical = 44.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        itemsIndexed(
+            items = lines,
+            key = { idx, line -> "${idx}_${line.hashCode()}" },
+            contentType = { _, _ -> "PlainLyricLine" }
+        ) { _, line ->
+            Text(
+                text = line,
+                color = Color.White.copy(alpha = 0.88f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                lineHeight = 28.sp
+            )
         }
     }
 }

@@ -283,7 +283,7 @@ fun HomeScreen(
                         .height(headerHeightDp)
                         .graphicsLayer {
                             alpha = headerAlpha
-                            translationY = -scrollFraction * 18f
+                            translationY = -scrollFraction * 18f * density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
                         }
                         .clipToBounds()
                 ) {
@@ -1179,10 +1179,12 @@ private val shimmerColors = listOf(
 
 @Composable
 fun shimmerBrush(): Brush {
+    // Sweep distances were tuned in pixels on a 440 dpi phone; scale them to this screen.
+    val k = LocalDensity.current.density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
     val transition = rememberInfiniteTransition(label = "diagonal_shimmer")
     val translateAnim by transition.animateFloat(
-        initialValue = -500f,
-        targetValue = 1800f,
+        initialValue = -500f * k,
+        targetValue = 1800f * k,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -1192,7 +1194,7 @@ fun shimmerBrush(): Brush {
     return Brush.linearGradient(
         colors = shimmerColors,
         start = Offset(translateAnim, translateAnim * 0.4f),
-        end = Offset(translateAnim + 500f, (translateAnim + 500f) * 0.4f)
+        end = Offset(translateAnim + 500f * k, (translateAnim + 500f * k) * 0.4f)
     )
 }
 
@@ -1412,63 +1414,13 @@ fun HorizontalSongCard(
                         .background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Mini 3-bar animated equalizer wave
-                    val infiniteTransition = rememberInfiniteTransition(label = "eq_transition")
-                    val bar1 by infiniteTransition.animateFloat(
-                        initialValue = 0.3f, targetValue = 1f,
-                        animationSpec = infiniteRepeatable(tween(450, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar1"
+                    // Same pause-aware equalizer as everywhere else in the app: it settles when
+                    // playback pauses and stops while Home is covered.
+                    com.shyan.dreamin.ui.components.NowPlayingIndicator(
+                        color = colors.primary,
+                        width = 22.dp,
+                        height = 20.dp
                     )
-                    val bar2 by infiniteTransition.animateFloat(
-                        initialValue = 0.8f, targetValue = 0.2f,
-                        animationSpec = infiniteRepeatable(tween(550, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar2"
-                    )
-                    val bar3 by infiniteTransition.animateFloat(
-                        initialValue = 0.4f, targetValue = 0.95f,
-                        animationSpec = infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar3"
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.Bottom,
-                        modifier = Modifier.height(20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar1
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar2
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar3
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                    }
                 }
             }
         }
