@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.repository
 
+import com.shyan.dreamin.data.model.primaryArtistOf
 import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.AlbumItem
 import com.shyan.dreamin.data.model.Song
@@ -318,7 +319,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                 async {
                     radioSearchPermits.withPermit {
                         val cleanT = track.title.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
-                        val firstArtist = track.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+                        val firstArtist = primaryArtistOf(track.artist)
                         val cand = searchOnDevice("$cleanT $firstArtist", limit = 1).firstOrNull()
                             ?: searchOnDevice(cleanT, limit = 1).firstOrNull()
                         if (cand != null && cand.id != currentSong.id && OfficialSongFilter.isOfficial(cand, rejectHindi = false)) {
@@ -354,7 +355,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                 limit = 18
             )
         }
-        val primaryArtist = primaryArtistOf(currentSong)
+        val primaryArtist = primaryArtistOf(currentSong.artist)
         val related = fetchJioSaavnRelated(relatedSeedId)
         val artistHits = if (primaryArtist.isNotBlank()) searchOnDevice("$primaryArtist hits", limit = 10) else emptyList()
         com.shyan.dreamin.data.recommendation.SmartQueueEngine.buildQueue(
@@ -368,26 +369,26 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
 
     suspend fun findRadioContinuation(currentSong: Song): Song? = withContext(Dispatchers.IO) {
         resolveRadioCandidates(currentSong, limit = RADIO_CANDIDATE_COUNT).firstOrNull()?.let { return@withContext it }
-        val primaryArtist = primaryArtistOf(currentSong)
+        val primaryArtist = primaryArtistOf(currentSong.artist)
         if (primaryArtist.isBlank()) return@withContext null
         searchOnDevice("$primaryArtist hits", limit = 6).firstOrNull { it.id != currentSong.id }
     }
 
-    private fun primaryArtistOf(song: Song): String =
-        song.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+    companion object {
+        /** Drops cached radio candidates (used by pull-to-refresh). */
+        fun clearRadioCache() = radioCache.clear()
 
-    private companion object {
-        const val RADIO_CANDIDATE_COUNT = 16
-        const val RADIO_SEARCH_PARALLELISM = 3
-        const val RADIO_CACHE_TTL_MS = 10 * 60_000L
+        private const val RADIO_CANDIDATE_COUNT = 16
+        private const val RADIO_SEARCH_PARALLELISM = 3
+        private const val RADIO_CACHE_TTL_MS = 10 * 60_000L
 
         /** Process-wide, so the app and the playback service share fetches. */
-        val radioCache = SharedFetchCache<String, List<Song>>(
+        private val radioCache = SharedFetchCache<String, List<Song>>(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             ttlMs = RADIO_CACHE_TTL_MS,
             maxEntries = 32,
             isCacheable = { it.isNotEmpty() }
         )
-        val radioSearchPermits = Semaphore(RADIO_SEARCH_PARALLELISM)
+        private val radioSearchPermits = Semaphore(RADIO_SEARCH_PARALLELISM)
     }
 }

@@ -1,7 +1,6 @@
 package com.shyan.dreamin.data.service
 
 import android.util.Log
-import android.util.LruCache
 import com.shyan.dreamin.data.local.DownloadRepository
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.MusicApi

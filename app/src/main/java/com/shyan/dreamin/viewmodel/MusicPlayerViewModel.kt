@@ -1,5 +1,6 @@
 package com.shyan.dreamin.viewmodel
 
+import com.shyan.dreamin.data.model.primaryArtistOf
 import com.shyan.dreamin.util.logIgnored
 import android.app.Application
 import android.content.ComponentName
@@ -2481,7 +2482,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun clearAllCaches() {
-        com.shyan.dreamin.data.service.YouTubeRadioService.clearCache()
+        com.shyan.dreamin.data.repository.CatalogRepository.clearRadioCache()
         com.shyan.dreamin.data.service.AudioStreamResolver.clearCache()
         com.shyan.dreamin.data.service.OfficialArtworkService.clearCache()
         com.shyan.dreamin.data.service.PaletteMemoryCache.clearCache()
@@ -2492,7 +2493,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val currentSong = _uiState.value.currentSong ?: return@launch
-                val primaryArtist = currentSong.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+                val primaryArtist = primaryArtistOf(currentSong.artist)
                 val ytRecSongs = catalog.resolveRadioCandidates(currentSong, limit = 12)
 
                 val finalRecs = if (ytRecSongs.isNotEmpty()) {

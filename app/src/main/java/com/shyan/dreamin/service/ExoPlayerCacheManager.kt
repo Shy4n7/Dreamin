@@ -76,12 +76,12 @@ object ExoPlayerCacheManager {
     }
 
     /**
-     * Checks if a stream URL has already cached at least lengthBytes in SimpleCache.
+     * Checks if at least lengthBytes are cached under [cacheKey] (see [MediaCacheKeys]).
      */
-    fun isPartiallyCached(context: Context, streamUrl: String, lengthBytes: Long = 512 * 1024L): Boolean {
+    fun isPartiallyCached(context: Context, cacheKey: String, lengthBytes: Long = 512 * 1024L): Boolean {
         return try {
             val cache = getSimpleCache(context)
-            val cachedBytes = cache.getCachedBytes(streamUrl, 0, lengthBytes)
+            val cachedBytes = cache.getCachedBytes(cacheKey, 0, lengthBytes)
             cachedBytes >= lengthBytes
         } catch (_: Exception) {
             false

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 
 /**
  * Pre-seeds the first 512 KB (~30-40 seconds of audio) of the upcoming track into the
@@ -72,16 +73,23 @@ object PreBufferManager {
 
         val job = scope.launch(Dispatchers.IO) {
             try {
-                if (ExoPlayerCacheManager.isPartiallyCached(context, streamUrl, PRE_BUFFER_BYTES)) {
+                // Same URI and cache key the player will use (see MediaItemFactory), so the
+                // pre-buffered bytes are actually found on the transition.
+                val url = MediaCacheKeys.normalizeHttpUrl(streamUrl)
+                val cacheKey = MediaCacheKeys.forStream(songId, url) ?: url
+                if (ExoPlayerCacheManager.isPartiallyCached(context, cacheKey, PRE_BUFFER_BYTES)) {
                     return@launch
                 }
                 val dataSpec = DataSpec.Builder()
-                    .setUri(Uri.parse(streamUrl))
+                    .setUri(Uri.parse(url))
                     .setPosition(0)
                     .setLength(PRE_BUFFER_BYTES)
-                    .setKey(streamUrl)
+                    .setKey(cacheKey)
                     .build()
-                CacheWriter(ExoPlayerCacheManager.createCacheDataSource(context), dataSpec, null, null).cache()
+                val writer = CacheWriter(ExoPlayerCacheManager.createCacheDataSource(context), dataSpec, null, null)
+                // cache() is blocking; runInterruptible interrupts it when the job is cancelled,
+                // so a skipped song stops downloading right away.
+                runInterruptible { writer.cache() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

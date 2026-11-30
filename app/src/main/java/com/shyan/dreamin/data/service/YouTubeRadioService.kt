@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.data.model.primaryArtistOf
 import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.NetworkService
@@ -11,7 +12,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.ConcurrentHashMap
 
 data class YouTubeRadioTrack(
     val title: String,
@@ -23,7 +23,6 @@ data class YouTubeRadioTrack(
 
 object YouTubeRadioService {
 
-    private val radioCache = ConcurrentHashMap<String, List<YouTubeRadioTrack>>()
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
     /**
@@ -70,19 +69,14 @@ object YouTubeRadioService {
         }
     }
 
-    fun clearCache() {
-        radioCache.clear()
-    }
-
     /**
      * Fetches the official YouTube Music Radio Queue for a given seed track.
+     * Not cached here: callers go through CatalogRepository.resolveRadioCandidates, which
+     * shares and caches one fetch per seed song.
      * Returns a list of [YouTubeRadioTrack] with authentic studio high-res artwork, videoId, and artist.
      */
     suspend fun fetchRadioRecommendations(song: Song): List<YouTubeRadioTrack> = withContext(Dispatchers.IO) {
-        val cacheKey = "${song.displayTitle.lowercase()}_${song.artist.lowercase()}".trim()
-        radioCache[cacheKey]?.let { return@withContext it }
-
-        val primaryArtist = song.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+        val primaryArtist = primaryArtistOf(song.artist)
         val cleanTitle = song.displayTitle.replace(Regex("""\s*[\(\[].*?[\)\]]\s*$"""), "").trim()
 
         val queries = listOfNotNull(
@@ -103,7 +97,6 @@ object YouTubeRadioService {
                     }
 
                     if (filtered.isNotEmpty()) {
-                        radioCache[cacheKey] = filtered
                         return@withContext filtered
                     }
                 }
