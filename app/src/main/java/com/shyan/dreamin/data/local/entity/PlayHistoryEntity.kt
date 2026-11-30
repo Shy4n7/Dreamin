@@ -6,7 +6,8 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "play_history",
-    indices = [Index("playedAt")]
+    // songId backs the top songs GROUP BY and the per-song artwork updates.
+    indices = [Index("playedAt"), Index("songId")]
 )
 data class PlayHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
