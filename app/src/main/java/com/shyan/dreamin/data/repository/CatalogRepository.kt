@@ -1,15 +1,28 @@
 package com.shyan.dreamin.data.repository
 
+import com.shyan.dreamin.data.model.primaryArtistOf
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.AlbumItem
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.MusicApi
 import com.shyan.dreamin.data.network.NetworkService
 import com.shyan.dreamin.data.recommendation.OfficialSongFilter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+
+private val CATALOG_RE_1 = Regex("_\\d+x\\d+\\.")
+private val CATALOG_RE_2 = Regex("(?i)\\s*\\(?\\s*from\\s+[\"\'\u201c\u2018].*?[\"\'\u201d\u2019]?\\s*\\)?$")
+private val CATALOG_RE_3 = Regex("[^a-zA-Z0-9]")
+private val CATALOG_RE_4 = Regex("(?i)\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?")
+private val CATALOG_RE_5 = Regex("[\"\'\u201c\u2018\u201d\u2019]")
+private val CATALOG_RE_6 = Regex("""\s*[\(\[].*?[\)\]]""")
 
 class CatalogRepository(private val api: MusicApi = NetworkService.api) {
 
@@ -18,7 +31,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
 
     fun cleanArtworkUrl(url: String): String {
         if (url.isBlank()) return ""
-        val highRes = url.replace(Regex("_\\d+x\\d+\\."), "_500x500.")
+        val highRes = url.replace(CATALOG_RE_1, "_500x500.")
             .replace("50x50", "500x500")
             .replace("150x150", "500x500")
         return if (highRes.startsWith("http://")) "https://" + highRes.substring(7) else highRes
@@ -74,17 +87,17 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                     val rawItems = if (langItems.isNotEmpty()) langItems else allItems
 
                     val grouped = rawItems.groupBy {
-                        it.optString("title").replace(Regex("(?i)\\s*\\(?\\s*from\\s+[\"\'\u201c\u2018].*?[\"\'\u201d\u2019]?\\s*\\)?$"), "")
-                            .replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+                        it.optString("title").replace(CATALOG_RE_2, "")
+                            .replace(CATALOG_RE_3, "").lowercase()
                     }
                     val songs = mutableListOf<Song>()
                     for ((_, items) in grouped) {
                         // 1. Detect movie from title tags
                         var movieDetected = ""
                         for (it in items) {
-                            val m = Regex("(?i)\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?").find(it.optString("title"))
+                            val m = CATALOG_RE_4.find(it.optString("title"))
                             if (m != null) {
-                                val cand = m.groupValues[1].replace(Regex("[\"\'\u201c\u2018\u201d\u2019]"), "").trim().lowercase()
+                                val cand = m.groupValues[1].replace(CATALOG_RE_5, "").trim().lowercase()
                                 if (cand.isNotBlank() && cand.length >= 2) {
                                     movieDetected = cand
                                     break
@@ -181,10 +194,17 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
             }
         }
         // Seamless fallback to server search
+        // Skipped for a minute after repeated failures, so an unreachable server (for example no
+        // home server while away) does not add a connect wait to every search.
+        if (!com.shyan.dreamin.data.network.BackendGate.isAvailable()) return@withContext emptyList()
         try {
             val serverResp = api.search(query, page = page, limit = limit)
+            com.shyan.dreamin.data.network.BackendGate.onSuccess()
             com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, serverResp.results).take(limit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
+            com.shyan.dreamin.data.network.BackendGate.onFailure()
             emptyList()
         }
     }
@@ -291,40 +311,47 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                     )
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("CatalogRepository") }
         results
     }
 
-    suspend fun resolveRadioCandidates(currentSong: Song, limit: Int): List<Song> = withContext(Dispatchers.IO) {
-        val ytSongs = mutableListOf<Song>()
+    /**
+     * Radio candidates for [currentSong], resolved to playable catalog songs.
+     *
+     * One fetch per seed song is shared by every caller in the process (queue extension in
+     * the service, radio continuation and the recommendations row in the app) and reused
+     * for [RADIO_CACHE_TTL_MS]. The per-track catalog searches run at most
+     * [RADIO_SEARCH_PARALLELISM] at a time.
+     */
+    suspend fun resolveRadioCandidates(currentSong: Song, limit: Int): List<Song> =
+        radioCache.get(currentSong.id) { fetchRadioCandidates(currentSong) }.take(limit)
+
+    private suspend fun fetchRadioCandidates(currentSong: Song): List<Song> = withContext(Dispatchers.IO) {
         try {
             val tracks = com.shyan.dreamin.data.service.YouTubeRadioService.fetchRadioRecommendations(currentSong)
-            if (tracks.isNotEmpty()) {
-                val deferredSearches = tracks.take(limit).map { track ->
-                    async {
-                        val cleanT = track.title.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
-                        val firstArtist = track.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+            tracks.take(RADIO_CANDIDATE_COUNT).map { track ->
+                async {
+                    radioSearchPermits.withPermit {
+                        val cleanT = track.title.replace(CATALOG_RE_6, "").trim()
+                        val firstArtist = primaryArtistOf(track.artist)
                         val cand = searchOnDevice("$cleanT $firstArtist", limit = 1).firstOrNull()
                             ?: searchOnDevice(cleanT, limit = 1).firstOrNull()
                         if (cand != null && cand.id != currentSong.id && OfficialSongFilter.isOfficial(cand, rejectHindi = false)) {
-                            val finalCand = if (track.artworkUrl.isNotBlank() && (cand.artworkUrl.isBlank() || cand.artworkUrl.contains("150x150") || cand.artworkUrl.contains("50x50") || cand.artworkUrl.contains("default"))) {
+                            val needsArtwork = cand.artworkUrl.isBlank() || cand.artworkUrl.contains("150x150") ||
+                                cand.artworkUrl.contains("50x50") || cand.artworkUrl.contains("default")
+                            if (track.artworkUrl.isNotBlank() && needsArtwork) {
                                 cand.copy(artworkUrl = track.artworkUrl, album = track.album.ifBlank { cand.album })
                             } else cand
-                            finalCand
                         } else null
                     }
                 }
-                deferredSearches.forEach { def ->
-                    val res = def.await()
-                    if (res != null) {
-                        ytSongs.add(res)
-                    }
-                }
-            }
+            }.mapNotNull { it.await() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            android.util.Log.w("MusicVM", "Radio candidate error: ${e.message}")
+            android.util.Log.w("CatalogRepository", "Radio candidate error: ${e.message}")
+            emptyList()
         }
-        ytSongs
     }
 
     suspend fun buildUpNext(
@@ -332,7 +359,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
         existingQueue: List<Song>,
         relatedSeedId: String = currentSong.id
     ): List<Song> = withContext(Dispatchers.IO) {
-        val ytSongs = resolveRadioCandidates(currentSong, limit = 16)
+        val ytSongs = resolveRadioCandidates(currentSong, limit = RADIO_CANDIDATE_COUNT)
         if (ytSongs.isNotEmpty()) {
             return@withContext com.shyan.dreamin.data.recommendation.SmartQueueEngine.buildQueue(
                 ytRadioHits = ytSongs,
@@ -342,7 +369,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                 limit = 18
             )
         }
-        val primaryArtist = primaryArtistOf(currentSong)
+        val primaryArtist = primaryArtistOf(currentSong.artist)
         val related = fetchJioSaavnRelated(relatedSeedId)
         val artistHits = if (primaryArtist.isNotBlank()) searchOnDevice("$primaryArtist hits", limit = 10) else emptyList()
         com.shyan.dreamin.data.recommendation.SmartQueueEngine.buildQueue(
@@ -355,25 +382,27 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
     }
 
     suspend fun findRadioContinuation(currentSong: Song): Song? = withContext(Dispatchers.IO) {
-        val tracks = com.shyan.dreamin.data.service.YouTubeRadioService.fetchRadioRecommendations(currentSong)
-        for (track in tracks.take(8)) {
-            val cleanT = track.title.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
-            val firstArtist = track.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
-            val cand = searchOnDevice("$cleanT $firstArtist", limit = 1).firstOrNull()
-                ?: searchOnDevice(cleanT, limit = 1).firstOrNull()
-            if (cand != null && cand.id != currentSong.id && OfficialSongFilter.isOfficial(cand, rejectHindi = false)) {
-                val needsArtwork = cand.artworkUrl.isBlank() || cand.artworkUrl.contains("150x150") ||
-                    cand.artworkUrl.contains("50x50") || cand.artworkUrl.contains("default")
-                return@withContext if (track.artworkUrl.isNotBlank() && needsArtwork) {
-                    cand.copy(artworkUrl = track.artworkUrl, album = track.album.ifBlank { cand.album })
-                } else cand
-            }
-        }
-        val primaryArtist = primaryArtistOf(currentSong)
+        resolveRadioCandidates(currentSong, limit = RADIO_CANDIDATE_COUNT).firstOrNull()?.let { return@withContext it }
+        val primaryArtist = primaryArtistOf(currentSong.artist)
         if (primaryArtist.isBlank()) return@withContext null
         searchOnDevice("$primaryArtist hits", limit = 6).firstOrNull { it.id != currentSong.id }
     }
 
-    private fun primaryArtistOf(song: Song): String =
-        song.artist.split(",", "&", "feat.", "ft.", "/").firstOrNull()?.trim() ?: ""
+    companion object {
+        /** Drops cached radio candidates (used by pull-to-refresh). */
+        fun clearRadioCache() = radioCache.clear()
+
+        private const val RADIO_CANDIDATE_COUNT = 16
+        private const val RADIO_SEARCH_PARALLELISM = 3
+        private const val RADIO_CACHE_TTL_MS = 10 * 60_000L
+
+        /** Process-wide, so the app and the playback service share fetches. */
+        private val radioCache = SharedFetchCache<String, List<Song>>(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            ttlMs = RADIO_CACHE_TTL_MS,
+            maxEntries = 32,
+            isCacheable = { it.isNotEmpty() }
+        )
+        private val radioSearchPermits = Semaphore(RADIO_SEARCH_PARALLELISM)
+    }
 }

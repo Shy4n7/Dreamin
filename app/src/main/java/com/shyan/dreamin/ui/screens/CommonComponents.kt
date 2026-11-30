@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.HorizontalPager
@@ -107,52 +109,12 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.sharedArtwork
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-
-
-
-
-
-@Composable
-fun GlassmorphismCard(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val cardShape = DreaminShapes.large
-    Box(
-        modifier = modifier
-            .clip(cardShape)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        colors.outlineVariant.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                ),
-                shape = cardShape
-            )
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.surfaceHighest.copy(alpha = 0.62f),
-                        colors.surfaceHigh.copy(alpha = 0.48f)
-                    )
-                )
-            )
-            .padding(16.dp)
-    ) {
-        content()
-    }
-}
 
 
 
@@ -384,42 +346,43 @@ fun MiniPlayer(
 
     val cardShape = DreaminShapes.large
 
+    // The whole floating card scales on press. The aura and the border gleam each draw in their own
+    // layer, so their per-frame updates never re-render the blurred glass surface underneath.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 5.dp)
             .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
+                scaleX = pressScale
+                scaleY = pressScale
             }
     ) {
-        // 🌌 Ambient Diffused Artwork Glow Aura behind the Floating Island (Zero-GPU-Blur)
+        // Ambient diffused artwork glow aura behind the floating island (no GPU blur)
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .padding(horizontal = 4.dp)
+                .graphicsLayer()
                 .drawWithCache {
                     val outline = cardShape.createOutline(size, layoutDirection, this)
-                    val glowRadius = 200.dp.toPx()
+                    val glowBrush = Brush.radialGradient(
+                        colors = listOf(
+                            animatedAura.copy(alpha = 0.38f),
+                            animatedAura.copy(alpha = 0.18f),
+                            animatedAura.copy(alpha = 0.04f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = 200.dp.toPx()
+                    )
                     onDrawBehind {
                         val glowAlpha = 0.16f + 0.18f * clock.intensity * clock.wave(periodSeconds = 5.6f)
-                        drawOutline(
-                            outline = outline,
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    animatedAura.copy(alpha = glowAlpha * 0.38f),
-                                    animatedAura.copy(alpha = glowAlpha * 0.18f),
-                                    animatedAura.copy(alpha = glowAlpha * 0.04f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = glowRadius
-                            )
-                        )
+                        drawOutline(outline = outline, brush = glowBrush, alpha = glowAlpha)
                     }
                 }
         )
 
-        // 🏝️ Floating Glassmorphic Pill Surface
+        // Floating glassmorphic pill surface
         Surface(
             color = colors.surfaceContainer.copy(alpha = 0.58f),
             tonalElevation = 0.dp,
@@ -435,46 +398,6 @@ fun MiniPlayer(
                         )
                     )
                 )
-                .drawWithCache {
-                    val outline = cardShape.createOutline(size, layoutDirection, this)
-                    val strokeWidth = 1.dp.toPx()
-                    val staticBorderBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            animatedAura.copy(alpha = 0.18f),
-                            Color.White.copy(alpha = 0.06f)
-                        )
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        // 1. Permanent physical specular highlight outline
-                        drawOutline(
-                            outline = outline,
-                            brush = staticBorderBrush,
-                            style = Stroke(width = strokeWidth)
-                        )
-                        // 2. Dynamic light refraction gleam sweep
-                        val borderShimmerOffset = (clock.seconds * 360f) % 1800f - 400f
-                        val highlightAlpha = 0.15f + 0.35f * gleamIntensity
-                        val whiteAlpha = 0.10f + 0.70f * gleamIntensity
-                        val shimmerBrush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                animatedAura.copy(alpha = highlightAlpha),
-                                Color.White.copy(alpha = whiteAlpha),
-                                animatedAura.copy(alpha = highlightAlpha),
-                                Color.Transparent
-                            ),
-                            start = Offset(borderShimmerOffset, -50f),
-                            end = Offset(borderShimmerOffset + 400f, 150f)
-                        )
-                        drawOutline(
-                            outline = outline,
-                            brush = shimmerBrush,
-                            style = Stroke(width = strokeWidth)
-                        )
-                    }
-                }
         ) {
             Column {
                 MiniPlayerProgressBar(
@@ -486,10 +409,6 @@ fun MiniPlayer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(68.dp)
-                        .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
-                        }
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -586,7 +505,51 @@ fun MiniPlayer(
             }
         }
     }
-}
+
+        // Specular border and light refraction gleam, in a layer of its own above the glass.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(cardShape)
+                .drawWithCache {
+                    val outline = cardShape.createOutline(size, layoutDirection, this)
+                    val stroke = Stroke(width = 1.dp.toPx())
+                    val k = density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
+                    val staticBorderBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            animatedAura.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    )
+                    // The gleam fades out with playback and its gradient is built once; each frame
+                    // only moves it with a local matrix.
+                    val gleam = gleamIntensity
+                    val gleamShader = LinearGradientShader(
+                        from = Offset(0f, -50f * k),
+                        to = Offset(400f * k, 150f * k),
+                        colors = listOf(
+                            Color.Transparent,
+                            animatedAura.copy(alpha = 0.50f * gleam),
+                            Color.White.copy(alpha = 0.80f * gleam),
+                            animatedAura.copy(alpha = 0.50f * gleam),
+                            Color.Transparent
+                        )
+                    )
+                    val gleamBrush = ShaderBrush(gleamShader)
+                    val gleamMatrix = android.graphics.Matrix()
+                    onDrawBehind {
+                        drawOutline(outline = outline, brush = staticBorderBrush, style = stroke)
+                        if (gleam > 0.01f) {
+                            val gleamX = (clock.cycle(periodSeconds = 5f) * 1800f - 400f) * k
+                            gleamMatrix.setTranslate(gleamX, 0f)
+                            gleamShader.setLocalMatrix(gleamMatrix)
+                            drawOutline(outline = outline, brush = gleamBrush, style = stroke)
+                        }
+                    }
+                }
+        )
+    }
 }
 
 @Composable

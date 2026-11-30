@@ -60,29 +60,36 @@ private data class DragSession(val key: String, val rows: List<QueueRow>, val co
 fun BreathingCuratingLine(modifier: Modifier = Modifier) {
     val colors = LocalDreaminColors.current
     val infiniteTransition = rememberInfiniteTransition(label = "breathing_line_trans")
-    val alpha by infiniteTransition.animateFloat(
+    val lineAlpha = infiniteTransition.animateFloat(
         initialValue = 0.2f,
         targetValue = 0.9f,
         animationSpec = infiniteRepeatable(animation = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "line_alpha"
     )
-    val scaleX by infiniteTransition.animateFloat(
+    val lineScale = infiniteTransition.animateFloat(
         initialValue = 0.55f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(animation = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "line_scale"
     )
+    // Width and brightness animate in the draw phase (layer scale and alpha), so the line breathes
+    // without re-measuring or recomposing the queue footer every frame.
+    val lineBrush = remember(colors.primary, colors.secondary) {
+        androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color.Transparent, colors.primary, colors.secondary, Color.Transparent)
+        )
+    }
     Box(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(scaleX)
+                .fillMaxWidth()
                 .height(2.5.dp)
+                .graphicsLayer {
+                    this.scaleX = lineScale.value
+                    this.alpha = lineAlpha.value
+                }
                 .clip(RoundedCornerShape(2.dp))
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(Color.Transparent, colors.primary.copy(alpha = alpha), colors.secondary.copy(alpha = alpha), Color.Transparent)
-                    )
-                )
+                .background(lineBrush)
         )
     }
 }
@@ -152,7 +159,7 @@ fun QueueScreen(
         dragOffsetY = 0f
     }
 
-    EdgeAutoScroll(
+    com.shyan.dreamin.ui.components.ReorderEdgeAutoScroll(
         draggingKey = dragSession?.key,
         listState = listState,
         dragOffsetY = { dragOffsetY },
@@ -382,38 +389,6 @@ private fun swapAcrossNeighbor(
     val newTop = if (targetIndex > index) neighbor.offset + neighbor.size - dragged.size else neighbor.offset
     val reordered = session.rows.toMutableList().apply { add(targetIndex, removeAt(index)) }.toList()
     return session.copy(rows = reordered) to (dragOffsetY - (newTop - dragged.offset))
-}
-
-@Composable
-private fun EdgeAutoScroll(
-    draggingKey: String?,
-    listState: LazyListState,
-    dragOffsetY: () -> Float,
-    onScrolled: (Float) -> Unit
-) {
-    val density = LocalDensity.current
-    val edgePx = with(density) { 64.dp.toPx() }
-    val maxStepPx = with(density) { 14.dp.toPx() }
-    LaunchedEffect(draggingKey) {
-        val key = draggingKey ?: return@LaunchedEffect
-        while (true) {
-            withFrameNanos { }
-            val info = listState.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
-            val top = item.offset + dragOffsetY()
-            val bottom = top + item.size
-            val step = when {
-                top < info.viewportStartOffset + edgePx ->
-                    -maxStepPx * ((info.viewportStartOffset + edgePx - top) / edgePx).coerceIn(0f, 1f)
-                bottom > info.viewportEndOffset - edgePx ->
-                    maxStepPx * ((bottom - (info.viewportEndOffset - edgePx)) / edgePx).coerceIn(0f, 1f)
-                else -> 0f
-            }
-            if (step == 0f) continue
-            val consumed = listState.scrollBy(step)
-            if (consumed != 0f) onScrolled(consumed)
-        }
-    }
 }
 
 @Composable

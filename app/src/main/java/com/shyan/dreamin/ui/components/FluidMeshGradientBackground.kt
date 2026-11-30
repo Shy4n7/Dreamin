@@ -10,7 +10,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -22,7 +23,7 @@ import kotlin.math.sin
  * - Out-of-Phase Elliptical Stretch: Dynamic organic morphing simulating liquid surface tension.
  * - Header Mode & Zero-GC Scroll Parallax: Upper hero concentration with phase-deferred scroll offset sampling.
  * - Sub-Surface Atmospheric Blending: Multi-stop non-linear radial vignettes into dark obsidian.
- * - 120fps Zero-Heap Canvas: Pre-calculated math with zero object allocations in draw loop.
+ * - Cached gradients moved with draw transforms, so a frame allocates nothing.
  */
 @Composable
 fun FluidMeshGradientBackground(
@@ -108,33 +109,51 @@ fun FluidMeshGradientBackground(
                 val orb3Source = if (isHeaderMode) animDominant else animAccent
                 val coreSource2 = if (isHeaderMode) animDominant else animSecondary
 
-                // Hoist gradient color lists into cache scope to guarantee zero heap allocations per frame
-                val baseOrb1Colors = listOf(
-                    animDominant.copy(alpha = baseOrb1Alpha),
-                    animDominant.copy(alpha = baseOrb1Alpha * 0.54f),
-                    animDominant.copy(alpha = baseOrb1Alpha * 0.18f),
-                    Color.Transparent
+                // Each orb's gradient is built once per size or colour change, around the origin with
+                // a fixed radius, and moved, scaled and stretched into place with a draw transform.
+                // Scroll dimming goes through the draw alpha, so a frame allocates nothing.
+                val orb1Brush = Brush.radialGradient(
+                    colors = listOf(
+                        animDominant.copy(alpha = baseOrb1Alpha),
+                        animDominant.copy(alpha = baseOrb1Alpha * 0.54f),
+                        animDominant.copy(alpha = baseOrb1Alpha * 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = UNIT_RADIUS
                 )
-                val baseOrb2Colors = listOf(
-                    orb2Source.copy(alpha = baseOrb2Alpha),
-                    orb2Source.copy(alpha = baseOrb2Alpha * 0.53f),
-                    orb2Source.copy(alpha = baseOrb2Alpha * 0.18f),
-                    Color.Transparent
+                val orb2Brush = Brush.radialGradient(
+                    colors = listOf(
+                        orb2Source.copy(alpha = baseOrb2Alpha),
+                        orb2Source.copy(alpha = baseOrb2Alpha * 0.53f),
+                        orb2Source.copy(alpha = baseOrb2Alpha * 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = UNIT_RADIUS
                 )
-                val baseOrb3Colors = listOf(
-                    orb3Source.copy(alpha = baseOrb3Alpha),
-                    orb3Source.copy(alpha = baseOrb3Alpha * 0.48f),
-                    orb3Source.copy(alpha = baseOrb3Alpha * 0.14f),
-                    Color.Transparent
+                val orb3Brush = Brush.radialGradient(
+                    colors = listOf(
+                        orb3Source.copy(alpha = baseOrb3Alpha),
+                        orb3Source.copy(alpha = baseOrb3Alpha * 0.48f),
+                        orb3Source.copy(alpha = baseOrb3Alpha * 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = UNIT_RADIUS
                 )
-                val baseCoreColors = listOf(
-                    animDominant.copy(alpha = baseCoreAlpha),
-                    coreSource2.copy(alpha = baseCoreAlpha * 0.60f),
-                    Color.Transparent
+                val coreBrush = Brush.radialGradient(
+                    colors = listOf(
+                        animDominant.copy(alpha = baseCoreAlpha),
+                        coreSource2.copy(alpha = baseCoreAlpha * 0.60f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = UNIT_RADIUS
                 )
 
                 onDrawBehind {
-                    val time = clock.seconds.toDouble()
+                    val time = clock.seconds
                     val t1 = time * (2.0 * Math.PI / 28.0)
                     val t2 = time * (2.0 * Math.PI / 36.0)
                     val t3 = time * (2.0 * Math.PI / 32.0)
@@ -157,49 +176,13 @@ fun FluidMeshGradientBackground(
                     val yAnchor3 = if (isHeaderMode) 0.30 else 0.46
                     val coreYAnchor = if (isHeaderMode) 0.20f else 0.32f
 
-                    // Reuse pre-cached color lists whenever scrollAlpha == 1f (100% of NowPlaying frames)
-                    val orb1Colors = if (scrollAlpha >= 0.999f) baseOrb1Colors else listOf(
-                        animDominant.copy(alpha = baseOrb1Alpha * scrollAlpha),
-                        animDominant.copy(alpha = baseOrb1Alpha * 0.54f * scrollAlpha),
-                        animDominant.copy(alpha = baseOrb1Alpha * 0.18f * scrollAlpha),
-                        Color.Transparent
-                    )
-                    val orb2Colors = if (scrollAlpha >= 0.999f) baseOrb2Colors else listOf(
-                        orb2Source.copy(alpha = baseOrb2Alpha * scrollAlpha),
-                        orb2Source.copy(alpha = baseOrb2Alpha * 0.53f * scrollAlpha),
-                        orb2Source.copy(alpha = baseOrb2Alpha * 0.18f * scrollAlpha),
-                        Color.Transparent
-                    )
-                    val orb3Colors = if (scrollAlpha >= 0.999f) baseOrb3Colors else listOf(
-                        orb3Source.copy(alpha = baseOrb3Alpha * scrollAlpha),
-                        orb3Source.copy(alpha = baseOrb3Alpha * 0.48f * scrollAlpha),
-                        orb3Source.copy(alpha = baseOrb3Alpha * 0.14f * scrollAlpha),
-                        Color.Transparent
-                    )
-                    val coreColors = if (scrollAlpha >= 0.999f) baseCoreColors else listOf(
-                        animDominant.copy(alpha = baseCoreAlpha * scrollAlpha),
-                        coreSource2.copy(alpha = baseCoreAlpha * 0.60f * scrollAlpha),
-                        Color.Transparent
-                    )
-
                     // 1. Orb 1 (Dominant Color Aura - Closed Harmonic Lissajous Wave)
                     val orb1X = (0.48 + 0.22 * sin(t1) + 0.08 * cos(2.0 * t1)).toFloat() * width
                     val orb1Y = ((yAnchor1 + 0.12 * cos(t1) + 0.05 * sin(2.0 * t1)).toFloat() * height) + parallaxY
                     val orb1Radius = width * (if (isHeaderMode) 0.90f else 0.98f) * pulse1
                     val orb1ScaleX = 1f + 0.06f * sin(2.0 * t1).toFloat()
                     val orb1ScaleY = 1f + 0.06f * cos(2.0 * t1).toFloat()
-
-                    scale(scaleX = orb1ScaleX, scaleY = orb1ScaleY, pivot = Offset(orb1X, orb1Y)) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = orb1Colors,
-                                center = Offset(orb1X, orb1Y),
-                                radius = orb1Radius
-                            ),
-                            center = Offset(orb1X, orb1Y),
-                            radius = orb1Radius
-                        )
-                    }
+                    drawOrb(orb1Brush, orb1X, orb1Y, orb1Radius, orb1ScaleX, orb1ScaleY, scrollAlpha)
 
                     // 2. Orb 2 (Secondary Color Aura - Closed Harmonic Lissajous Wave)
                     val orb2X = (0.58 + 0.20 * cos(t2) - 0.07 * sin(2.0 * t2)).toFloat() * width
@@ -207,18 +190,7 @@ fun FluidMeshGradientBackground(
                     val orb2Radius = width * (if (isHeaderMode) 0.94f else 1.04f) * pulse2
                     val orb2ScaleX = 1f + 0.07f * cos(2.0 * t2).toFloat()
                     val orb2ScaleY = 1f + 0.07f * sin(2.0 * t2).toFloat()
-
-                    scale(scaleX = orb2ScaleX, scaleY = orb2ScaleY, pivot = Offset(orb2X, orb2Y)) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = orb2Colors,
-                                center = Offset(orb2X, orb2Y),
-                                radius = orb2Radius
-                            ),
-                            center = Offset(orb2X, orb2Y),
-                            radius = orb2Radius
-                        )
-                    }
+                    drawOrb(orb2Brush, orb2X, orb2Y, orb2Radius, orb2ScaleX, orb2ScaleY, scrollAlpha)
 
                     // 3. Orb 3 (Accent Color Glow - Closed Harmonic Lissajous Wave)
                     val orb3X = (0.38 - 0.18 * sin(t3) + 0.06 * cos(2.0 * t3)).toFloat() * width
@@ -226,32 +198,13 @@ fun FluidMeshGradientBackground(
                     val orb3Radius = width * (if (isHeaderMode) 0.84f else 0.94f) * pulse1
                     val orb3ScaleX = 1f + 0.05f * sin(2.0 * t3).toFloat()
                     val orb3ScaleY = 1f + 0.05f * cos(2.0 * t3).toFloat()
-
-                    scale(scaleX = orb3ScaleX, scaleY = orb3ScaleY, pivot = Offset(orb3X, orb3Y)) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = orb3Colors,
-                                center = Offset(orb3X, orb3Y),
-                                radius = orb3Radius
-                            ),
-                            center = Offset(orb3X, orb3Y),
-                            radius = orb3Radius
-                        )
-                    }
+                    drawOrb(orb3Brush, orb3X, orb3Y, orb3Radius, orb3ScaleX, orb3ScaleY, scrollAlpha)
 
                     // 4. Luminous Center Ambient Core (Binds all 3 orbs into unified liquid atmosphere)
                     val coreX = width * 0.5f
                     val coreY = (height * coreYAnchor) + parallaxY
                     val coreRadius = width * (if (isHeaderMode) 1.05f else 1.15f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = coreColors,
-                            center = Offset(coreX, coreY),
-                            radius = coreRadius
-                        ),
-                        center = Offset(coreX, coreY),
-                        radius = coreRadius
-                    )
+                    drawOrb(coreBrush, coreX, coreY, coreRadius, 1f, 1f, scrollAlpha)
 
                     // 5. Atmospheric Vignette Overlay
                     drawRect(
@@ -263,3 +216,27 @@ fun FluidMeshGradientBackground(
     )
 }
 
+private const val UNIT_RADIUS = 1000f
+
+/**
+ * Draws a cached, origin-centred radial gradient as a circle of [radius] at ([x], [y]), stretched by
+ * [scaleX]/[scaleY] around its centre. Gradient and circle are transformed together, which gives
+ * exactly the same pixels as building a new gradient at that position.
+ */
+private fun DrawScope.drawOrb(
+    brush: Brush,
+    x: Float,
+    y: Float,
+    radius: Float,
+    scaleX: Float,
+    scaleY: Float,
+    alpha: Float
+) {
+    val unit = radius / UNIT_RADIUS
+    withTransform({
+        translate(left = x, top = y)
+        scale(scaleX = scaleX * unit, scaleY = scaleY * unit, pivot = Offset.Zero)
+    }) {
+        drawCircle(brush = brush, radius = UNIT_RADIUS, center = Offset.Zero, alpha = alpha)
+    }
+}

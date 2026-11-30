@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.local
 
+import com.shyan.dreamin.util.logIgnored
 import android.content.Context
 import com.shyan.dreamin.data.local.dao.DownloadDao
 import com.shyan.dreamin.data.local.entity.DownloadedSongEntity
@@ -83,77 +84,18 @@ class DownloadRepository(
             }
             val tmp = File(prefetchDir, "$songId.tmp")
             if (tmp.exists()) tmp.delete()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("DownloadRepository") }
     }
 
     /**
-     * Silently pre-fetches a queue song in background for instant 0ms offline playback.
+     * Deletes the legacy full-file prefetch cache. Upcoming songs are now only
+     * pre-buffered (first few hundred KB) into the ExoPlayer cache by the service.
      */
-    suspend fun prefetchSong(song: Song, streamUrl: String) = withContext(Dispatchers.IO) {
+    suspend fun purgePrefetchCache() = withContext(Dispatchers.IO) {
         try {
-            cleanStalePrefetchCache()
-
-            val targetFile = File(prefetchDir, "${song.id}.m4a")
-            if (targetFile.exists() && targetFile.length() > 50_000L) return@withContext
-
-            val tempFile = File(prefetchDir, "${song.id}.tmp")
-            if (tempFile.exists()) tempFile.delete()
-
-            val req = okhttp3.Request.Builder()
-                .url(streamUrl)
-                .build()
-            val ok = com.shyan.dreamin.data.network.NetworkService.mediaHttpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@use false
-                val body = resp.body ?: return@use false
-                body.byteStream().use { input ->
-                    FileOutputStream(tempFile).use { output ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        while (input.read(buffer).also { bytesRead = it } != -1) {
-                            output.write(buffer, 0, bytesRead)
-                        }
-                    }
-                }
-                true
-            }
-            if (!ok) return@withContext
-
-            if (tempFile.length() > 100_000L) {
-                if (targetFile.exists()) targetFile.delete()
-                tempFile.renameTo(targetFile)
-                android.util.Log.d("DownloadRepo", "Smart Queue pre-cached: ${song.title}")
-            } else {
-                tempFile.delete()
-            }
+            File(context.cacheDir, "smart_prefetch").listFiles()?.forEach { it.delete() }
         } catch (e: Exception) {
-            android.util.Log.w("DownloadRepo", "Prefetch skipped for ${song.title}: ${e.message}")
-        }
-    }
-
-    private fun cleanStalePrefetchCache() {
-        val files = prefetchDir.listFiles() ?: return
-        val now = System.currentTimeMillis()
-        val oneDayAgo = now - (24 * 60 * 60 * 1000L)
-
-        // 1. Evict files older than 24 hours
-        for (f in files) {
-            if (f.lastModified() < oneDayAgo || f.name.endsWith(".tmp")) {
-                f.delete()
-            }
-        }
-
-        // 2. Cap cache size to 60MB (LRU eviction)
-        val validFiles = prefetchDir.listFiles() ?: return
-        val totalSize = validFiles.sumOf { it.length() }
-        val maxCapBytes = 60 * 1024 * 1024L
-        if (totalSize > maxCapBytes) {
-            val sorted = validFiles.sortedBy { it.lastModified() }
-            var currentSize = totalSize
-            for (f in sorted) {
-                if (currentSize <= maxCapBytes) break
-                currentSize -= f.length()
-                f.delete()
-            }
+            android.util.Log.w("DownloadRepo", "Prefetch cache purge failed: ${e.message}")
         }
     }
 
@@ -201,7 +143,7 @@ class DownloadRepository(
                         totalBytes = resp.header("Content-Length")?.toLongOrNull() ?: -1L
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("DownloadRepository") }
 
             if (totalBytes <= 0L && streamUrl.contains("clen=")) {
                 val clenMatch = Regex("""[?&]clen=(\d+)""").find(streamUrl)

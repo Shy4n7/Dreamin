@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SurroundSound
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,9 @@ fun AudioStreamDetailsSheet(
 ) {
     val colors = LocalDreaminColors.current
     val eqState by AudioFxManager.uiState.collectAsStateWithLifecycle()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { com.shyan.dreamin.service.PreBufferManager.loadSettings(appContext) }
+    val preBufferOnMetered by com.shyan.dreamin.service.PreBufferManager.preBufferOnMetered.collectAsStateWithLifecycle()
     val sheetShape = DreaminShapes.sheet
 
     val fmt = state.currentAudioFormat
@@ -225,6 +229,57 @@ fun AudioStreamDetailsSheet(
                     label = "Source",
                     value = if (isYt) "YouTube Music InnerTube" else "JioSaavn Cloud CDN"
                 )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Mobile data: pre-buffering the next song
+            Text(
+                text = "MOBILE DATA",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurfaceVariant,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Surface(
+                shape = DreaminShapes.large,
+                color = colors.surfaceHighest.copy(alpha = 0.55f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Pre-load next song on mobile data",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Text(
+                            "Starts the next song instantly but uses more data",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = preBufferOnMetered,
+                        onCheckedChange = { com.shyan.dreamin.service.PreBufferManager.setPreBufferOnMetered(appContext, it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = primaryAccent,
+                            uncheckedThumbColor = colors.onSurfaceVariant,
+                            uncheckedTrackColor = colors.surfaceHighest
+                        )
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(18.dp))

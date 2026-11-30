@@ -1,5 +1,6 @@
 package com.shyan.dreamin.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.audiofx.BassBoost
@@ -142,7 +143,7 @@ object AudioFxManager {
             virtualizer?.enabled = enabled
             loudnessEnhancer?.enabled = enabled
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun setBandLevel(bandIndex: Int, levelMillibels: Int) {
@@ -153,7 +154,7 @@ object AudioFxManager {
             }
             _uiState.value = _uiState.value.copy(bands = updated, selectedPresetName = "Custom")
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun setBassBoost(strengthPercent: Int) {
@@ -163,7 +164,7 @@ object AudioFxManager {
                 bassBoost?.setStrength(((strengthPercent / 100f) * 1000).toInt().toShort())
             }
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun setVirtualizer(strengthPercent: Int) {
@@ -173,7 +174,7 @@ object AudioFxManager {
                 virtualizer?.setStrength(((strengthPercent / 100f) * 1000).toInt().toShort())
             }
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun setLoudnessNormalization(enabled: Boolean) {
@@ -186,7 +187,7 @@ object AudioFxManager {
                 }
             }
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun setLoudnessGain(gainMb: Int) {
@@ -197,7 +198,7 @@ object AudioFxManager {
                 loudnessEnhancer?.setTargetGain(clamped)
             }
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     fun applyPreset(presetName: String) {
@@ -240,7 +241,7 @@ object AudioFxManager {
                 selectedPresetName = "AutoEq: ${profile.model}"
             )
             saveSettings()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     private fun applyCurrentPreset() {
@@ -278,7 +279,7 @@ object AudioFxManager {
             }
             setBassBoost(defaultBass)
             _uiState.value = _uiState.value.copy(bands = updated)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
     private fun saveSettings() {
@@ -311,7 +312,7 @@ object AudioFxManager {
             bassBoost?.release()
             virtualizer?.release()
             loudnessEnhancer?.release()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AudioFxManager") }
         equalizer = null
         bassBoost = null
         virtualizer = null

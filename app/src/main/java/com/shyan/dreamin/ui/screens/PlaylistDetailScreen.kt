@@ -107,8 +107,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
+import com.shyan.dreamin.ui.components.designPx
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
@@ -146,6 +146,16 @@ enum class PlaylistSortOrder(val label: String) {
 private val ROW_SWIPE_REVEAL = 4.dp
 private val ROW_SWIPE_ACTION = 42.dp
 private val ROW_SWIPE_MAX = 56.dp
+/** Shadow under a row being dragged (was 24 px on a 440 dpi screen). */
+private val ROW_DRAG_ELEVATION = 8.7.dp
+private const val HERO_SCROLLED_DESIGN_PX = 310f
+
+// Header scroll effects (were raw pixels tuned on a ~3x screen).
+private val HEADER_ROW_STEP = 73.dp
+private val HEADER_TITLE_FADE = 93.dp
+private val HEADER_ART_COLLAPSE = 150.dp
+private val HEADER_ART_SCROLLED = 133.dp
+
 @Composable
 fun PlaylistDetailScreen(
     playlist: com.shyan.dreamin.data.local.Playlist,
@@ -169,6 +179,7 @@ fun PlaylistDetailScreen(
     onRemoveSong: (String) -> Unit,
     onRemoveSongs: (Set<String>) -> Unit = {},
     onReorderSong: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onReorderFinished: () -> Unit = {},
     onRename: (String) -> Unit,
     onUpdateCover: (android.net.Uri?) -> Unit = {},
     onAddSong: (Song) -> Unit = {},
@@ -203,8 +214,15 @@ fun PlaylistDetailScreen(
     var isMultiSelectMode by remember { mutableStateOf(false) }
     val selectedSongIds = remember { mutableStateListOf<String>() }
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val itemHeightPx = remember { mutableFloatStateOf(70f) }
+    val defaultRowHeightPx = with(LocalDensity.current) { 70.dp.toPx() }
+    val itemHeightPx = remember { mutableFloatStateOf(defaultRowHeightPx) }
+    val headerDensity = LocalDensity.current
+    val headerRowStepPx = with(headerDensity) { HEADER_ROW_STEP.toPx() }
+    val headerTitleFadePx = with(headerDensity) { HEADER_TITLE_FADE.toPx() }
+    val headerArtCollapsePx = with(headerDensity) { HEADER_ART_COLLAPSE.toPx() }
+    val headerArtScrolledPx = with(headerDensity) { HEADER_ART_SCROLLED.toPx() }
 
     BackHandler(enabled = isMultiSelectMode) {
         isMultiSelectMode = false
@@ -294,19 +312,14 @@ fun PlaylistDetailScreen(
         animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "playlist_ambient_secondary"
     )
-    val animatedAccent by animateColorAsState(
-        targetValue = Color(extractedTriad.accent),
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "playlist_ambient_accent"
-    )
 
     // 🔍 2. In-Playlist Sorting & Instant Search
     val listState = rememberLazyListState()
     val sortedSongs = remember(songs, sortOrder, sortAscending) {
         when (sortOrder) {
             PlaylistSortOrder.Custom -> songs
-            PlaylistSortOrder.Title -> if (sortAscending) songs.sortedBy { it.displayTitle.lowercase() } else songs.sortedByDescending { it.displayTitle.lowercase() }
-            PlaylistSortOrder.Artist -> if (sortAscending) songs.sortedBy { it.artist.lowercase() } else songs.sortedByDescending { it.artist.lowercase() }
+            PlaylistSortOrder.Title -> sortByPrecomputedKey(songs, sortAscending) { it.displayTitle.lowercase() }
+            PlaylistSortOrder.Artist -> sortByPrecomputedKey(songs, sortAscending) { it.artist.lowercase() }
             PlaylistSortOrder.Duration -> if (sortAscending) songs.sortedBy { it.duration } else songs.sortedByDescending { it.duration }
         }
     }
@@ -330,11 +343,35 @@ fun PlaylistDetailScreen(
         }
     }
 
-    val isScrolledPastHero by remember {
+    val heroScrolledPx = with(LocalDensity.current) { designPx(HERO_SCROLLED_DESIGN_PX) }
+    val isScrolledPastHero by remember(heroScrolledPx) {
         derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 310
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > heroScrolledPx
         }
     }
+
+    // Moves the dragged row by [delta] and swaps it with a neighbour once it has travelled a full
+    // row height. Used by both the finger and the edge auto scroll.
+    val applyReorderDrag: (Float) -> Unit = { delta ->
+        val from = draggingIndex
+        if (from != null) {
+            dragOffsetY += delta
+            val targetIdx = (from + (dragOffsetY / itemHeightPx.floatValue).toInt())
+                .coerceIn(0, filteredSongs.lastIndex)
+            if (targetIdx != from) {
+                onReorderSong(from, targetIdx)
+                dragOffsetY -= (targetIdx - from) * itemHeightPx.floatValue
+                draggingIndex = targetIdx
+                haptic.tick()
+            }
+        }
+    }
+    com.shyan.dreamin.ui.components.ReorderEdgeAutoScroll(
+        draggingKey = draggingKey,
+        listState = listState,
+        dragOffsetY = { dragOffsetY },
+        onScrolled = { consumed -> applyReorderDrag(consumed) }
+    )
 
     val isPlayingThisPlaylist = remember(currentSong?.id, songs, playbackState) {
         currentSong != null && songs.any { it.id == currentSong.id } && playbackState == PlaybackState.Playing
@@ -361,7 +398,7 @@ fun PlaylistDetailScreen(
                 isPlaying = isPlayingThisPlaylist,
                 isHeaderMode = true,
                 scrollOffsetProvider = {
-                    listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * 220f)
+                    listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * headerRowStepPx)
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -555,7 +592,7 @@ fun PlaylistDetailScreen(
                                     val titleAlpha by remember {
                                         derivedStateOf {
                                             if (listState.firstVisibleItemIndex > 0) 1.0f
-                                            else (listState.firstVisibleItemScrollOffset / 280f).coerceIn(0f, 1f)
+                                            else (listState.firstVisibleItemScrollOffset / headerTitleFadePx).coerceIn(0f, 1f)
                                         }
                                     }
                                     Text(
@@ -649,8 +686,8 @@ fun PlaylistDetailScreen(
                                 Box(
                                     contentAlignment = Alignment.BottomEnd,
                                     modifier = Modifier.graphicsLayer {
-                                        val scrollOffset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 400f
-                                        val fraction = (scrollOffset / 450f).coerceIn(0f, 1f)
+                                        val scrollOffset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else headerArtScrolledPx
+                                        val fraction = (scrollOffset / headerArtCollapsePx).coerceIn(0f, 1f)
                                         scaleX = 1f - (fraction * 0.14f)
                                         scaleY = 1f - (fraction * 0.14f)
                                         translationY = scrollOffset * 0.22f
@@ -1127,20 +1164,23 @@ fun PlaylistDetailScreen(
                             val isDownloaded = downloadedSongIds.contains(song.id)
                             val isDownloading = downloadingSongIds.contains(song.id)
                             val isSelected = selectedSongIds.contains(song.id)
-                            val isDragging = draggingIndex == idx
+                            val rowKey = playlistSongKeys.getOrNull(idx) ?: "${song.id}_$idx"
+                            val isDragging = draggingKey != null && draggingKey == rowKey
                             val isReorderable = sortOrder == PlaylistSortOrder.Custom && searchQuery.isBlank() && !isMultiSelectMode
 
                             PlaylistSongRow(
                                 song = song,
                                 index = idx + 1,
                                 isPlaying = playingId == song.id,
+                                // Neighbours glide into place while a row is dragged past them.
+                                modifier = if (isDragging) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                                 isDownloaded = isDownloaded,
                                 isDownloading = isDownloading,
                                 isMultiSelectMode = isMultiSelectMode,
                                 isSelected = isSelected,
                                 isReorderable = isReorderable,
                                 isDragging = isDragging,
-                                dragOffsetY = if (isDragging) dragOffsetY else 0f,
+                                dragOffsetY = { if (isDragging) dragOffsetY else 0f },
                                 onToggleSelect = {
                                     if (isSelected) selectedSongIds.remove(song.id)
                                     else selectedSongIds.add(song.id)
@@ -1162,22 +1202,15 @@ fun PlaylistDetailScreen(
                                 },
                                 onDragStart = {
                                     draggingIndex = idx
+                                    draggingKey = rowKey
                                     dragOffsetY = 0f
                                     haptic.longPress()
                                 },
-                                onDrag = { delta ->
-                                    dragOffsetY += delta
-                                    val targetIdx = (idx + (dragOffsetY / itemHeightPx.floatValue).toInt())
-                                        .coerceIn(0, filteredSongs.lastIndex)
-                                    if (targetIdx != idx) {
-                                        onReorderSong(idx, targetIdx)
-                                        dragOffsetY -= (targetIdx - idx) * itemHeightPx.floatValue
-                                        draggingIndex = targetIdx
-                                        haptic.tick()
-                                    }
-                                },
+                                onDrag = applyReorderDrag,
                                 onDragEnd = {
+                                    if (draggingIndex != null) onReorderFinished()
                                     draggingIndex = null
+                                    draggingKey = null
                                     dragOffsetY = 0f
                                 },
                                 onHeightMeasured = { h -> itemHeightPx.floatValue = h },
@@ -1911,7 +1944,7 @@ fun PlaylistSongRow(
     isSelected: Boolean = false,
     isReorderable: Boolean = false,
     isDragging: Boolean = false,
-    dragOffsetY: Float = 0f,
+    dragOffsetY: () -> Float = { 0f },
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     onToggleSelect: () -> Unit = {},
@@ -1938,6 +1971,18 @@ fun PlaylistSongRow(
         label = "playlist_row_press"
     )
 
+    // The dragged row lifts and settles smoothly instead of snapping.
+    val liftScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.03f else 1f,
+        animationSpec = DreaminMotion.standard(),
+        label = "playlist_row_lift"
+    )
+    val liftElevation by animateDpAsState(
+        targetValue = if (isDragging) ROW_DRAG_ELEVATION else 0.dp,
+        animationSpec = DreaminMotion.standard(),
+        label = "playlist_row_lift_shadow"
+    )
+
     val animatedBgAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 0.14f else 0f,
         animationSpec = tween(DreaminMotion.DurationLong),
@@ -1958,10 +2003,11 @@ fun PlaylistSongRow(
             .fillMaxWidth()
             .then(if (isDragging) Modifier.onGloballyPositioned { onHeightMeasured(it.size.height.toFloat()) } else Modifier)
             .graphicsLayer {
-                translationY = if (isDragging) dragOffsetY else 0f
-                scaleX = if (isDragging) 1.03f else pressScale
-                scaleY = if (isDragging) 1.03f else pressScale
-                shadowElevation = if (isDragging) 24f else 0f
+                translationY = dragOffsetY()
+                val scale = liftScale * pressScale
+                scaleX = scale
+                scaleY = scale
+                shadowElevation = liftElevation.toPx()
             }
             .zIndex(if (isDragging) 10f else 0f)
             .clip(DreaminShapes.large)
@@ -2444,4 +2490,18 @@ fun PlaylistFastScroller(
                 )
         )
     }
+}
+
+/**
+ * Sorts by a string key computed once per song. sortedBy re-evaluates its selector on every
+ * comparison, and displayTitle runs regexes, which made large playlists sort slowly.
+ */
+private fun sortByPrecomputedKey(
+    songs: List<com.shyan.dreamin.data.model.Song>,
+    ascending: Boolean,
+    key: (com.shyan.dreamin.data.model.Song) -> String
+): List<com.shyan.dreamin.data.model.Song> {
+    val keyed = songs.map { key(it) to it }
+    val sorted = if (ascending) keyed.sortedBy { it.first } else keyed.sortedByDescending { it.first }
+    return sorted.map { it.second }
 }

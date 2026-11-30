@@ -2,6 +2,7 @@
 
 package com.shyan.dreamin.ui.screens
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
 
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
@@ -102,7 +103,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
@@ -193,7 +193,7 @@ fun HomeScreen(
         userHasScrolled = false
         try {
             listState.requestScrollToItem(0, 0)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("HomeScreen") }
         onCheckClipboard()
     }
 
@@ -283,7 +283,7 @@ fun HomeScreen(
                         .height(headerHeightDp)
                         .graphicsLayer {
                             alpha = headerAlpha
-                            translationY = -scrollFraction * 18f
+                            translationY = -scrollFraction * 18f * density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
                         }
                         .clipToBounds()
                 ) {
@@ -560,7 +560,26 @@ fun DreaminSearchBar(
     val colors = LocalDreaminColors.current
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
-    val showRecents = showBackButton && isFocused && query.isEmpty() && recentSearches.isNotEmpty()
+    // The field edits its own copy of the text so every key shows up on the same frame. The
+    // ViewModel (which also computes spelling suggestions and starts the search) hears about it
+    // a few milliseconds later, once typing pauses.
+    var text by remember { mutableStateOf(query) }
+    var lastPushed by remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        // Changed from outside (a recent search was tapped, search was cleared elsewhere).
+        if (query != lastPushed) {
+            text = query
+            lastPushed = query
+        }
+    }
+    LaunchedEffect(text) {
+        if (text != lastPushed) {
+            if (text.isNotEmpty()) kotlinx.coroutines.delay(80)
+            lastPushed = text
+            onQueryChange(text)
+        }
+    }
+    val showRecents = showBackButton && isFocused && text.isEmpty() && recentSearches.isNotEmpty()
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -579,7 +598,7 @@ fun DreaminSearchBar(
             try {
                 focusRequester.requestFocus()
                 keyboard?.show()
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("HomeScreen") }
         }
     }
 
@@ -590,7 +609,7 @@ fun DreaminSearchBar(
                 try {
                     focusRequester.requestFocus()
                     keyboard?.show()
-                } catch (_: Exception) {}
+                } catch (e: Exception) { e.logIgnored("HomeScreen") }
             }
         }
     }
@@ -616,8 +635,8 @@ fun DreaminSearchBar(
 
     Column {
         OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
+            value = text,
+            onValueChange = { text = it },
             interactionSource = interactionSource,
             modifier = Modifier
                 .fillMaxWidth()
@@ -644,7 +663,7 @@ fun DreaminSearchBar(
                         onActivate()
                         try {
                             keyboard?.show()
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("HomeScreen") }
                     }
                 },
             placeholder = {
@@ -696,7 +715,7 @@ fun DreaminSearchBar(
             },
             trailingIcon = {
                 AnimatedVisibility(
-                    visible = showBackButton || isFocused || query.isNotEmpty(),
+                    visible = showBackButton || isFocused || text.isNotEmpty(),
                     enter = scaleIn(DreaminMotion.bouncy()) + fadeIn(tween(DreaminMotion.DurationShort)),
                     exit = scaleOut(tween(DreaminMotion.DurationShort)) + fadeOut(tween(DreaminMotion.DurationShort))
                 ) {
@@ -707,6 +726,8 @@ fun DreaminSearchBar(
                             isFocused = false
                             keyboard?.hide()
                             focusManager.clearFocus()
+                            text = ""
+                            lastPushed = ""
                             onQueryChange("")
                             onClear()
                             onBack()
@@ -1179,10 +1200,12 @@ private val shimmerColors = listOf(
 
 @Composable
 fun shimmerBrush(): Brush {
+    // Sweep distances were tuned in pixels on a 440 dpi phone; scale them to this screen.
+    val k = LocalDensity.current.density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
     val transition = rememberInfiniteTransition(label = "diagonal_shimmer")
     val translateAnim by transition.animateFloat(
-        initialValue = -500f,
-        targetValue = 1800f,
+        initialValue = -500f * k,
+        targetValue = 1800f * k,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -1192,7 +1215,7 @@ fun shimmerBrush(): Brush {
     return Brush.linearGradient(
         colors = shimmerColors,
         start = Offset(translateAnim, translateAnim * 0.4f),
-        end = Offset(translateAnim + 500f, (translateAnim + 500f) * 0.4f)
+        end = Offset(translateAnim + 500f * k, (translateAnim + 500f * k) * 0.4f)
     )
 }
 
@@ -1412,63 +1435,13 @@ fun HorizontalSongCard(
                         .background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Mini 3-bar animated equalizer wave
-                    val infiniteTransition = rememberInfiniteTransition(label = "eq_transition")
-                    val bar1 by infiniteTransition.animateFloat(
-                        initialValue = 0.3f, targetValue = 1f,
-                        animationSpec = infiniteRepeatable(tween(450, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar1"
+                    // Same pause-aware equalizer as everywhere else in the app: it settles when
+                    // playback pauses and stops while Home is covered.
+                    com.shyan.dreamin.ui.components.NowPlayingIndicator(
+                        color = colors.primary,
+                        width = 22.dp,
+                        height = 20.dp
                     )
-                    val bar2 by infiniteTransition.animateFloat(
-                        initialValue = 0.8f, targetValue = 0.2f,
-                        animationSpec = infiniteRepeatable(tween(550, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar2"
-                    )
-                    val bar3 by infiniteTransition.animateFloat(
-                        initialValue = 0.4f, targetValue = 0.95f,
-                        animationSpec = infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse),
-                        label = "bar3"
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.Bottom,
-                        modifier = Modifier.height(20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar1
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar2
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(3.5.dp)
-                                .height(20.dp)
-                                .graphicsLayer {
-                                    scaleY = bar3
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.0f)
-                                }
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.primary)
-                        )
-                    }
                 }
             }
         }

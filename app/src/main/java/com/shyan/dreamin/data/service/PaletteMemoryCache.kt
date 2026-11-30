@@ -93,6 +93,7 @@ object PaletteMemoryCache {
             val req = ImageRequest.Builder(context)
                 .data(url)
                 .allowHardware(false)
+                .size(96) // the palette only samples a 48px copy, so skip decoding the full image
                 .build()
             val result = Coil.imageLoader(context).execute(req)
             if (result is coil.request.SuccessResult) {

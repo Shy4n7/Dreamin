@@ -2,6 +2,15 @@ package com.shyan.dreamin.data.recommendation
 
 import com.shyan.dreamin.data.model.Song
 
+private val FILTER_RE_1 = Regex("""\s*[\(\[].*?[\)\]]""")
+private val FILTER_RE_2 = Regex("""[-–—|].*$""")
+private val FILTER_RE_3 = Regex("[^a-zA-Z0-9]")
+private val FILTER_RE_4 = Regex("aa+")
+private val FILTER_RE_5 = Regex("ee+")
+private val FILTER_RE_6 = Regex("oo+")
+private val FILTER_RE_7 = Regex("ii+")
+private val FILTER_RE_8 = Regex("uu+")
+
 object OfficialSongFilter {
 
     private val UNWANTED_TITLE_PATTERNS = Regex(
@@ -34,16 +43,16 @@ object OfficialSongFilter {
     )
 
     fun normalizeSongKey(title: String): String {
-        var clean = title.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "")
-            .replace(Regex("""[-–—|].*$"""), "")
+        var clean = title.replace(FILTER_RE_1, "")
+            .replace(FILTER_RE_2, "")
             .lowercase()
             .trim()
-        clean = clean.replace(Regex("[^a-zA-Z0-9]"), "")
-        clean = clean.replace(Regex("aa+"), "a")
-            .replace(Regex("ee+"), "e")
-            .replace(Regex("oo+"), "o")
-            .replace(Regex("ii+"), "i")
-            .replace(Regex("uu+"), "u")
+        clean = clean.replace(FILTER_RE_3, "")
+        clean = clean.replace(FILTER_RE_4, "a")
+            .replace(FILTER_RE_5, "e")
+            .replace(FILTER_RE_6, "o")
+            .replace(FILTER_RE_7, "i")
+            .replace(FILTER_RE_8, "u")
         return clean
     }
 

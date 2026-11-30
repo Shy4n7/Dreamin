@@ -23,6 +23,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 import com.shyan.dreamin.data.local.dao.RecognizedSongDao
 import com.shyan.dreamin.data.local.entity.RecognizedSongEntity
+import com.shyan.dreamin.data.local.dao.PosterCacheDao
+import com.shyan.dreamin.data.local.entity.PosterCacheEntity
 
 @Database(
     entities = [
@@ -32,10 +34,12 @@ import com.shyan.dreamin.data.local.entity.RecognizedSongEntity
         PlaylistSongEntity::class,
         DownloadedSongEntity::class,
         ImportMatchEntity::class,
-        RecognizedSongEntity::class
+        RecognizedSongEntity::class,
+        PosterCacheEntity::class
     ],
-    version = 7,
-    exportSchema = false
+    version = 8,
+    // Exported to app/schemas so migrations can be checked against the real schema.
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -45,6 +49,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun importMatchDao(): ImportMatchDao
     abstract fun recognizedSongDao(): RecognizedSongDao
+    abstract fun posterCacheDao(): PosterCacheDao
 
     companion object {
         @Volatile
@@ -57,7 +62,12 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun buildDatabase(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "dreamin_db")
-                .fallbackToDestructiveMigration()
+                // Real migrations keep user data across schema changes. Only phones still on a
+                // version older than the first migration (or going back to an older build) start
+                // over, which is what happened on every upgrade before.
+                .addMigrations(*DatabaseMigrations.ALL)
+                .fallbackToDestructiveMigrationFrom(*DatabaseMigrations.DESTRUCTIVE_FROM)
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {

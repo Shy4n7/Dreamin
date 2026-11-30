@@ -27,16 +27,18 @@ Extract queue math out of the 3,193-line ViewModel so every later fix is testabl
 - Test: `app/src/test/java/com/shyan/dreamin/data/queue/QueueOpsTest.kt`
 
 **Tasks**
-- [ ] Define immutable `QueueState(items: List<QueueEntry>, currentIndex: Int, userQueuedIds, isPlaylist, repeatMode, shuffle, originalOrder)` where `QueueEntry(uid: String, song: Song)` gives duplicates a stable unique id.
-- [ ] Track the current position by **index**, not `indexOfFirst { it.id == current.id }` (fixes the root cause of #3 and #21).
-- [ ] Move pure functions into `QueueOps`: `next()`, `previous(positionMs)`, `playNext(song)`, `addToQueue(song)`, `remove(uid)`, `move(from, to)`, `shuffleOn()`, `shuffleOff()`, `upcoming()`, `remainingDurationMs(positionMs)`.
-- [ ] ViewModel delegates to `QueueOps`; no behavior change yet except the index-based current pointer.
+- [x] Define immutable `QueueState(items: List<QueueEntry>, currentIndex: Int, userQueuedIds, isPlaylist, repeatMode, shuffle, originalOrder)` where `QueueEntry(uid: String, song: Song)` gives duplicates a stable unique id. (Done differently: the queue lives in `PlaybackQueueStore`/`QueueSnapshot` with an index-based current pointer; there is no `QueueEntry.uid`, duplicates are told apart by index, see Phase 4 status.)
+- [x] Track the current position by **index**, not `indexOfFirst { it.id == current.id }` (fixes the root cause of #3 and #21).
+- [x] Move pure functions into `QueueOps`: `next()`, `previous(positionMs)`, `playNext(song)`, `addToQueue(song)`, `remove(uid)`, `move(from, to)`, `shuffleOn()`, `shuffleOff()`, `upcoming()`, `remainingDurationMs(positionMs)`.
+- [x] ViewModel delegates to `QueueOps`; no behavior change yet except the index-based current pointer.
 
 **Tests (write first)**
-- [ ] next/previous at start, middle and end for: plain list, playlist, repeat ALL, repeat ONE, shuffle.
-- [ ] Removing the current item keeps a valid `currentIndex` and next still goes to the following song.
-- [ ] Duplicates: same song twice, current highlight and next resolve by uid.
-- [ ] `remainingDurationMs` excludes played items and subtracts current position.
+- [x] next/previous at start, middle and end for: plain list, playlist, repeat ALL, repeat ONE, shuffle.
+- [x] Removing the current item keeps a valid `currentIndex` and next still goes to the following song.
+- [x] Duplicates: same song twice, current highlight and next resolve by uid.
+- [x] `remainingDurationMs` excludes played items and subtracts current position.
+
+> **Status (2026-11-30):** Done in `e1dcb98` (QueueOps + 27 unit tests, index-based current song).
 
 **Done when:** all queue behaviors are covered by JVM unit tests and the app behaves identically.
 
@@ -46,18 +48,20 @@ Extract queue math out of the 3,193-line ViewModel so every later fix is testabl
 
 **Files:** `…/viewmodel/MusicPlayerViewModel.kt`, `…/service/MusicService.kt`, `…/data/local/PlaybackAnalyticsTracker.kt`
 
-- [ ] **#1 ExoPlayer list invariant.** Prune every item before `currentMediaItemIndex` on *every* transition (AUTO and SEEK), not only AUTO. In `preloadNextMediaItemInQueue`/`syncPreloadedMediaItem`, never remove the item at `currentMediaItemIndex`; only remove indices `> currentMediaItemIndex`.
-- [ ] **#2 Shuffle.** Stop setting `controller.shuffleModeEnabled`; the app owns order. Keep ExoPlayer shuffle permanently off.
-- [ ] **#3 Failed song skip.** On unrecoverable error: compute next via `QueueOps.next()` *before* removing the failed entry, then play it.
-- [ ] **#4 Retry cap.** One automatic re-resolve per song (track `retriedSongUid`); second failure skips to next and surfaces an error snackbar/inline message.
-- [ ] **#6 Play counting.** Remove `recordPlay` from `playSong` and `onMediaItemTransition`; record only through `PlaybackAnalyticsTracker` when the scrobble threshold (≥30 s or ≥50%) is met — on track end, skip, or song change.
-- [ ] **#7 Format leak.** Make `resolveStreamUrl` side-effect free (return `ResolvedStream(url, source, format)`); only `playSong`/transition for the *current* song writes `currentAudioFormat`/`currentSongStreamSource`.
+- [x] **#1 ExoPlayer list invariant.** Prune every item before `currentMediaItemIndex` on *every* transition (AUTO and SEEK), not only AUTO. In `preloadNextMediaItemInQueue`/`syncPreloadedMediaItem`, never remove the item at `currentMediaItemIndex`; only remove indices `> currentMediaItemIndex`.
+- [x] **#2 Shuffle.** Stop setting `controller.shuffleModeEnabled`; the app owns order. Keep ExoPlayer shuffle permanently off.
+- [x] **#3 Failed song skip.** On unrecoverable error: compute next via `QueueOps.next()` *before* removing the failed entry, then play it.
+- [x] **#4 Retry cap.** One automatic re-resolve per song (track `retriedSongUid`); second failure skips to next and surfaces an error snackbar/inline message.
+- [x] **#6 Play counting.** Remove `recordPlay` from `playSong` and `onMediaItemTransition`; record only through `PlaybackAnalyticsTracker` when the scrobble threshold (≥30 s or ≥50%) is met — on track end, skip, or song change.
+- [x] **#7 Format leak.** Make `resolveStreamUrl` side-effect free (return `ResolvedStream(url, source, format)`); only `playSong`/transition for the *current* song writes `currentAudioFormat`/`currentSongStreamSource`.
 
 **Verify on device**
 - [ ] Lock-screen / Bluetooth next ×10 in a row: correct song each time, nothing dropped.
 - [ ] Shuffle on, 10 songs: every transition gapless (no spinner).
 - [ ] Force a bad stream mid-playlist: next queued song plays, no loop.
 - [ ] Play 3 songs fully, skip 2 after 5 s: Recently Played / top songs count 3.
+
+> **Status (2026-11-30):** Code done in `e1dcb98`; error recovery and retry cap later moved to `QueueController` (2e). The device checks above have not been run.
 
 ---
 
@@ -94,10 +98,10 @@ Larger refactor; makes background playback independent of the Activity.
 
 **Files:** Create `…/service/QueueController.kt`; modify `MusicService.kt`, `MusicPlayerViewModel.kt`
 
-- [ ] Move `QueueState` + auto-advance (`STATE_ENDED` handling, preload of index+1, radio extension trigger) into a service-scoped `QueueController`.
-- [ ] Expose queue to the UI via a custom session command / `MediaSession` extras or a shared `StateFlow` singleton; ViewModel becomes a thin client.
-- [ ] Replace broadcast `ACTION_PLAY_NEXT/PREVIOUS` with direct `QueueController` calls inside `ForwardingPlayer`.
-- [ ] Persist queue + index + position to DataStore so process death restores the queue, not just the last song.
+- [x] Move `QueueState` + auto-advance (`STATE_ENDED` handling, preload of index+1, radio extension trigger) into a service-scoped `QueueController`.
+- [x] Expose queue to the UI via a custom session command / `MediaSession` extras or a shared `StateFlow` singleton; ViewModel becomes a thin client.
+- [x] Replace broadcast `ACTION_PLAY_NEXT/PREVIOUS` with direct `QueueController` calls inside `ForwardingPlayer`.
+- [x] Persist queue + index + position to DataStore so process death restores the queue, not just the last song.
 
 **Verify:** swipe app from recents mid-playlist → playback continues through ≥3 songs; notification next/previous work; reopening the app shows the correct queue.
 
@@ -157,7 +161,7 @@ Larger refactor; makes background playback independent of the Activity.
 
 **Verify:** record screen at 120 Hz: pause/resume shows no jumps; flick-skip works with a short fast swipe; dismiss from a 200 dp drag has no upward jump.
 
-> **Status (2026-11-15):** Phase 5 implemented; build + 186 unit tests green; **not verified on a device** (this phase is mostly feel and needs the 120 Hz check above). Shared helpers live in `ui/components/PlaybackMotion.kt` (`rememberPlaybackClock`, `rubberBand`, `sharedArtwork` + `LocalSharedTransitionScope` / `LocalArtworkVisibilityScope`). #29 covers gesture thresholds in NowPlaying, PlaylistDetail rows and Lyrics; PlaylistDetail header scroll-fade constants (220/280/450 px) were left as-is. #25 is solved by not snapping the swipe offset to 0 before close: the exit slide continues from the dragged position, so the shared artwork also starts from where it is.
+> **Status (2026-11-15):** Phase 5 implemented; build + 186 unit tests green; **not verified on a device** (this phase is mostly feel and needs the 120 Hz check above). Shared helpers live in `ui/components/PlaybackMotion.kt` (`rememberPlaybackClock`, `rubberBand`, `sharedArtwork` + `LocalSharedTransitionScope` / `LocalArtworkVisibilityScope`). #29 covers gesture thresholds in NowPlaying, PlaylistDetail rows and Lyrics; PlaylistDetail header scroll-fade constants (220/280/450 px) were converted to dp on 2026-11-30 (`HEADER_*` in `PlaylistDetailScreen.kt`). #25 is solved by not snapping the swipe offset to 0 before close: the exit slide continues from the dragged position, so the shared artwork also starts from where it is.
 
 ---
 
@@ -198,7 +202,7 @@ Larger refactor; makes background playback independent of the Activity.
 - [x] One `SongOptionsMenu` and one `AddToPlaylistSheet` shared by SongRow, Queue, Now Playing, Playlist; sentence-case copy throughout.
 - [x] Align reorder gesture (handle-drag) between Queue and PlaylistDetail.
 
-> **Status (2026-11-15):** Phase 7 done; build + 186 unit tests green; not verified on a device. Tokens live in `ui/theme/` (`Color.kt` DreaminColors + `LocalDreaminColors`, `Motion.kt`, `Shape.kt`, `Haptics.kt`, `Type.kt`); `ResonanceTheme` derives the Material scheme from `DreaminColors`. UI has no hex literals or raw `fontSize` values; the remaining raw `tween`s are infinite loops and parametric ramps. Mapping onto the type scale and shape tokens slightly changes some sizes, weights and corner radii (for example 13.5 sp to 14 sp, 22 dp to 18 dp corners). Compose UI 1.7 has only two haptic types, so `DreaminHaptics` calls `View.performHapticFeedback` with platform constants. `NowPlayingIndicator` reads `LocalPlaybackActive` (provided in `MusicPlayerScreen`). `SongOptionsMenu`/`SongMenuActions` and `AddToPlaylistSheet` live in `ui/screens/SongOptions.kt`; the long-press `SongQuickActionsBottomSheet` stays as a separate affordance. Playlist and queue share `ui/components/ReorderHandle` (immediate drag on the handle); playlist reorder still writes each step to the database rather than on drag end. Notification metadata still uses the raw title, because the service matches favorites by it.
+> **Status (2026-11-15):** Phase 7 done; build + 186 unit tests green; not verified on a device. Tokens live in `ui/theme/` (`Color.kt` DreaminColors + `LocalDreaminColors`, `Motion.kt`, `Shape.kt`, `Haptics.kt`, `Type.kt`); `ResonanceTheme` derives the Material scheme from `DreaminColors`. UI has no hex literals or raw `fontSize` values; the remaining raw `tween`s are infinite loops and parametric ramps. Mapping onto the type scale and shape tokens slightly changes some sizes, weights and corner radii (for example 13.5 sp to 14 sp, 22 dp to 18 dp corners). Compose UI 1.7 has only two haptic types, so `DreaminHaptics` calls `View.performHapticFeedback` with platform constants. `NowPlayingIndicator` reads `LocalPlaybackActive` (provided in `MusicPlayerScreen`). `SongOptionsMenu`/`SongMenuActions` and `AddToPlaylistSheet` live in `ui/screens/SongOptions.kt`; the long-press `SongQuickActionsBottomSheet` stays as a separate affordance. Playlist and queue share `ui/components/ReorderHandle` (immediate drag on the handle); playlist reorder now moves rows in memory during the drag and writes the order to the database once on drag end (`commitPlaylistOrder`, 2026-11-30). Notification metadata still uses the raw title, because the service matches favorites by it.
 
 ---
 
@@ -206,14 +210,23 @@ Larger refactor; makes background playback independent of the Activity.
 
 **Files:** `MusicPlayerViewModel.kt`, `…/service/PreBufferManager.kt`, `…/data/local/DownloadRepository.kt`, `…/data/network/NetworkService.kt`
 
-- [ ] Remove full-file `prefetchSong` for the next track; rely on ExoPlayer cache + `PreBufferManager` (skip pre-buffer on metered unless user opts in).
-- [ ] `PreBufferManager`: keyed jobs per song; only the true next song (`QueueOps.upcoming().first()`) is pre-buffered.
-- [ ] Radio resolution: single shared fetch per seed song for both up-next and recommendations, `Semaphore(3)` around searches, cache by seed id. Guard `fetchUpNext` with an atomic in-flight flag set synchronously.
-- [ ] `syncStateFromController`: merge into the existing `currentSong` (by id) instead of replacing it; restore queue from Phase 2 persistence.
-- [ ] `BASE_URL` from `BuildConfig` (debug emulator vs LAN/prod).
-- [ ] Stream URL cache: add TTL for YouTube URLs.
-- [ ] Delete unused: `EqualizerBottomSheet` (or wire it into Now Playing menu — decide), `PulsingArtworkHalo`, `GlassmorphismCard`, `toggleQueue`/`isQueueVisible`, `updateDominantColor`, `downloadPlaylist`, `loadUserName`/`loadRecentSearches`/`loadLastSession` stubs.
-- [ ] Reduce `catch (_: Exception) {}` (≈50 sites) to logged handling; rethrow `CancellationException`.
+- [x] Remove full-file `prefetchSong` for the next track; rely on ExoPlayer cache + `PreBufferManager` (skip pre-buffer on metered unless user opts in).
+- [x] `PreBufferManager`: keyed jobs per song; only the true next song (`QueueOps.upcoming().first()`) is pre-buffered.
+- [x] Radio resolution: single shared fetch per seed song for both up-next and recommendations, `Semaphore(3)` around searches, cache by seed id. Guard `fetchUpNext` with an atomic in-flight flag set synchronously.
+- [x] `syncStateFromController`: merge into the existing `currentSong` (by id) instead of replacing it; restore queue from Phase 2 persistence.
+- [x] `BASE_URL` from `BuildConfig` (debug emulator vs LAN/prod).
+- [x] Stream URL cache: add TTL for YouTube URLs.
+- [x] Delete unused: `EqualizerBottomSheet` (deleted; it was not referenced anywhere), `PulsingArtworkHalo`, `GlassmorphismCard`, `toggleQueue`/`isQueueVisible`, `updateDominantColor`, `downloadPlaylist`, `loadUserName`/`loadRecentSearches`/`loadLastSession` stubs.
+- [x] Reduce `catch (_: Exception) {}` (≈50 sites) to logged handling; rethrow `CancellationException`.
+
+> **Status (2026-11-30):** Phase 8 done; not built or verified on a device yet.
+> - The ViewModel no longer prefetches or pre-buffers anything; the full-file `prefetchSong` path is gone and the old `smart_prefetch` cache folder is purged on start. The service `QueueController` is the only pre-buffer source and it pre-buffers exactly the song it preloads next.
+> - `PreBufferManager` keeps one job per song id (starting one cancels the others) and skips pre-buffering on metered networks unless the "Pre-load next song on mobile data" switch in the stream details sheet is on (off by default).
+> - Radio: `CatalogRepository.resolveRadioCandidates` goes through a process-wide `SharedFetchCache` (one in-flight or recent fetch per seed song, 10 min TTL, empty results not cached), shared by queue extension, radio continuation and the recommendations row. Per-track catalog searches are limited by `Semaphore(3)`. `findRadioContinuation` reuses the same candidates. `fetchUpNext` no longer exists; the service's `maybeExtend` already sets `isExtending` synchronously on the main thread.
+> - `syncStateFromController` keeps the full `Song` from the queue store or UI state when the id matches; queue restore is already handled by Phase 2 persistence.
+> - `BASE_URL` comes from `BuildConfig.API_BASE_URL`, set from the Gradle properties `dreamin.apiBaseUrl` (all builds) and `dreamin.debugApiBaseUrl` (debug only); default `http://10.0.2.2:8080/`.
+> - Stream URL cache: YouTube (googlevideo) URLs expire 5 min before their `expire` parameter, at most after 5 h, or after 1 h when there is none. Other entries do not expire.
+> - Silent `catch (_: Exception) {}` blocks (47) now call `logIgnored(tag)` (`util/IgnoredErrors.kt`), which logs at debug level and rethrows `CancellationException`.
 
 ---
 
@@ -231,7 +244,6 @@ Larger refactor; makes background playback independent of the Activity.
 | 7 | Design-system consistency | consistency list | L |
 | 8 | Network, data cost, cleanup | data/network list | M |
 
-**Open decisions**
-- Playlist end with repeat OFF: continue into radio, or stop? (Phase 3)
-- Equalizer: wire into Now Playing or delete? (Phase 8)
-- Phase 2 can be deferred if background-close playback is not a priority; Phases 3-8 do not depend on it.
+**Decisions**
+- Playlist end with repeat OFF: stops (Phase 3).
+- Equalizer bottom sheet: deleted, since nothing opened it (Phase 8). It can be restored from git history if it should be wired into Now Playing.

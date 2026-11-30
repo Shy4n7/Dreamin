@@ -1,7 +1,6 @@
 package com.shyan.dreamin.data.service
 
 import android.util.Log
-import android.util.LruCache
 import com.shyan.dreamin.data.local.DownloadRepository
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.MusicApi
@@ -32,25 +31,57 @@ object AudioStreamResolver {
     private const val USER_AGENT_MOBILE =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 
-    private val streamUrlCache = object : java.util.LinkedHashMap<String, String>(128, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
+    private class CachedStream(val url: String, val expiresAtMs: Long)
+
+    private val streamUrlCache = object : java.util.LinkedHashMap<String, CachedStream>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStream>?): Boolean {
             return size > 256
         }
     }
 
+    /** Fallback lifetime for a YouTube stream URL that carries no `expire` parameter. */
+    internal const val YOUTUBE_DEFAULT_TTL_MS = 60 * 60_000L
+    /** Upper bound for any YouTube stream URL lifetime. */
+    internal const val YOUTUBE_MAX_TTL_MS = 5 * 60 * 60_000L
+    /** Stop using a YouTube URL this long before it actually expires. */
+    internal const val YOUTUBE_EXPIRY_MARGIN_MS = 5 * 60_000L
+
     /**
-     * Retrieves the cached stream URL if available.
+     * When a cached [url] must no longer be used. YouTube (googlevideo) stream URLs are
+     * signed and stop working after the time in their `expire` parameter, so they get a
+     * TTL; local files and other sources stay valid until evicted ([Long.MAX_VALUE]).
      */
-    fun getCachedStreamUrl(songId: String): String? = synchronized(streamUrlCache) {
-        streamUrlCache[songId]
+    internal fun cacheExpiryMs(url: String, nowMs: Long): Long {
+        val isYoutube = url.contains("googlevideo.com") || url.contains("youtube.com")
+        if (!isYoutube) return Long.MAX_VALUE
+        val expireSec = Regex("""[?&/]expire[=/](\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        val maxExpiry = nowMs + YOUTUBE_MAX_TTL_MS
+        return if (expireSec != null) {
+            minOf(expireSec * 1000L - YOUTUBE_EXPIRY_MARGIN_MS, maxExpiry)
+        } else {
+            nowMs + YOUTUBE_DEFAULT_TTL_MS
+        }
+    }
+
+    /**
+     * Retrieves the cached stream URL if available and not expired.
+     */
+    fun getCachedStreamUrl(songId: String, nowMs: Long = System.currentTimeMillis()): String? = synchronized(streamUrlCache) {
+        val entry = streamUrlCache[songId] ?: return@synchronized null
+        if (nowMs >= entry.expiresAtMs) {
+            streamUrlCache.remove(songId)
+            null
+        } else {
+            entry.url
+        }
     }
 
     /**
      * Manually stores a resolved stream URL into the cache.
      */
-    fun putCachedStreamUrl(songId: String, url: String): Unit = synchronized(streamUrlCache) {
+    fun putCachedStreamUrl(songId: String, url: String, nowMs: Long = System.currentTimeMillis()): Unit = synchronized(streamUrlCache) {
         if (songId.isNotBlank() && url.isNotBlank()) {
-            streamUrlCache[songId] = url
+            streamUrlCache[songId] = CachedStream(url, cacheExpiryMs(url, nowMs))
         }
     }
 

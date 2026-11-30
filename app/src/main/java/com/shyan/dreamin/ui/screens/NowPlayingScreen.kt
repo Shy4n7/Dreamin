@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +71,9 @@ import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.ui.components.sharedArtwork
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -90,6 +95,11 @@ private const val SKIP_SONG_WAIT_MS = 1_500L
 private const val SKIP_OUT_DURATION_MS = 130
 private const val SKIP_RETURN_FRACTION = 0.9f
 private const val SEEK_SETTLE_TIMEOUT_MS = 2_000L
+private const val SKIP_ARTWORK_WAIT_MS = 220L
+private const val SHEET_PULLED_THRESHOLD_PX = 0.5f
+
+/** The cover shown on the Now Playing card: the song it belongs to and its image. */
+private data class ArtworkFrame(val songId: String?, val url: String?)
 
 /**
  * 🎚️ Harmonic Acoustic Waveform Slider with live dancing ripple animation when playing.
@@ -289,7 +299,8 @@ fun NowPlayingProgressSlider(
                 timeMs = currentSecondMs,
                 color = Color.White.copy(alpha = 0.70f),
                 fontSize = SonicNocturneTypography.bodySmall.fontSize,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                animate = !isSeeking
             )
 
             RollingTimeText(
@@ -303,7 +314,8 @@ fun NowPlayingProgressSlider(
 }
 
 /**
- * ⏱️ Formatted time display for current track position and total duration.
+ * ⏱️ Track position and duration. Each digit rolls up when it changes; while [animate] is false
+ * (for example while the user scrubs) the text simply updates.
  */
 @Composable
 fun RollingTimeText(
@@ -311,18 +323,36 @@ fun RollingTimeText(
     color: Color,
     fontSize: androidx.compose.ui.unit.TextUnit = 12.sp,
     fontWeight: FontWeight = FontWeight.Medium,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animate: Boolean = true
 ) {
-    Text(
-        text = formatDuration(timeMs),
-        color = color,
-        fontSize = fontSize,
-        fontWeight = fontWeight,
-        style = LocalTextStyle.current.copy(
-            fontFeatureSettings = "tnum"
-        ),
-        modifier = modifier
-    )
+    val text = formatDuration(timeMs)
+    val style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+    if (!animate) {
+        Text(text = text, color = color, fontSize = fontSize, fontWeight = fontWeight, style = style, modifier = modifier)
+        return
+    }
+    Row(modifier = modifier.clearAndSetSemantics { contentDescription = text }) {
+        text.forEachIndexed { index, character ->
+            // Slots are keyed from the right, so digits keep their place when 9:59 becomes 10:00.
+            key(text.length - index) {
+                AnimatedContent(
+                    targetState = character,
+                    transitionSpec = {
+                        if (initialState.isDigit() && targetState.isDigit()) {
+                            (slideInVertically(tween(DreaminMotion.DurationShort)) { it / 2 } + fadeIn(tween(DreaminMotion.DurationShort))) togetherWith
+                                (slideOutVertically(tween(DreaminMotion.DurationShort)) { -it / 2 } + fadeOut(tween(DreaminMotion.DurationShort)))
+                        } else {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        }
+                    },
+                    label = "rolling_time_digit"
+                ) { shown ->
+                    Text(text = shown.toString(), color = color, fontSize = fontSize, fontWeight = fontWeight, style = style)
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -369,6 +399,7 @@ fun NowPlayingScreen(
     onUpdateSongArtwork: ((Song, String) -> Unit)? = null,
     skipEvents: kotlinx.coroutines.flow.Flow<com.shyan.dreamin.data.queue.SkipEvent> = kotlinx.coroutines.flow.emptyFlow(),
     onShowMessage: (com.shyan.dreamin.viewmodel.UiMessage) -> Unit = {},
+    onSheetPulledChange: (Boolean) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val pagerState = rememberPagerState(pageCount = { 2 })
@@ -380,7 +411,17 @@ fun NowPlayingScreen(
 
     val song = state.currentSong
     val colors = LocalDreaminColors.current
-    val swipeOffsetY = remember { Animatable(0f) }
+    // Follows the finger synchronously during pull to dismiss and settles with a spring.
+    val swipeOffsetY = com.shyan.dreamin.ui.components.rememberDragOffset()
+    val currentOnSheetPulledChange by rememberUpdatedState(onSheetPulledChange)
+    LaunchedEffect(swipeOffsetY) {
+        snapshotFlow { swipeOffsetY.value > SHEET_PULLED_THRESHOLD_PX }
+            .distinctUntilChanged()
+            .collect { pulled -> currentOnSheetPulledChange(pulled) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { currentOnSheetPulledChange(false) }
+    }
 
     val motionDensity = LocalDensity.current
     val dismissThresholdPx = with(motionDensity) { DISMISS_DISTANCE.toPx() }
@@ -428,27 +469,25 @@ fun NowPlayingScreen(
         animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "mesh_secondary"
     )
-    val animatedAccent by animateColorAsState(
-        targetValue = Color(state.accentColor),
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "mesh_accent"
-    )
 
-    val artworkOffsetX = remember { Animatable(0f) }
+    val artworkOffsetX = com.shyan.dreamin.ui.components.rememberDragOffset()
+    val artworkSkipAlpha = remember { Animatable(1f) }
     val artworkScope = rememberCoroutineScope()
     val density = LocalDensity.current.density
+    val imageContext = androidx.compose.ui.platform.LocalContext.current
 
-    var showHeartBurst by remember { mutableStateOf(false) }
+    // Every tap on the heart restarts the burst from where it is, instead of being ignored.
+    var heartBurstCount by remember { mutableIntStateOf(0) }
     val heartScale = remember { Animatable(0f) }
+    val heartVisible by remember { derivedStateOf { heartScale.value > 0f } }
     val heartButtonScale = remember { Animatable(1f) }
     val haptic = rememberDreaminHaptics()
 
-    LaunchedEffect(showHeartBurst) {
-        if (showHeartBurst) {
-            heartScale.snapTo(0.6f)
+    LaunchedEffect(heartBurstCount) {
+        if (heartBurstCount > 0) {
+            if (heartScale.value < 0.6f) heartScale.snapTo(0.6f)
             heartScale.animateTo(1.12f, DreaminMotion.standard())
             heartScale.animateTo(0f, tween(DreaminMotion.DurationMedium))
-            showHeartBurst = false
         }
     }
 
@@ -468,21 +507,75 @@ fun NowPlayingScreen(
     val triggerPreviousAnimated: () -> Unit = remember(onPrevious) { { onPrevious() } }
 
     val latestSongId by rememberUpdatedState(state.currentSong?.id)
+    val latestArtworkUrl by rememberUpdatedState(state.currentSong?.displayArtworkUrl)
+
+    // The cover on screen. While a skip slides the card out it keeps showing the song being left,
+    // and the new cover is swapped in, without a crossfade, while the card is off screen.
+    val liveArtwork = ArtworkFrame(song?.id, song?.displayArtworkUrl)
+    var heldArtwork by remember { mutableStateOf<ArtworkFrame?>(null) }
+    var instantArtworkSwap by remember { mutableStateOf(false) }
+    val shownArtwork = heldArtwork ?: liveArtwork
+    val latestShownArtwork by rememberUpdatedState(shownArtwork)
+    val skipJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+
+    val cancelSkipAnimation: () -> Unit = remember(artworkScope) {
+        {
+            skipJob[0]?.cancel()
+            skipJob[0] = null
+            heldArtwork = null
+            instantArtworkSwap = false
+            artworkScope.launch { artworkSkipAlpha.animateTo(1f, DreaminMotion.quick()) }
+        }
+    }
+
     LaunchedEffect(skipEvents, skipTravelPx) {
         skipEvents.collect { event ->
             val songBeforeSkip = latestSongId
-            artworkScope.launch {
-                if (!event.changedTrack) {
-                    artworkOffsetX.animateTo(0f, DreaminMotion.quick())
-                    return@launch
+            val previous = skipJob[0]
+            // One skip animation at a time: a new skip takes over from wherever the card is.
+            skipJob[0] = artworkScope.launch {
+                previous?.cancelAndJoin()
+                try {
+                    if (!event.changedTrack) {
+                        heldArtwork = null
+                        coroutineScope {
+                            launch { artworkSkipAlpha.animateTo(1f, DreaminMotion.quick()) }
+                            artworkOffsetX.animateTo(0f, DreaminMotion.quick())
+                        }
+                        return@launch
+                    }
+                    val direction = if (event.direction == com.shyan.dreamin.data.queue.SkipDirection.NEXT) -1f else 1f
+                    if (heldArtwork == null) heldArtwork = latestShownArtwork
+                    coroutineScope {
+                        launch { artworkSkipAlpha.animateTo(0f, tween(SKIP_OUT_DURATION_MS, easing = FastOutLinearInEasing)) }
+                        artworkOffsetX.animateTo(direction * skipTravelPx, tween(SKIP_OUT_DURATION_MS, easing = FastOutLinearInEasing))
+                    }
+                    val changed = kotlinx.coroutines.withTimeoutOrNull(SKIP_SONG_WAIT_MS) {
+                        snapshotFlow { latestSongId }.first { it != songBeforeSkip }
+                    } != null
+                    if (changed) {
+                        // Warm the new cover so it is already decoded when the card comes back.
+                        latestArtworkUrl?.let { url ->
+                            kotlinx.coroutines.withTimeoutOrNull(SKIP_ARTWORK_WAIT_MS) {
+                                coil.Coil.imageLoader(imageContext).execute(
+                                    coil.request.ImageRequest.Builder(imageContext).data(url).build()
+                                )
+                            }
+                        }
+                        instantArtworkSwap = true
+                        heldArtwork = null
+                        artworkOffsetX.snapTo(-direction * skipTravelPx * SKIP_RETURN_FRACTION)
+                    } else {
+                        // The song never changed: bring the same cover back from where it went.
+                        heldArtwork = null
+                    }
+                    coroutineScope {
+                        launch { artworkSkipAlpha.animateTo(1f, tween(DreaminMotion.DurationMedium, easing = LinearOutSlowInEasing)) }
+                        artworkOffsetX.animateTo(0f, DreaminMotion.standard())
+                    }
+                } finally {
+                    instantArtworkSwap = false
                 }
-                val direction = if (event.direction == com.shyan.dreamin.data.queue.SkipDirection.NEXT) -1f else 1f
-                artworkOffsetX.animateTo(direction * skipTravelPx, tween(SKIP_OUT_DURATION_MS, easing = FastOutLinearInEasing))
-                kotlinx.coroutines.withTimeoutOrNull(SKIP_SONG_WAIT_MS) {
-                    snapshotFlow { latestSongId }.first { it != songBeforeSkip }
-                }
-                artworkOffsetX.snapTo(-direction * skipTravelPx * SKIP_RETURN_FRACTION)
-                artworkOffsetX.animateTo(0f, DreaminMotion.standard())
             }
         }
     }
@@ -492,9 +585,7 @@ fun NowPlayingScreen(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 // If user drags upward while already pulled down, consume to restore swipeOffsetY back to 0
                 if (available.y < 0f && swipeOffsetY.value > 0f) {
-                    val newOffset = (swipeOffsetY.value + available.y).coerceAtLeast(0f)
-                    val consumedY = newOffset - swipeOffsetY.value
-                    scope.launch { swipeOffsetY.snapTo(newOffset) }
+                    val consumedY = swipeOffsetY.dragBy(available.y, min = 0f)
                     return Offset(0f, consumedY)
                 }
                 return Offset.Zero
@@ -507,9 +598,7 @@ fun NowPlayingScreen(
             ): Offset {
                 // When on page 0 and user pulls downward (cannot scroll up further in pager)
                 if (source == NestedScrollSource.UserInput && available.y > 0f && pagerState.currentPage == 0) {
-                    scope.launch {
-                        swipeOffsetY.snapTo((swipeOffsetY.value + available.y * 0.75f).coerceAtLeast(0f))
-                    }
+                    swipeOffsetY.dragBy(available.y * 0.75f, min = 0f)
                     return Offset(0f, available.y)
                 }
                 return Offset.Zero
@@ -621,9 +710,7 @@ fun NowPlayingScreen(
                                         onVerticalDrag = { change, dragAmount ->
                                             if (dragAmount > 0f || swipeOffsetY.value > 0f) {
                                                 change.consume()
-                                                scope.launch {
-                                                    swipeOffsetY.snapTo((swipeOffsetY.value + dragAmount).coerceAtLeast(0f))
-                                                }
+                                                swipeOffsetY.dragBy(dragAmount, min = 0f)
                                             }
                                         }
                                     )
@@ -780,6 +867,7 @@ fun NowPlayingScreen(
                                                     dragMode = 0
                                                     accumulatedX = 0f
                                                     accumulatedY = 0f
+                                                    if (skipJob[0]?.isActive == true) cancelSkipAnimation()
                                                     rawOffsetX = artworkOffsetX.value
                                                     velocityTracker.resetTracking()
                                                 },
@@ -849,15 +937,12 @@ fun NowPlayingScreen(
                                                         1 -> {
                                                             change.consume()
                                                             rawOffsetX += dragAmount.x
-                                                            val next = com.shyan.dreamin.ui.components.rubberBand(rawOffsetX, skipThresholdPx)
-                                                            artworkScope.launch { artworkOffsetX.snapTo(next) }
+                                                            artworkOffsetX.dragTo(com.shyan.dreamin.ui.components.rubberBand(rawOffsetX, skipThresholdPx))
                                                         }
                                                         2 -> {
                                                             if (dragAmount.y > 0f || swipeOffsetY.value > 0f) {
                                                                 change.consume()
-                                                                scope.launch {
-                                                                    swipeOffsetY.snapTo((swipeOffsetY.value + dragAmount.y).coerceAtLeast(0f))
-                                                                }
+                                                                swipeOffsetY.dragBy(dragAmount.y, min = 0f)
                                                             }
                                                         }
                                                         3 -> {
@@ -868,28 +953,32 @@ fun NowPlayingScreen(
                                             )
                                         }
                                         .graphicsLayer {
-                                            val dragX = artworkOffsetX.value
-                                            val pullY = swipeOffsetY.value
-                                            translationX = dragX
+                                            // Tilt and squash are tuned in design pixels, so they feel
+                                            // the same on every screen density.
+                                            val k = this.density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
+                                            val dragX = artworkOffsetX.value / k
+                                            val pullY = swipeOffsetY.value / k
+                                            translationX = artworkOffsetX.value
                                             rotationZ = (dragX / 20f).coerceIn(-10f, 10f)
                                             rotationY = (-dragX / 8f).coerceIn(-22f, 22f)
                                             rotationX = (pullY / 12f).coerceIn(0f, 18f)
                                             val dynamicScale = (1f - (kotlin.math.abs(dragX) / 1100f) - (pullY / 1200f)).coerceIn(0.84f, 1f)
                                             scaleX = dynamicScale
                                             scaleY = dynamicScale
+                                            alpha = artworkSkipAlpha.value
                                             cameraDistance = 16f * density
                                             transformOrigin = TransformOrigin.Center
                                             shape = artworkShape
                                             clip = true
-                                            shadowElevation = 24f
+                                            shadowElevation = 24f * k
                                             compositingStrategy = CompositingStrategy.Auto
                                         }
-                                        .clip(artworkShape)
                                         .drawWithContent {
                                             drawContent()
-                                            val dragX = artworkOffsetX.value
-                                            val pullY = swipeOffsetY.value
-                                            val sheenOffset = (dragX * 2.2f + pullY * 1.5f).coerceIn(-400f, 400f)
+                                            val k = this.density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
+                                            val dragX = artworkOffsetX.value / k
+                                            val pullY = swipeOffsetY.value / k
+                                            val sheenOffset = (dragX * 2.2f + pullY * 1.5f).coerceIn(-400f, 400f) * k
                                             val sheenAlpha = (kotlin.math.abs(dragX) / 100f + (pullY / 300f)).coerceIn(0f, 0.48f)
                                             val borderAlpha = (0.14f + (kotlin.math.abs(dragX) / 350f) + (pullY / 800f)).coerceIn(0.14f, 0.52f)
 
@@ -911,8 +1000,8 @@ fun NowPlayingScreen(
                                                             colors.sheenCool.copy(alpha = sheenAlpha * 0.32f),
                                                             Color.Transparent
                                                         ),
-                                                        start = Offset(sheenOffset - 100f, -50f),
-                                                        end = Offset(sheenOffset + 240f, 320f)
+                                                        start = Offset(sheenOffset - 100f * k, -50f * k),
+                                                        end = Offset(sheenOffset + 240f * k, 320f * k)
                                                     )
                                                 )
                                             }
@@ -927,36 +1016,43 @@ fun NowPlayingScreen(
                                             onDoubleClick = {
                                                 if (!state.currentSongIsFavorite) triggerFavoriteWithAnim()
                                                 else haptic.confirm()
-                                                showHeartBurst = true
+                                                heartBurstCount++
                                             }
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AnimatedContent(
-                                        targetState = "${song?.id}_${song?.displayArtworkUrl}",
+                                        targetState = shownArtwork,
                                         transitionSpec = {
-                                            fadeIn(animationSpec = tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(animationSpec = tween(DreaminMotion.DurationShort))
+                                            if (instantArtworkSwap) {
+                                                EnterTransition.None togetherWith ExitTransition.None
+                                            } else {
+                                                fadeIn(animationSpec = tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(animationSpec = tween(DreaminMotion.DurationShort))
+                                            }
                                         },
                                         label = "artwork_cinematic_transition"
-                                    ) { _ ->
+                                    ) { frame ->
+                                        // Each side of the crossfade shows its own cover.
                                         AsyncImage(
-                                            model = song?.displayArtworkUrl,
+                                            model = frame.url,
                                             contentDescription = song?.displayTitle,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop
                                         )
                                     }
 
-                                    if (heartScale.value > 0f) {
+                                    if (heartVisible) {
                                         Icon(
                                             imageVector = Icons.Filled.Favorite,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = heartScale.value.coerceIn(0f, 1f)),
+                                            tint = Color.White,
                                             modifier = Modifier
                                                 .size(72.dp)
                                                 .graphicsLayer {
-                                                    scaleX = heartScale.value
-                                                    scaleY = heartScale.value
+                                                    val heart = heartScale.value
+                                                    scaleX = heart
+                                                    scaleY = heart
+                                                    alpha = heart.coerceIn(0f, 1f)
                                                 }
                                         )
                                     }
@@ -1109,18 +1205,27 @@ fun NowPlayingScreen(
                         val playInteraction = remember { MutableInteractionSource() }
                         val isPlayPressed by playInteraction.collectIsPressedAsState()
                         val playScale by animateFloatAsState(
-                            targetValue = if (isPlayPressed) 0.94f else if (isPlaying) 1.02f else 1.0f,
+                            targetValue = when {
+                                isPlayPressed -> 0.94f
+                                isLoading -> 0.95f
+                                isPlaying -> 1.02f
+                                else -> 1.0f
+                            },
                             animationSpec = DreaminMotion.smooth(),
                             label = "hero_play_scale"
+                        )
+                        val playShadow by animateDpAsState(
+                            targetValue = if (isPlayPressed) 6.dp else 18.dp,
+                            animationSpec = DreaminMotion.smooth(),
+                            label = "hero_play_shadow"
                         )
                         Box(
                             modifier = Modifier
                                 .size(72.dp)
                                 .graphicsLayer {
-                                    val s = if (isLoading) 0.95f else playScale
-                                    scaleX = s
-                                    scaleY = s
-                                    shadowElevation = (if (isPlayPressed) 6f else 18f).dp.toPx()
+                                    scaleX = playScale
+                                    scaleY = playScale
+                                    shadowElevation = playShadow.toPx()
                                     shape = CircleShape
                                     clip = false
                                 }

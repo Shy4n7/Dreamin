@@ -12,6 +12,7 @@ object MediaItemFactory {
         MediaItem.Builder()
             .setMediaId(song.id)
             .setUri(parseAudioUri(streamUrl))
+            .setCustomCacheKey(MediaCacheKeys.forStream(song.id, streamUrl))
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(song.title)
@@ -25,7 +26,7 @@ object MediaItemFactory {
         val trimmed = streamUrl.trim()
         return when {
             trimmed.startsWith("http://") || trimmed.startsWith("https://") ->
-                Uri.parse(trimmed.replace("\\/", "/").replace(" ", "%20"))
+                Uri.parse(MediaCacheKeys.normalizeHttpUrl(trimmed))
             trimmed.startsWith("file://") -> Uri.parse(trimmed)
             else -> {
                 val file = File(trimmed)
