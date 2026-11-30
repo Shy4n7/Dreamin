@@ -318,8 +318,8 @@ fun PlaylistDetailScreen(
     val sortedSongs = remember(songs, sortOrder, sortAscending) {
         when (sortOrder) {
             PlaylistSortOrder.Custom -> songs
-            PlaylistSortOrder.Title -> if (sortAscending) songs.sortedBy { it.displayTitle.lowercase() } else songs.sortedByDescending { it.displayTitle.lowercase() }
-            PlaylistSortOrder.Artist -> if (sortAscending) songs.sortedBy { it.artist.lowercase() } else songs.sortedByDescending { it.artist.lowercase() }
+            PlaylistSortOrder.Title -> sortByPrecomputedKey(songs, sortAscending) { it.displayTitle.lowercase() }
+            PlaylistSortOrder.Artist -> sortByPrecomputedKey(songs, sortAscending) { it.artist.lowercase() }
             PlaylistSortOrder.Duration -> if (sortAscending) songs.sortedBy { it.duration } else songs.sortedByDescending { it.duration }
         }
     }
@@ -2490,4 +2490,18 @@ fun PlaylistFastScroller(
                 )
         )
     }
+}
+
+/**
+ * Sorts by a string key computed once per song. sortedBy re-evaluates its selector on every
+ * comparison, and displayTitle runs regexes, which made large playlists sort slowly.
+ */
+private fun sortByPrecomputedKey(
+    songs: List<com.shyan.dreamin.data.model.Song>,
+    ascending: Boolean,
+    key: (com.shyan.dreamin.data.model.Song) -> String
+): List<com.shyan.dreamin.data.model.Song> {
+    val keyed = songs.map { key(it) to it }
+    val sorted = if (ascending) keyed.sortedBy { it.first } else keyed.sortedByDescending { it.first }
+    return sorted.map { it.second }
 }
