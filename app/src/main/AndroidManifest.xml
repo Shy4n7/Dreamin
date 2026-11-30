@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network permission for streaming -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -27,6 +28,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Dreamin.Starting"
         android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- Lets the release build be measured with adb tools (gfxinfo, Perfetto, simpleperf)
+             without making it debuggable, so measurements reflect real-world speed. -->
+        <profileable
+            android:shell="true"
+            tools:targetApi="29" />
 
         <!-- Main Activity -->
         <activity

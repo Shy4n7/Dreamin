@@ -33,6 +33,19 @@ jobs:
       - name: Compile and run unit tests
         run: bash ./gradlew compileDebugKotlin testDebugUnitTest --stacktrace
 
+      # The release build is the one installed on phones, so make sure R8 can still shrink it.
+      - name: Build release (R8)
+        run: bash ./gradlew assembleRelease --stacktrace
+
+      # Room writes the database schema to app/schemas during the build. Print anything that is
+      # new or changed so a schema change is visible in the log and can be committed.
+      - name: Show Room schema changes
+        if: always()
+        run: |
+          git status --porcelain -uall -- app/schemas
+          git diff -- app/schemas
+          for f in $(git ls-files --others --exclude-standard -- app/schemas); do echo "== new: $f"; cat "$f"; done
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4

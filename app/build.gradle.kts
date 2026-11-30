@@ -12,9 +12,32 @@ plugins {
 val apiBaseUrl = (project.findProperty("dreamin.apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
 val debugApiBaseUrl = (project.findProperty("dreamin.debugApiBaseUrl") as String?) ?: apiBaseUrl
 
+// Release signing. Without any settings the release build is signed with this computer's debug
+// key, so it installs over an existing debug install and keeps all app data (same signature).
+// To use a dedicated key instead, add these to ~/.gradle/gradle.properties. Switching keys means
+// uninstalling the old app first, which deletes its playlists and history, so do it only once.
+//   dreamin.signing.storeFile=C:/Users/you/keys/dreamin.jks
+//   dreamin.signing.storePassword=...
+//   dreamin.signing.keyAlias=dreamin
+//   dreamin.signing.keyPassword=...
+val releaseStoreFile = (project.findProperty("dreamin.signing.storeFile") as String?)
+    ?.takeIf { it.isNotBlank() }
+    ?.let { file(it) }
+
 android {
     namespace = "com.shyan.dreamin"
     compileSdk = 35
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = project.findProperty("dreamin.signing.storePassword") as String?
+                keyAlias = project.findProperty("dreamin.signing.keyAlias") as String?
+                keyPassword = project.findProperty("dreamin.signing.keyPassword") as String?
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.shyan.dreamin"
@@ -34,6 +57,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Release is the build to use day to day: R8 and the baseline profile only apply here,
+            // and Compose runs noticeably faster than in a debuggable build.
+            signingConfig = if (releaseStoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
