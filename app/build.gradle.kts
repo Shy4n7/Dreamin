@@ -5,6 +5,13 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Backend base URL. Defaults to the host machine as seen from the Android emulator.
+// Override per build type without code changes, e.g. in ~/.gradle/gradle.properties:
+//   dreamin.apiBaseUrl=https://api.example.com/        (all builds)
+//   dreamin.debugApiBaseUrl=http://192.168.1.20:8080/  (debug builds only, e.g. a LAN server)
+val apiBaseUrl = (project.findProperty("dreamin.apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
+val debugApiBaseUrl = (project.findProperty("dreamin.debugApiBaseUrl") as String?) ?: apiBaseUrl
+
 android {
     namespace = "com.shyan.dreamin"
     compileSdk = 35
@@ -16,9 +23,13 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

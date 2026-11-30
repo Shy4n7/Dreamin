@@ -189,7 +189,6 @@ data class PlayerUiState(
     val recommendations: List<Song> = emptyList(),
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
-    val isQueueVisible: Boolean = false,
     val dominantColor: Int = 0xFF6C5CE7.toInt(),
     val secondaryColor: Int = 0xFF8E44AD.toInt(),
     val accentColor: Int = 0xFF00CEC9.toInt(),

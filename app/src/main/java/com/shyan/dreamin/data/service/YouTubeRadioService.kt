@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.NetworkService
 import com.shyan.dreamin.data.recommendation.OfficialSongFilter
@@ -106,7 +107,7 @@ object YouTubeRadioService {
                         return@withContext filtered
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("YouTubeRadioService") }
         }
 
         emptyList()

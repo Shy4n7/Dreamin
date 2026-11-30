@@ -46,4 +46,37 @@ class AudioStreamResolverTest {
         // If not valid URL, it safely returns null
         assertTrue(result == null || result.startsWith("http"))
     }
+
+    @Test
+    fun youtubeUrlExpiresBeforeItsExpireParameter() {
+        val now = 1_000_000_000_000L
+        val expireSec = now / 1000L + 6 * 3600L // six hours out, beyond the 5 h cap
+        val url = "https://rr1---sn-abc.googlevideo.com/videoplayback?expire=$expireSec&itag=251"
+        assertEquals(now + AudioStreamResolver.YOUTUBE_MAX_TTL_MS, AudioStreamResolver.cacheExpiryMs(url, now))
+
+        val soon = now / 1000L + 3600L
+        val soonUrl = "https://rr1---sn-abc.googlevideo.com/videoplayback?itag=251&expire=$soon"
+        assertEquals(soon * 1000L - AudioStreamResolver.YOUTUBE_EXPIRY_MARGIN_MS, AudioStreamResolver.cacheExpiryMs(soonUrl, now))
+    }
+
+    @Test
+    fun youtubeUrlWithoutExpireUsesDefaultTtlAndOthersNeverExpire() {
+        val now = 5_000L
+        assertEquals(
+            now + AudioStreamResolver.YOUTUBE_DEFAULT_TTL_MS,
+            AudioStreamResolver.cacheExpiryMs("https://rr1---sn-abc.googlevideo.com/videoplayback?itag=251", now)
+        )
+        assertEquals(Long.MAX_VALUE, AudioStreamResolver.cacheExpiryMs("https://aac.saavncdn.com/x_320.mp4", now))
+        assertEquals(Long.MAX_VALUE, AudioStreamResolver.cacheExpiryMs("/data/downloads/a.m4a", now))
+    }
+
+    @Test
+    fun expiredYoutubeUrlIsDroppedFromCache() {
+        val now = 10_000L
+        val url = "https://rr1---sn-abc.googlevideo.com/videoplayback?itag=251"
+        AudioStreamResolver.putCachedStreamUrl("yt_a", url, nowMs = now)
+        assertEquals(url, AudioStreamResolver.getCachedStreamUrl("yt_a", nowMs = now + AudioStreamResolver.YOUTUBE_DEFAULT_TTL_MS - 1))
+        assertNull(AudioStreamResolver.getCachedStreamUrl("yt_a", nowMs = now + AudioStreamResolver.YOUTUBE_DEFAULT_TTL_MS))
+        assertNull(AudioStreamResolver.getCachedStreamUrl("yt_a", nowMs = now))
+    }
 }

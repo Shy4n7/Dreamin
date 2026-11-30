@@ -2,6 +2,7 @@
 
 package com.shyan.dreamin.ui.screens
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
 
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
@@ -102,7 +103,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
@@ -193,7 +193,7 @@ fun HomeScreen(
         userHasScrolled = false
         try {
             listState.requestScrollToItem(0, 0)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("HomeScreen") }
         onCheckClipboard()
     }
 
@@ -579,7 +579,7 @@ fun DreaminSearchBar(
             try {
                 focusRequester.requestFocus()
                 keyboard?.show()
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("HomeScreen") }
         }
     }
 
@@ -590,7 +590,7 @@ fun DreaminSearchBar(
                 try {
                     focusRequester.requestFocus()
                     keyboard?.show()
-                } catch (_: Exception) {}
+                } catch (e: Exception) { e.logIgnored("HomeScreen") }
             }
         }
     }
@@ -644,7 +644,7 @@ fun DreaminSearchBar(
                         onActivate()
                         try {
                             keyboard?.show()
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("HomeScreen") }
                     }
                 },
             placeholder = {

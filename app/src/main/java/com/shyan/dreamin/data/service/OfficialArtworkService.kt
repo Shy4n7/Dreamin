@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ object OfficialArtworkService {
                             onResolved?.invoke(song.id, poster)
                         }
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
             }
         }
     }
@@ -299,7 +300,7 @@ object OfficialArtworkService {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         return null
     }
 
@@ -447,7 +448,7 @@ object OfficialArtworkService {
             }
 
             if (bestCover != null && bestScore > 0) return Pair(bestCover, bestScore)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         return null
     }
 
@@ -492,7 +493,7 @@ object OfficialArtworkService {
                 val firstImg = results.getJSONObject(0).optString("image")
                 if (firstImg.isNotBlank() && !firstImg.contains("/editorial/")) return toHighResCover(firstImg)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         return null
     }
 
@@ -650,7 +651,7 @@ object OfficialArtworkService {
             }
 
             if (bestCover != null && bestScore > 0) return Pair(toHighResCover(bestCover), bestScore)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         return null
     }
 
@@ -714,7 +715,7 @@ object OfficialArtworkService {
                         candidates.add(rawArtwork.replace("100x100bb.jpg", "1000x1000bb.jpg"))
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         }
 
         // 2. Fetch JioSaavn Candidates
@@ -737,7 +738,7 @@ object OfficialArtworkService {
                         candidates.add(toHighResCover(img))
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
         }
 
         candidates.toList().take(12)

@@ -1,5 +1,6 @@
 package com.shyan.dreamin.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
@@ -121,7 +122,7 @@ class MusicService : MediaSessionService() {
         super.onCreate()
         try {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicService") }
 
         AudioFxManager.init(applicationContext)
         AutoEqManager.init(applicationContext)
@@ -417,7 +418,7 @@ class MusicService : MediaSessionService() {
                     wifiLock?.release()
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicService") }
     }
 
     private fun buildFavoriteButton(isFavorite: Boolean): CommandButton {
@@ -492,7 +493,7 @@ class MusicService : MediaSessionService() {
                 wifiLock?.release()
             }
             wifiLock = null
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicService") }
         AudioFxManager.release()
         mediaSession?.run { player.release(); release(); mediaSession = null }
         super.onDestroy()

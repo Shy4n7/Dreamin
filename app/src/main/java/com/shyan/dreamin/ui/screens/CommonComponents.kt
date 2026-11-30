@@ -107,52 +107,12 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.sharedArtwork
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-
-
-
-
-
-@Composable
-fun GlassmorphismCard(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val cardShape = DreaminShapes.large
-    Box(
-        modifier = modifier
-            .clip(cardShape)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        colors.outlineVariant.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                ),
-                shape = cardShape
-            )
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.surfaceHighest.copy(alpha = 0.62f),
-                        colors.surfaceHigh.copy(alpha = 0.48f)
-                    )
-                )
-            )
-            .padding(16.dp)
-    ) {
-        content()
-    }
-}
 
 
 

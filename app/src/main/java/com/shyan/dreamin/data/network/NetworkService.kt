@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.network
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.BuildConfig
 import com.shyan.dreamin.data.model.*
 
@@ -50,7 +51,8 @@ interface MusicApi {
 }
 
 object NetworkService {
-    val BASE_URL = "http://10.0.2.2:8080/"
+    /** Set per build type in app/build.gradle.kts (`dreamin.apiBaseUrl` / `dreamin.debugApiBaseUrl`). */
+    val BASE_URL: String = BuildConfig.API_BASE_URL
 
     private val connectionPool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
@@ -107,7 +109,7 @@ object NetworkService {
         try {
             httpClient.connectionPool.evictAll()
             mediaHttpClient.connectionPool.evictAll()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("NetworkService") }
     }
 
     fun prewarmSockets() {

@@ -1,5 +1,6 @@
 package com.shyan.dreamin.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -99,7 +100,7 @@ object ExoPlayerCacheManager {
                 if (cacheDir.exists()) {
                     cacheDir.deleteRecursively()
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("ExoPlayerCacheManager") }
         }
     }
 }

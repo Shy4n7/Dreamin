@@ -299,7 +299,7 @@ class QueueController(
                 if (preloadedIdAfterCurrent() == next.id) return@launch
                 clearItemsAfterCurrent()
                 player.addMediaItem(MediaItemFactory.build(next, url))
-                PreBufferManager.preBufferUpcomingStream(context, url, scope)
+                PreBufferManager.preBufferUpcomingStream(context, next.id, url, scope)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

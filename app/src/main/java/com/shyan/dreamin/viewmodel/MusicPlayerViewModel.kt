@@ -1,5 +1,6 @@
 package com.shyan.dreamin.viewmodel
 
+import com.shyan.dreamin.util.logIgnored
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -105,7 +106,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var artworkSongId: String? = null
     private var lastColorUrl: String? = null
     private var lyricsSongId: String? = null
-    private var prefetchJob: Job? = null
     private var lyricsJob: Job? = null
     private var artistJob: Job? = null
     private var albumJob: Job? = null
@@ -161,6 +161,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         clearAllCaches()
         // Fire-and-forget warmup so the server is ready before onboarding completes
         viewModelScope.launch(Dispatchers.IO) { runCatching { api.health() } }
+        // Full-file prefetch was removed; drop files an older build left behind.
+        viewModelScope.launch(Dispatchers.IO) { downloadRepo.purgePrefetchCache() }
 
         // Critical path: userName + theme must resolve before the app shows content.
         // Read both with first() on IO so the gate clears in <100ms, then keep collecting.
@@ -227,10 +229,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
-    private fun loadUserName() {
-        // No-op: handled in init's critical-path block above
-    }
-
     fun saveUserName(name: String) {
         val trimmed = name.trim()
         viewModelScope.launch {
@@ -261,7 +259,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     historyRepo.updateArtwork(song.id, poster)
                                 }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                     }
                 }
             }
@@ -284,7 +282,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     historyRepo.updateArtwork(song.id, poster)
                                 }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                     }
                 }
             }
@@ -462,7 +460,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
     }
 
     fun dismissDetectedSpotifyLink() {
@@ -488,7 +486,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
     }
 
     fun dismissDetectedYouTubeLink() {
@@ -636,7 +634,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             .data(s.displayArtworkUrl)
                             .build()
                         coil.Coil.imageLoader(appCtx).enqueue(req)
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                 }
             }
         }
@@ -654,15 +652,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     spotifyPlaylistId = spotifyPlaylistId
                 )
             )
-        }
-    }
-
-    fun downloadPlaylist(songs: List<Song>) {
-        if (songs.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            for (song in songs) {
-                downloadSong(song)
-            }
         }
     }
 
@@ -731,7 +720,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (cached != null && existingSongs.any { it.id == cached.songId }) {
                 return true
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
 
         // 4. Substring & artist overlap check against existing songs
         val targetArtistsNormalized = track.artist.lowercase()
@@ -900,7 +889,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     return@withContext Pair(cachedSong, null)
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
 
         // Tier 1 & 2: Multi-Pass Search with Session Query Cache
         val allCandidates = mutableListOf<Song>()
@@ -969,7 +958,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             confidenceScore = matchResult.score
                         )
                     )
-                } catch (_: Exception) {}
+                } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                 return@withContext Pair(finalMatchedSong, null)
             } else {
                 // Low confidence: offer as intelligent suggestion
@@ -1002,7 +991,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         confidenceScore = 2000
                     )
                 )
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
         }
     }
 
@@ -1197,7 +1186,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val meta = mediaItem.mediaMetadata
         val id = mediaItem.mediaId.takeIf { it.isNotBlank() } ?: return
         val title = meta.title?.toString()?.takeIf { it.isNotBlank() } ?: return
-        val song = PlaybackQueueStore.state.value.currentSong?.takeIf { it.id == id } ?: Song(
+        // Prefer the full Song we already know (queue store, then UI state) over one rebuilt
+        // from MediaMetadata, which lacks album, duration, language and official artwork.
+        val song = PlaybackQueueStore.state.value.currentSong?.takeIf { it.id == id }
+            ?: _uiState.value.currentSong?.takeIf { it.id == id }
+            ?: Song(
             id = id,
             title = title,
             artist = meta.artist?.toString() ?: "",
@@ -1459,19 +1452,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                 .build()
                             coil.Coil.imageLoader(context).enqueue(req)
                         }
-                    } catch (_: Exception) {}
-                }
-            }
-
-            // Also pre-resolve and pre-buffer stream URL for the upcoming song in parallel
-            nextSongs.firstOrNull()?.let { upcomingSong ->
-                launch(Dispatchers.IO) {
-                    try {
-                        val stream = resolveStreamUrl(upcomingSong)
-                        if (stream.isNotBlank()) {
-                            com.shyan.dreamin.service.PreBufferManager.preBufferUpcomingStream(context, stream, viewModelScope)
-                        }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                 }
             }
         }
@@ -1565,34 +1546,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 )
             }
         }
-    }
-
-    private fun triggerSmartQueuePrefetch(currentSongId: String?) {
-        prefetchJob?.cancel()
-        prefetchJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                delay(2500)
-                val queue = _uiState.value.queue
-                val idx = if (currentSongId != null) queue.indexOfFirst { it.id == currentSongId } else -1
-                val upNextTracks = if (idx >= 0) queue.drop(idx + 1).take(1) else queue.take(1)
-
-                for (song in upNextTracks) {
-                    val cachedPath = downloadRepo.getPrefetchedOrDownloadedPath(song.id)
-                    if (cachedPath == null) {
-                        val streamUrl = resolveStreamUrl(song)
-                        if (!streamUrl.startsWith("file://") && !streamUrl.startsWith("/")) {
-                            downloadRepo.prefetchSong(song, streamUrl)
-                            val appCtx = getApplication<Application>()
-                            com.shyan.dreamin.service.PreBufferManager.preBufferUpcomingStream(appCtx, streamUrl, viewModelScope)
-                        }
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    private fun prefetchNextSongStream(nextSong: Song?) {
-        triggerSmartQueuePrefetch(nextSong?.id)
     }
 
     private suspend fun resolveStreamUrl(song: Song): String {
@@ -1694,7 +1647,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }
 
                 fetchRecommendations(song.id)
-                triggerSmartQueuePrefetch(song.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1755,7 +1707,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 downloadRepo.updateArtwork(songId, officialPoster)
                 historyRepo.updateArtwork(songId, officialPoster)
                 favoritesRepo.updateArtwork(songId, officialPoster)
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
         }
     }
 
@@ -2177,17 +2129,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun toggleQueue() {
-        _uiState.update { it.copy(isQueueVisible = !it.isQueueVisible) }
-    }
-
-    private fun loadRecentSearches() { /* handled in init critical-path block */ }
-
     fun clearRecentSearches() {
         viewModelScope.launch { userPrefs.clearRecentSearches() }
     }
-
-    private fun loadLastSession() { /* handled in init critical-path block */ }
 
     fun resumeLastSession() {
         val session = _uiState.value.lastSession ?: return
@@ -2522,7 +2466,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     }
                                 }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                     }
                 }
             } else {
@@ -2565,17 +2509,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     updateSongArtworkAcrossApp(recSong.id, poster)
                                 }
                             }
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                     }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("MusicVM", "fetchRecommendations failed: ${e.message}")
             }
         }
-    }
-
-    fun updateDominantColor(color: Int) {
-        _uiState.update { it.copy(dominantColor = color) }
     }
 
     fun toggleShuffle() {
