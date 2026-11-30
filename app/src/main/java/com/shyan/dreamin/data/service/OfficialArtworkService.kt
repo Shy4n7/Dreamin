@@ -1,21 +1,126 @@
 package com.shyan.dreamin.data.service
 
 import com.shyan.dreamin.util.logIgnored
+import com.shyan.dreamin.data.local.dao.PosterCacheDao
+import com.shyan.dreamin.data.local.entity.PosterCacheEntity
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.network.NetworkService
+import com.shyan.dreamin.data.network.awaitString
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 
 object OfficialArtworkService {
 
-    private val artworkCache = object : java.util.LinkedHashMap<String, String>(128, 0.75f, true) {
+    /** Bump when the matching rules change, so covers saved by older rules are dropped. */
+    private const val POSTER_ALGO_VERSION = 1
+    private const val MAX_CACHED_KEYS = 3000
+    private const val PERSIST_DEBOUNCE_MS = 1500L
+    private const val MISS_TTL_MS = 2 * 60_000L
+    private const val RESTORE_WAIT_MS = 3000L
+
+    private val artworkCache = object : java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
-            return size > 1000
+            return size > MAX_CACHED_KEYS
         }
+    }
+
+    // Patterns used on every cache lookup (so, indirectly, for every row a list draws).
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9]")
+    private val MOVIE_FROM_TITLE_REGEX = Regex("(?i)\\s*\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?")
+    private val QUOTE_CHARS_REGEX = Regex("[\"\'\u201c\u2018\u201d\u2019]")
+    private val ALBUM_OMPS_SUFFIX_REGEX = Regex("(?i)\\s*\\(original\\s+motion\\s+picture\\s+soundtrack\\)")
+    private val ALBUM_OST_SUFFIX_REGEX = Regex("(?i)\\s*\\(original\\s+soundtrack\\)")
+    private val ALBUM_SOUNDTRACK_SUFFIX_REGEX = Regex("(?i)\\s*\\(soundtrack\\)")
+    private val MOVIE_QUOTE_CHARS_REGEX = Regex("(?i)[\\\"\\'\\“\\‘\\”\\’]")
+    private val FROM_IN_TRACK_REGEX = Regex("(?i)from\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*[\\)\\]]")
+    private val FROM_IN_PARENS_REGEX = Regex("""(?i)[\(\[]?\s*from\s+["“']?([^"”'\)\]]+)["”']?\s*[\)\]]?""")
+    private val SAAVN_SIZE_REGEX = Regex("_\\d+x\\d+\\.")
+    private val ARTIST_SPLIT_DELIMITERS = arrayOf(",", "&", "feat.", "ft.", "/")
+
+    /** Songs that found no cover recently, so a burst of requests does not repeat the same failed search. */
+    private val recentMisses = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Cover lookups started by background work (lists, queue, recommendations) share this limit.
+     * The song that is playing now is never made to wait behind them.
+     */
+    private val backgroundGate = Semaphore(2)
+
+    private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val restored = CompletableDeferred<Unit>()
+    @Volatile private var store: PosterCacheDao? = null
+    private val pendingWrites = ConcurrentHashMap<String, String>()
+    private val writeSignal = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * Connects the cover cache to the database: loads the covers found in earlier sessions, then
+     * saves new ones as they are resolved. Call once at startup, off the main thread.
+     */
+    fun attachStore(dao: PosterCacheDao) {
+        if (store != null) return
+        store = dao
+        storeScope.launch {
+            try {
+                val saved = dao.recent(POSTER_ALGO_VERSION, MAX_CACHED_KEYS)
+                synchronized(artworkCache) {
+                    // Oldest first, so the newest entries stay the most recently used.
+                    for (entry in saved.asReversed()) {
+                        if (!artworkCache.containsKey(entry.cacheKey)) artworkCache[entry.cacheKey] = entry.posterUrl
+                    }
+                }
+                dao.trim(POSTER_ALGO_VERSION, MAX_CACHED_KEYS)
+            } catch (e: Exception) {
+                e.logIgnored("OfficialArtworkService")
+            } finally {
+                restored.complete(Unit)
+            }
+        }
+        storeScope.launch {
+            for (ignored in writeSignal) {
+                delay(PERSIST_DEBOUNCE_MS)
+                flushPendingWrites(dao)
+            }
+        }
+    }
+
+    /** Suspends until saved covers have been loaded (or a few seconds have passed). */
+    suspend fun awaitRestored() {
+        withTimeoutOrNull(RESTORE_WAIT_MS) { restored.await() }
+    }
+
+    private suspend fun flushPendingWrites(dao: PosterCacheDao) {
+        val batch = ArrayList<PosterCacheEntity>()
+        val now = System.currentTimeMillis()
+        for ((key, url) in pendingWrites) {
+            // Only drop the entry if it was not replaced since it was read.
+            if (pendingWrites.remove(key, url)) {
+                batch.add(PosterCacheEntity(key, url, POSTER_ALGO_VERSION, now))
+            }
+        }
+        if (batch.isEmpty()) return
+        try {
+            dao.upsert(batch)
+        } catch (e: Exception) {
+            e.logIgnored("OfficialArtworkService")
+        }
+    }
+
+    private fun persist(entries: Map<String, String>) {
+        if (store == null) return
+        pendingWrites.putAll(entries)
+        writeSignal.trySend(Unit)
     }
 
     val COMPILATION_REGEX = Regex(
@@ -47,8 +152,7 @@ object OfficialArtworkService {
         "ku. karthik", "selvaraghavan", "gkb", "eknath", "mani amudhavan"
     )
 
-    private val prefetchSemaphore = Semaphore(3)
-
+    /** Looks up covers for songs that have none yet. Runs at low priority and can be cancelled. */
     fun prefetchSongListArtworks(
         songs: List<Song>,
         scope: kotlinx.coroutines.CoroutineScope,
@@ -59,11 +163,9 @@ object OfficialArtworkService {
             if (getCachedPoster(song) != null) return@forEach
             scope.launch(Dispatchers.IO) {
                 try {
-                    prefetchSemaphore.withPermit {
-                        val poster = resolveOfficialMoviePoster(song)
-                        if (!poster.isNullOrBlank() && poster != song.artworkUrl) {
-                            onResolved?.invoke(song.id, poster)
-                        }
+                    val poster = resolveOfficialMoviePoster(song, background = true)
+                    if (!poster.isNullOrBlank() && poster != song.artworkUrl) {
+                        onResolved?.invoke(song.id, poster)
                     }
                 } catch (e: Exception) { e.logIgnored("OfficialArtworkService") }
             }
@@ -71,8 +173,8 @@ object OfficialArtworkService {
     }
 
     private fun normalizeKey(title: String, artist: String): String {
-        val t = title.lowercase().replace(Regex("[^a-z0-9]"), "")
-        val a = artist.lowercase().split(",", "&", "feat.", "ft.", "/").firstOrNull()?.replace(Regex("[^a-z0-9]"), "") ?: ""
+        val t = title.lowercase().replace(NON_ALNUM_REGEX, "")
+        val a = artist.lowercase().split(*ARTIST_SPLIT_DELIMITERS).firstOrNull()?.replace(NON_ALNUM_REGEX, "") ?: ""
         return "${t}___${a}".trim()
     }
 
@@ -90,24 +192,72 @@ object OfficialArtworkService {
         return null
     }
 
-    fun putCachedPoster(song: Song, posterUrl: String): Unit = synchronized(artworkCache) {
+    fun putCachedPoster(song: Song, posterUrl: String) {
         if (posterUrl.isBlank()) return
-        if (song.id.isNotBlank()) artworkCache[song.id] = posterUrl
-        val fullKey = "${song.displayTitle.lowercase()}___${song.artist.lowercase()}".trim()
-        artworkCache[fullKey] = posterUrl
-        val normKey = normalizeKey(song.displayTitle, song.artist)
-        artworkCache[normKey] = posterUrl
+        val written = HashMap<String, String>(3)
+        synchronized(artworkCache) {
+            if (song.id.isNotBlank()) {
+                artworkCache[song.id] = posterUrl
+                written[song.id] = posterUrl
+            }
+            val fullKey = "${song.displayTitle.lowercase()}___${song.artist.lowercase()}".trim()
+            artworkCache[fullKey] = posterUrl
+            written[fullKey] = posterUrl
+            val normKey = normalizeKey(song.displayTitle, song.artist)
+            artworkCache[normKey] = posterUrl
+            written[normKey] = posterUrl
+        }
+        recentMisses.remove(normalizeKey(song.displayTitle, song.artist))
+        persist(written)
     }
 
+    /** Empties the in-memory covers. Covers saved on disk are untouched and load again on next start. */
     fun clearCache(): Unit = synchronized(artworkCache) {
         artworkCache.clear()
+    }
+
+    /** Lets songs whose lookup failed recently be searched again (used by pull to refresh). */
+    fun forgetMisses() {
+        recentMisses.clear()
     }
 
     /**
      * Dynamically fetches the 100% official original movie soundtrack poster
      * directly from official movie catalogs matching the song's language and DNA.
+     *
+     * [background] marks work nobody is waiting on right now (lists, the queue, recommendations).
+     * Those lookups share a small limit and skip songs that just failed, so a burst of them cannot
+     * flood the network. The song that is playing is looked up without [background] and goes
+     * straight through. Cancelling the caller also cancels the HTTP requests.
      */
-    suspend fun resolveOfficialMoviePoster(song: Song, targetLanguage: String = ""): String? = withContext(Dispatchers.IO) {
+    suspend fun resolveOfficialMoviePoster(
+        song: Song,
+        targetLanguage: String = "",
+        background: Boolean = false
+    ): String? {
+        if (song.id.startsWith("yt_")) return song.artworkUrl.ifBlank { null }
+        getCachedPoster(song)?.let { return it }
+
+        val missKey = normalizeKey(song.displayTitle, song.artist)
+        if (background) {
+            val missedAt = recentMisses[missKey]
+            if (missedAt != null && System.currentTimeMillis() - missedAt < MISS_TTL_MS) return null
+        }
+
+        val poster = if (background) {
+            backgroundGate.withPermit {
+                // Another caller may have found this cover while this one was waiting its turn.
+                getCachedPoster(song) ?: resolveFromNetwork(song, targetLanguage)
+            }
+        } else {
+            resolveFromNetwork(song, targetLanguage)
+        }
+
+        if (poster.isNullOrBlank()) recentMisses[missKey] = System.currentTimeMillis()
+        return poster
+    }
+
+    private suspend fun resolveFromNetwork(song: Song, targetLanguage: String): String? = withContext(Dispatchers.IO) {
         if (song.id.startsWith("yt_")) {
             return@withContext song.artworkUrl.ifBlank { null }
         }
@@ -158,9 +308,9 @@ object OfficialArtworkService {
 
         // Try extracting movie name from title tag (e.g. From "Duet", From '3', From Paiyaa, From "24")
         var movieName = ""
-        val m = Regex("(?i)\\s*\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?").find(song.title)
+        val m = MOVIE_FROM_TITLE_REGEX.find(song.title)
         if (m != null) {
-            val cand = m.groupValues[1].replace(Regex("[\"\'\u201c\u2018\u201d\u2019]"), "").trim()
+            val cand = m.groupValues[1].replace(QUOTE_CHARS_REGEX, "").trim()
             if (cand.isNotBlank()) {
                 movieName = cand
             }
@@ -170,10 +320,10 @@ object OfficialArtworkService {
             !COMPILATION_REGEX.containsMatchIn(song.album) && 
             !song.album.contains("single", ignoreCase = true)
         ) {
-            val cleanAlb = song.album.replace(Regex("(?i)\\s*\\(original\\s+motion\\s+picture\\s+soundtrack\\)"), "")
-                .replace(Regex("(?i)\\s*\\(original\\s+soundtrack\\)"), "")
-                .replace(Regex("(?i)\\s*\\(soundtrack\\)"), "")
-                .replace(Regex("[\"\'\u201c\u2018\u201d\u2019]"), "")
+            val cleanAlb = song.album.replace(ALBUM_OMPS_SUFFIX_REGEX, "")
+                .replace(ALBUM_OST_SUFFIX_REGEX, "")
+                .replace(ALBUM_SOUNDTRACK_SUFFIX_REGEX, "")
+                .replace(QUOTE_CHARS_REGEX, "")
                 .trim()
             if (cleanAlb.isNotBlank() && cleanAlb.length >= 2) {
                 movieName = cleanAlb
@@ -244,9 +394,9 @@ object OfficialArtworkService {
             .replace("&gt;", ">")
     }
 
-    private fun fetchAppleMusicMovieAlbumCover(movieName: String, artist: String, targetLanguage: String): String? {
+    private suspend fun fetchAppleMusicMovieAlbumCover(movieName: String, artist: String, targetLanguage: String): String? {
         try {
-            val cleanMovie = movieName.replace(Regex("(?i)[\\\"\\'\\“\\‘\\”\\’]"), "").trim()
+            val cleanMovie = movieName.replace(MOVIE_QUOTE_CHARS_REGEX, "").trim()
             if (cleanMovie.isBlank()) return null
             val langHint = if (targetLanguage.isNotBlank() && targetLanguage != "english") {
                 targetLanguage.replaceFirstChar { it.uppercase() }
@@ -272,7 +422,7 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val text = NetworkService.lookupClient.newCall(req).awaitString()
                 val root = JSONObject(text)
                 val results = root.optJSONArray("results") ?: continue
 
@@ -304,7 +454,7 @@ object OfficialArtworkService {
         return null
     }
 
-    private fun fetchAppleMusicOfficialCover(title: String, artist: String, movieHint: String = "", targetLanguage: String): Pair<String, Int>? {
+    private suspend fun fetchAppleMusicOfficialCover(title: String, artist: String, movieHint: String = "", targetLanguage: String): Pair<String, Int>? {
         try {
             val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(title)
             val cleanTitle = if (baseTitle.isNotBlank()) baseTitle else title
@@ -339,7 +489,7 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val text = NetworkService.lookupClient.newCall(req).awaitString()
                 val root = JSONObject(text)
                 val results = root.optJSONArray("results") ?: continue
 
@@ -430,7 +580,7 @@ object OfficialArtworkService {
                     }
 
                     // Authentic Movie Album Alignment Check (e.g. From "Yaaradi Nee Mohini" or movieHint "3")
-                    val movieFromTrack = Regex("(?i)from\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*[\\)\\]]").find(trackName)?.groupValues?.get(1)?.trim()
+                    val movieFromTrack = FROM_IN_TRACK_REGEX.find(trackName)?.groupValues?.get(1)?.trim()
                     val targetMovie = if (movieHint.isNotBlank()) movieHint else movieFromTrack
                     if (!targetMovie.isNullOrBlank()) {
                         if (collectionName.contains(targetMovie, ignoreCase = true)) {
@@ -452,7 +602,7 @@ object OfficialArtworkService {
         return null
     }
 
-    private fun fetchJioSaavnMovieAlbumCover(movieName: String, targetLanguage: String): String? {
+    private suspend fun fetchJioSaavnMovieAlbumCover(movieName: String, targetLanguage: String): String? {
         try {
             val langHint = if (targetLanguage.isNotBlank() && targetLanguage != "english") {
                 targetLanguage.replaceFirstChar { it.uppercase() }
@@ -465,7 +615,7 @@ object OfficialArtworkService {
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 .header("Referer", "https://www.jiosaavn.com/")
                 .build()
-            val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val text = NetworkService.lookupClient.newCall(req).awaitString()
 
             val root = JSONObject(text)
             val results = root.optJSONArray("results")
@@ -497,7 +647,7 @@ object OfficialArtworkService {
         return null
     }
 
-    private fun fetchJioSaavnSongOfficialCover(
+    private suspend fun fetchJioSaavnSongOfficialCover(
         title: String,
         artist: String,
         movieHint: String,
@@ -535,7 +685,7 @@ object OfficialArtworkService {
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .header("Referer", "https://www.jiosaavn.com/")
                     .build()
-                val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val text = NetworkService.lookupClient.newCall(req).awaitString()
 
                 val root = JSONObject(text)
                 val results = root.optJSONArray("results") ?: continue
@@ -580,7 +730,7 @@ object OfficialArtworkService {
                     }
 
                     // Authentic Movie Album Alignment Check (e.g. From "Yaaradi Nee Mohini" or movieHint "3")
-                    val movieFromTrack = Regex("(?i)from\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*[\\)\\]]").find(resTitle)?.groupValues?.get(1)?.trim()
+                    val movieFromTrack = FROM_IN_TRACK_REGEX.find(resTitle)?.groupValues?.get(1)?.trim()
                     val targetMovie = if (movieHint.isNotBlank()) movieHint else movieFromTrack
                     if (!targetMovie.isNullOrBlank()) {
                         if (alb.contains(targetMovie, ignoreCase = true)) {
@@ -679,7 +829,7 @@ object OfficialArtworkService {
 
         // Check for film / movie prefix or suffix: e.g. (From "Rathnam") or [From "Pushpa"]
         val rawSearchText = "${song.title} ${song.displayTitle}"
-        val movieMatch = Regex("""(?i)[\(\[]?\s*from\s+["“']?([^"”'\)\]]+)["”']?\s*[\)\]]?""").find(rawSearchText)
+        val movieMatch = FROM_IN_PARENS_REGEX.find(rawSearchText)
         val movieName = movieMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
 
         if (movieName.isNotBlank()) {
@@ -704,7 +854,7 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val text = NetworkService.lookupClient.newCall(req).awaitString()
                 val root = JSONObject(text)
                 val results = root.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
@@ -728,7 +878,7 @@ object OfficialArtworkService {
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .header("Referer", "https://www.jiosaavn.com/")
                     .build()
-                val text = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(req).execute().use { it.body?.string().orEmpty() }
+                val text = NetworkService.lookupClient.newCall(req).awaitString()
                 val root = JSONObject(text)
                 val results = root.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
@@ -746,7 +896,7 @@ object OfficialArtworkService {
 
     private fun toHighResCover(rawUrl: String): String {
         val highRes = rawUrl
-            .replace(Regex("_\\d+x\\d+\\."), "_500x500.")
+            .replace(SAAVN_SIZE_REGEX, "_500x500.")
             .replace("150x150", "500x500")
             .replace("50x50", "500x500")
         return if (highRes.startsWith("http://")) "https://" + highRes.substring(7) else highRes

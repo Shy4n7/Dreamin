@@ -4,15 +4,23 @@ import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.BuildConfig
 import com.shyan.dreamin.data.model.*
 
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.launch
 
 interface MusicApi {
@@ -54,6 +62,8 @@ object NetworkService {
     /** Set per build type in app/build.gradle.kts (`dreamin.apiBaseUrl` / `dreamin.debugApiBaseUrl`). */
     val BASE_URL: String = BuildConfig.API_BASE_URL
 
+    private const val BACKEND_CONNECT_TIMEOUT_SECONDS = 4L
+
     private val connectionPool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -94,10 +104,35 @@ object NetworkService {
             .build()
     }
 
+    /**
+     * Client for background metadata lookups (cover search and similar). It has its own request
+     * queue, so a burst of lookups can never delay the audio stream or other app traffic, and it
+     * shares the connection pool so sockets are still reused.
+     */
+    val lookupClient: OkHttpClient by lazy {
+        httpClient.newBuilder()
+            .dispatcher(Dispatcher().apply {
+                maxRequests = 16
+                maxRequestsPerHost = 4
+            })
+            .build()
+    }
+
+    /**
+     * Client for the app's own backend. A short connect timeout keeps a missing or unreachable
+     * server (for example the emulator address on a real phone) from stalling a search for the
+     * full 15 seconds; slow responses from a reachable server still get the normal read timeout.
+     */
+    private val backendClient: OkHttpClient by lazy {
+        httpClient.newBuilder()
+            .connectTimeout(BACKEND_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
     val api: MusicApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(httpClient)
+            .client(backendClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(MusicApi::class.java)
@@ -130,4 +165,53 @@ object NetworkService {
             }
         }
     }
+}
+
+/**
+ * Tracks whether the app's own backend answers, so a dead one is not retried for every search.
+ * After two failures in a row it is skipped for a minute, then tried again.
+ */
+object BackendGate {
+    private const val FAILURES_BEFORE_PAUSE = 2
+    private const val PAUSE_MS = 60_000L
+
+    @Volatile private var failures = 0
+    @Volatile private var pausedUntilMs = 0L
+
+    fun isAvailable(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs >= pausedUntilMs
+
+    fun onSuccess() {
+        failures = 0
+        pausedUntilMs = 0L
+    }
+
+    fun onFailure(nowMs: Long = System.currentTimeMillis()) {
+        failures += 1
+        if (failures >= FAILURES_BEFORE_PAUSE) pausedUntilMs = nowMs + PAUSE_MS
+    }
+}
+
+/**
+ * Runs the call without holding a thread while it waits, and cancels the HTTP request itself when
+ * the calling coroutine is cancelled. A blocking `execute()` keeps going after cancellation, so
+ * work that is dropped (for example when the user skips a song) would still use the network.
+ */
+suspend fun Call.awaitString(): String = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use { r ->
+                try {
+                    val text = r.body?.string().orEmpty()
+                    if (continuation.isActive) continuation.resume(text)
+                } catch (e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+            }
+        }
+    })
 }

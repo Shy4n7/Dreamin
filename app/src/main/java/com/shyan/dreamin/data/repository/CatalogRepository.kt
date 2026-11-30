@@ -17,6 +17,13 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 
+private val CATALOG_RE_1 = Regex("_\\d+x\\d+\\.")
+private val CATALOG_RE_2 = Regex("(?i)\\s*\\(?\\s*from\\s+[\"\'\u201c\u2018].*?[\"\'\u201d\u2019]?\\s*\\)?$")
+private val CATALOG_RE_3 = Regex("[^a-zA-Z0-9]")
+private val CATALOG_RE_4 = Regex("(?i)\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?")
+private val CATALOG_RE_5 = Regex("[\"\'\u201c\u2018\u201d\u2019]")
+private val CATALOG_RE_6 = Regex("""\s*[\(\[].*?[\)\]]""")
+
 class CatalogRepository(private val api: MusicApi = NetworkService.api) {
 
     private val noiseRegex = Regex("(?i)\\b(remix|8d|8d audio|bass boosted|slowed|reverb|cover|lofi|status|dialogue|teaser|trailer|jukebox|mashup|bgm|ringtone|sped up)\\b")
@@ -24,7 +31,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
 
     fun cleanArtworkUrl(url: String): String {
         if (url.isBlank()) return ""
-        val highRes = url.replace(Regex("_\\d+x\\d+\\."), "_500x500.")
+        val highRes = url.replace(CATALOG_RE_1, "_500x500.")
             .replace("50x50", "500x500")
             .replace("150x150", "500x500")
         return if (highRes.startsWith("http://")) "https://" + highRes.substring(7) else highRes
@@ -80,17 +87,17 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                     val rawItems = if (langItems.isNotEmpty()) langItems else allItems
 
                     val grouped = rawItems.groupBy {
-                        it.optString("title").replace(Regex("(?i)\\s*\\(?\\s*from\\s+[\"\'\u201c\u2018].*?[\"\'\u201d\u2019]?\\s*\\)?$"), "")
-                            .replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+                        it.optString("title").replace(CATALOG_RE_2, "")
+                            .replace(CATALOG_RE_3, "").lowercase()
                     }
                     val songs = mutableListOf<Song>()
                     for ((_, items) in grouped) {
                         // 1. Detect movie from title tags
                         var movieDetected = ""
                         for (it in items) {
-                            val m = Regex("(?i)\\(?\\s*(?:from|movie)\\s+[\"\'\u201c\u2018]?(.*?)[\"\'\u201d\u2019]?\\s*\\)?").find(it.optString("title"))
+                            val m = CATALOG_RE_4.find(it.optString("title"))
                             if (m != null) {
-                                val cand = m.groupValues[1].replace(Regex("[\"\'\u201c\u2018\u201d\u2019]"), "").trim().lowercase()
+                                val cand = m.groupValues[1].replace(CATALOG_RE_5, "").trim().lowercase()
                                 if (cand.isNotBlank() && cand.length >= 2) {
                                     movieDetected = cand
                                     break
@@ -187,10 +194,17 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
             }
         }
         // Seamless fallback to server search
+        // Skipped for a minute after repeated failures, so an unreachable server (for example no
+        // home server while away) does not add a connect wait to every search.
+        if (!com.shyan.dreamin.data.network.BackendGate.isAvailable()) return@withContext emptyList()
         try {
             val serverResp = api.search(query, page = page, limit = limit)
+            com.shyan.dreamin.data.network.BackendGate.onSuccess()
             com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, serverResp.results).take(limit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
+            com.shyan.dreamin.data.network.BackendGate.onFailure()
             emptyList()
         }
     }
@@ -318,7 +332,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
             tracks.take(RADIO_CANDIDATE_COUNT).map { track ->
                 async {
                     radioSearchPermits.withPermit {
-                        val cleanT = track.title.replace(Regex("""\s*[\(\[].*?[\)\]]"""), "").trim()
+                        val cleanT = track.title.replace(CATALOG_RE_6, "").trim()
                         val firstArtist = primaryArtistOf(track.artist)
                         val cand = searchOnDevice("$cleanT $firstArtist", limit = 1).firstOrNull()
                             ?: searchOnDevice(cleanT, limit = 1).firstOrNull()
