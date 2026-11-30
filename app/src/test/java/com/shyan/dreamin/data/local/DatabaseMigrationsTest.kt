@@ -44,7 +44,7 @@ class DatabaseMigrationsTest {
 
         val poster = entity("poster_cache")
         assertEquals(
-            poster.getString("createSql").replace("\${TABLE_NAME}", "`poster_cache`"),
+            poster.getString("createSql").replace("\${TABLE_NAME}", "poster_cache"),
             DatabaseMigrations.POSTER_CACHE_CREATE_SQL
         )
 
@@ -54,7 +54,7 @@ class DatabaseMigrationsTest {
             .map { indices.getJSONObject(it) }
             .first { it.getString("name") == "index_play_history_songId" }
             .getString("createSql")
-            .replace("\${TABLE_NAME}", "`play_history`")
+            .replace("\${TABLE_NAME}", "play_history")
         assertEquals(sql, DatabaseMigrations.PLAY_HISTORY_SONG_ID_INDEX_SQL)
     }
 }
