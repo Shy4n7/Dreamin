@@ -5,6 +5,15 @@ import com.google.gson.annotations.SerializedName
 
 private val FROM_SUFFIX_REGEX = Regex("""\s*[\(\[]?\s*[Ff][Rr][Oo][Mm]\s+.+[\)\]]?\s*$""")
 
+// Song titles and artwork links are read for every list row that draws, so their patterns are
+// compiled once here instead of on every call.
+private val GOOGLE_SIZE_W_H_REGEX = Regex("=w\\d+-h\\d+.*$")
+private val GOOGLE_SIZE_S_REGEX = Regex("=s\\d+.*$")
+private val ITUNES_SIZE_REGEX = Regex("\\d+x\\d+bb")
+private val SAAVN_SIZE_REGEX = Regex("_\\d+x\\d+\\.")
+private val TRAILING_BRACKET_REGEX = Regex("""\s*[\(\[].*?[\)\]]\s*$""")
+private val SUBTITLE_TAG_REGEX = Regex("""(?i)[\(\[]\s*(?:(?:from|movie)\s+["'“”‘]?(.*?)["'“”’]?|(the\s+[^()\[\]]+)|([^()\[\]]+))\s*[\)\]]""")
+
 @Immutable
 data class Song(
     val id: String,
@@ -35,8 +44,8 @@ data class Song(
             // 1. Google / YouTube Music UserContent high-res scaling (ViMusic / InnerTune standard)
             if (url.contains("googleusercontent.com") || url.contains("ggpht.com")) {
                 url = if (url.contains("=")) {
-                    url.replace(Regex("=w\\d+-h\\d+.*$"), "=w800-h800-l90-rj")
-                        .replace(Regex("=s\\d+.*$"), "=w800-h800-l90-rj")
+                    url.replace(GOOGLE_SIZE_W_H_REGEX, "=w800-h800-l90-rj")
+                        .replace(GOOGLE_SIZE_S_REGEX, "=w800-h800-l90-rj")
                 } else {
                     "$url=w800-h800-l90-rj"
                 }
@@ -52,24 +61,24 @@ data class Song(
 
             // 3. Apple Music / iTunes high-res artwork (1000x1000)
             if (url.contains("mzstatic.com") || url.contains("itunes.apple.com")) {
-                return url.replace(Regex("\\d+x\\d+bb"), "1000x1000bb")
+                return url.replace(ITUNES_SIZE_REGEX, "1000x1000bb")
             }
 
             // 4. JioSaavn CDN 500x500 artwork upgrade
             val highResUrl = url
-                .replace(Regex("_\\d+x\\d+\\."), "_500x500.")
+                .replace(SAAVN_SIZE_REGEX, "_500x500.")
                 .replace("50x50", "500x500")
                 .replace("150x150", "500x500")
             return highResUrl
         }
     }
     val displayTitle: String get() {
-        val withoutBrackets = title.replace(Regex("""\s*[\(\[].*?[\)\]]\s*$"""), "").trim()
+        val withoutBrackets = title.replace(TRAILING_BRACKET_REGEX, "").trim()
         return if (withoutBrackets.isNotBlank()) withoutBrackets else title
     }
 
     val subtitleTag: String? get() {
-        val m = Regex("""(?i)[\(\[]\s*(?:(?:from|movie)\s+["'“”‘]?(.*?)["'“”’]?|(the\s+[^()\[\]]+)|([^()\[\]]+))\s*[\)\]]""").find(title)
+        val m = SUBTITLE_TAG_REGEX.find(title)
         return m?.let {
             val movie = it.groupValues[1].trim()
             val desc = it.groupValues[2].trim().ifBlank { it.groupValues[3].trim() }
@@ -181,6 +190,7 @@ data class PlayerUiState(
     val currentSong: Song? = null,
     val playbackState: PlaybackState = PlaybackState.Idle,
     val queue: List<Song> = emptyList(),
+    val currentQueueIndex: Int = -1,
     val searchResults: List<Song> = emptyList(),
     val searchAlbumResults: List<AlbumItem> = emptyList(),
     val selectedAlbum: AlbumDetail? = null,
@@ -188,7 +198,6 @@ data class PlayerUiState(
     val recommendations: List<Song> = emptyList(),
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
-    val isQueueVisible: Boolean = false,
     val dominantColor: Int = 0xFF6C5CE7.toInt(),
     val secondaryColor: Int = 0xFF8E44AD.toInt(),
     val accentColor: Int = 0xFF00CEC9.toInt(),
@@ -203,6 +212,7 @@ data class PlayerUiState(
     val currentSongIsFavorite: Boolean = false,
     val listeningStats: ListeningStats = ListeningStats(),
     val sleepTimerEndMs: Long? = null,
+    val sleepTimerEndOfSong: Boolean = false,
     val lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession? = null,
     val recentSearches: List<String> = emptyList(),
     val searchPage: Int = 1,

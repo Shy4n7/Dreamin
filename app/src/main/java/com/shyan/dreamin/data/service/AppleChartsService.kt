@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.recommendation.OfficialSongFilter
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,7 @@ object AppleChartsService {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AppleChartsService") }
 
         // 2. Apple Music Real-Time Tamil Top Hits Feed
         try {
@@ -71,7 +72,7 @@ object AppleChartsService {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AppleChartsService") }
 
         results
     }

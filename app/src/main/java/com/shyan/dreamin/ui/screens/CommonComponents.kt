@@ -2,6 +2,12 @@
 
 package com.shyan.dreamin.ui.screens
 
+import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
+
+import com.shyan.dreamin.ui.theme.LocalDreaminColors
+import com.shyan.dreamin.ui.theme.DreaminMotion
+import com.shyan.dreamin.ui.theme.DreaminShapes
+
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.animation.*
@@ -45,6 +51,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.HorizontalPager
@@ -87,9 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,53 +107,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
+import com.shyan.dreamin.ui.components.sharedArtwork
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.EqualizerBottomSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
-
-
-
-
-
-@Composable
-fun GlassmorphismCard(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val cardShape = RoundedCornerShape(20.dp)
-    Box(
-        modifier = modifier
-            .clip(cardShape)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        colors.outlineVariant.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                ),
-                shape = cardShape
-            )
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.surfaceHighest.copy(alpha = 0.62f),
-                        colors.surfaceHigh.copy(alpha = 0.48f)
-                    )
-                )
-            )
-            .padding(16.dp)
-    ) {
-        content()
-    }
-}
 
 
 
@@ -168,7 +135,7 @@ fun BottomNavBar(
     val dynamicDominant = dominantColor ?: colors.primary
     val animatedDominant by animateColorAsState(
         targetValue = dynamicDominant,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "nav_dominant_color"
     )
 
@@ -179,7 +146,7 @@ fun BottomNavBar(
         )
     } else Modifier
 
-    val navShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val navShape = DreaminShapes.sheet
     Surface(
         color = if (hazeState != null) colors.surfaceContainer.copy(alpha = 0.55f) else colors.surfaceContainer,
         tonalElevation = 0.dp,
@@ -225,10 +192,7 @@ fun BottomNavBar(
 
             val animatedPillOffset by animateDpAsState(
                 targetValue = tabWidth * selectedIndex + (tabWidth - pillWidth) / 2,
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
+                animationSpec = DreaminMotion.standard(),
                 label = "nav_pill_slide"
             )
 
@@ -238,7 +202,7 @@ fun BottomNavBar(
                     .offset(x = animatedPillOffset)
                     .width(pillWidth)
                     .height(42.dp)
-                    .clip(RoundedCornerShape(21.dp))
+                    .clip(DreaminShapes.large)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -255,7 +219,7 @@ fun BottomNavBar(
                                 animatedDominant.copy(alpha = 0.12f)
                             )
                         ),
-                        shape = RoundedCornerShape(21.dp)
+                        shape = DreaminShapes.large
                     )
             )
 
@@ -268,15 +232,12 @@ fun BottomNavBar(
                     val isSelected = screen == currentScreen
                     val tint by animateColorAsState(
                         targetValue   = if (isSelected) animatedDominant else colors.onSurfaceVariant,
-                        animationSpec = tween(200),
+                        animationSpec = tween(DreaminMotion.DurationMedium),
                         label         = "nav_tint_${screen.name}"
                     )
                     val iconScale by animateFloatAsState(
                         targetValue   = if (isSelected) 1.15f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
+                        animationSpec = DreaminMotion.bouncy(),
                         label         = "nav_scale_${screen.name}"
                     )
 
@@ -363,93 +324,65 @@ fun MiniPlayer(
     val dynamicAura = dominantColor ?: colors.primary
     val animatedAura by animateColorAsState(
         targetValue = dynamicAura,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "mini_aura_color"
     )
     val isPlaying = playbackState is PlaybackState.Playing
-    val speedMultiplier by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-        label = "mini_shimmer_speed"
-    )
-
-    // Continuous monotonic time clock for seamless deceleration on pause without phase jumps
-    var elapsedTime by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var lastFrameNanos = 0L
-        while (true) {
-            if (!isPlaying && speedMultiplier <= 0.001f) {
-                // Yield frame loop when paused and speed has decelerated to zero
-                delay(200)
-                lastFrameNanos = 0L
-                continue
-            }
-            withFrameNanos { frameNanos ->
-                if (lastFrameNanos != 0L) {
-                    val dt = (frameNanos - lastFrameNanos) / 1_000_000_000f
-                    val clampedDt = dt.coerceIn(0.001f, 0.05f)
-                    elapsedTime += clampedDt * speedMultiplier
-                }
-                lastFrameNanos = frameNanos
-            }
-        }
-    }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "mini_glow")
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.16f,
-        targetValue = if (isPlaying) 0.34f else 0.16f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "mini_glow_alpha"
-    )
+    val clock = com.shyan.dreamin.ui.components.rememberPlaybackClock(isPlaying, rampMillis = 1100)
 
     val expandInteraction = remember { MutableInteractionSource() }
     val isPressed by expandInteraction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = DreaminMotion.TactileBouncy,
+        animationSpec = DreaminMotion.standard(),
         label = "mini_press_scale"
     )
 
     val gleamIntensity by animateFloatAsState(
         targetValue = if (isPlaying) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "mini_shimmer_gleam_intensity"
     )
 
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = DreaminShapes.large
 
+    // The whole floating card scales on press. The aura and the border gleam each draw in their own
+    // layer, so their per-frame updates never re-render the blurred glass surface underneath.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 5.dp)
             .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
+                scaleX = pressScale
+                scaleY = pressScale
             }
     ) {
-        // 🌌 Ambient Diffused Artwork Glow Aura behind the Floating Island (Zero-GPU-Blur)
+        // Ambient diffused artwork glow aura behind the floating island (no GPU blur)
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .padding(horizontal = 4.dp)
-                .background(
-                    Brush.radialGradient(
+                .graphicsLayer()
+                .drawWithCache {
+                    val outline = cardShape.createOutline(size, layoutDirection, this)
+                    val glowBrush = Brush.radialGradient(
                         colors = listOf(
-                            animatedAura.copy(alpha = glowAlpha * 0.38f),
-                            animatedAura.copy(alpha = glowAlpha * 0.18f),
-                            animatedAura.copy(alpha = glowAlpha * 0.04f),
+                            animatedAura.copy(alpha = 0.38f),
+                            animatedAura.copy(alpha = 0.18f),
+                            animatedAura.copy(alpha = 0.04f),
                             Color.Transparent
                         ),
-                        radius = 520f
-                    ),
-                    cardShape
-                )
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = 200.dp.toPx()
+                    )
+                    onDrawBehind {
+                        val glowAlpha = 0.16f + 0.18f * clock.intensity * clock.wave(periodSeconds = 5.6f)
+                        drawOutline(outline = outline, brush = glowBrush, alpha = glowAlpha)
+                    }
+                }
         )
 
-        // 🏝️ Floating Glassmorphic Pill Surface
+        // Floating glassmorphic pill surface
         Surface(
             color = colors.surfaceContainer.copy(alpha = 0.58f),
             tonalElevation = 0.dp,
@@ -465,46 +398,6 @@ fun MiniPlayer(
                         )
                     )
                 )
-                .drawWithCache {
-                    val outline = cardShape.createOutline(size, layoutDirection, this)
-                    val strokeWidth = 1.dp.toPx()
-                    val staticBorderBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            animatedAura.copy(alpha = 0.18f),
-                            Color.White.copy(alpha = 0.06f)
-                        )
-                    )
-                    onDrawWithContent {
-                        drawContent()
-                        // 1. Permanent physical specular highlight outline
-                        drawOutline(
-                            outline = outline,
-                            brush = staticBorderBrush,
-                            style = Stroke(width = strokeWidth)
-                        )
-                        // 2. Dynamic light refraction gleam sweep
-                        val borderShimmerOffset = (elapsedTime * 360f) % 1800f - 400f
-                        val highlightAlpha = 0.15f + 0.35f * gleamIntensity
-                        val whiteAlpha = 0.10f + 0.70f * gleamIntensity
-                        val shimmerBrush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                animatedAura.copy(alpha = highlightAlpha),
-                                Color.White.copy(alpha = whiteAlpha),
-                                animatedAura.copy(alpha = highlightAlpha),
-                                Color.Transparent
-                            ),
-                            start = Offset(borderShimmerOffset, -50f),
-                            end = Offset(borderShimmerOffset + 400f, 150f)
-                        )
-                        drawOutline(
-                            outline = outline,
-                            brush = shimmerBrush,
-                            style = Stroke(width = strokeWidth)
-                        )
-                    }
-                }
         ) {
             Column {
                 MiniPlayerProgressBar(
@@ -516,10 +409,6 @@ fun MiniPlayer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(68.dp)
-                        .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
-                        }
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -540,8 +429,9 @@ fun MiniPlayer(
                             .build(),
                         contentDescription = "Artwork for ${s.displayTitle}",
                         modifier = Modifier
+                            .sharedArtwork(s.id)
                             .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(DreaminShapes.small),
                         contentScale = ContentScale.Crop
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -552,7 +442,7 @@ fun MiniPlayer(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontSize = 14.sp
+                            style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             when {
@@ -560,7 +450,7 @@ fun MiniPlayer(
                                 else -> s.artist
                             },
                             color = if (playbackState is PlaybackState.Error) colors.error else colors.onSurfaceVariant,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -577,13 +467,7 @@ fun MiniPlayer(
                 }
 
                 IconButton(onClick = onPlayPause, modifier = Modifier.size(44.dp)) {
-                    if (playbackState == PlaybackState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = colors.primary,
-                            strokeWidth = 2.dp
-                        )
-                    } else if (playbackState is PlaybackState.Error) {
+                    if (playbackState is PlaybackState.Error) {
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = "Retry playback",
@@ -591,12 +475,22 @@ fun MiniPlayer(
                             modifier = Modifier.size(26.dp)
                         )
                     } else {
-                        Icon(
-                            imageVector = if (playbackState == PlaybackState.Playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (playbackState == PlaybackState.Playing) "Pause" else "Play",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(28.dp)
-                        )
+                        val showsPause = playbackState == PlaybackState.Playing || playbackState == PlaybackState.Loading
+                        Box(contentAlignment = Alignment.Center) {
+                            if (playbackState == PlaybackState.Loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(38.dp),
+                                    color = colors.primary,
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                            Icon(
+                                imageVector = if (showsPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (showsPause) "Pause" else "Play",
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
                 }
 
@@ -611,7 +505,51 @@ fun MiniPlayer(
             }
         }
     }
-}
+
+        // Specular border and light refraction gleam, in a layer of its own above the glass.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(cardShape)
+                .drawWithCache {
+                    val outline = cardShape.createOutline(size, layoutDirection, this)
+                    val stroke = Stroke(width = 1.dp.toPx())
+                    val k = density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
+                    val staticBorderBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            animatedAura.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.06f)
+                        )
+                    )
+                    // The gleam fades out with playback and its gradient is built once; each frame
+                    // only moves it with a local matrix.
+                    val gleam = gleamIntensity
+                    val gleamShader = LinearGradientShader(
+                        from = Offset(0f, -50f * k),
+                        to = Offset(400f * k, 150f * k),
+                        colors = listOf(
+                            Color.Transparent,
+                            animatedAura.copy(alpha = 0.50f * gleam),
+                            Color.White.copy(alpha = 0.80f * gleam),
+                            animatedAura.copy(alpha = 0.50f * gleam),
+                            Color.Transparent
+                        )
+                    )
+                    val gleamBrush = ShaderBrush(gleamShader)
+                    val gleamMatrix = android.graphics.Matrix()
+                    onDrawBehind {
+                        drawOutline(outline = outline, brush = staticBorderBrush, style = stroke)
+                        if (gleam > 0.01f) {
+                            val gleamX = (clock.cycle(periodSeconds = 5f) * 1800f - 400f) * k
+                            gleamMatrix.setTranslate(gleamX, 0f)
+                            gleamShader.setLocalMatrix(gleamMatrix)
+                            drawOutline(outline = outline, brush = gleamBrush, style = stroke)
+                        }
+                    }
+                }
+        )
+    }
 }
 
 @Composable
@@ -619,7 +557,7 @@ fun SectionTitle(title: String) {
     val colors = LocalDreaminColors.current
     Text(
         text = title,
-        fontSize = 18.sp,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = colors.onSurface,
         modifier = Modifier.padding(vertical = 8.dp)
@@ -650,8 +588,9 @@ fun SongRow(
     val swipeOffset = remember { Animatable(0f) }
     val swipeThreshold = 110f
     var showPlaylistPicker by remember { mutableStateOf(false) }
+    val createPlaylistWithSong = LocalCreatePlaylistWithSong.current
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberDreaminHaptics()
 
     val onAddToQueueRef = rememberUpdatedState(onAddToQueue)
     var showQuickActions by remember { mutableStateOf(false) }
@@ -663,7 +602,7 @@ fun SongRow(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(DreaminShapes.large)
                     .background(
                         Brush.horizontalGradient(
                             listOf(
@@ -703,7 +642,7 @@ fun SongRow(
                         Text(
                             "ADD TO QUEUE",
                             color = Color.White,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -716,7 +655,7 @@ fun SongRow(
         val isPressed by rowInteraction.collectIsPressedAsState()
         val pressScale by animateFloatAsState(
             targetValue = if (isPressed) 0.97f else 1f,
-            animationSpec = DreaminMotion.TactileBouncy,
+            animationSpec = DreaminMotion.standard(),
             label = "row_press_scale"
         )
 
@@ -727,14 +666,14 @@ fun SongRow(
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val captured = swipeOffset.value
-                            scope.launch { swipeOffset.animateTo(0f, DreaminMotion.FluidGlide) }
+                            scope.launch { swipeOffset.animateTo(0f, DreaminMotion.standard()) }
                             if (captured > swipeThreshold) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.confirm()
                                 onAddToQueueRef.value()
                             }
                         },
                         onDragCancel = {
-                            scope.launch { swipeOffset.animateTo(0f, DreaminMotion.FluidGlide) }
+                            scope.launch { swipeOffset.animateTo(0f, DreaminMotion.standard()) }
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             if (dragAmount > 0f || swipeOffset.value > 0f) {
@@ -752,7 +691,7 @@ fun SongRow(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .clip(RoundedCornerShape(18.dp))
+                .clip(DreaminShapes.large)
                 .border(
                     width = 1.dp,
                     brush = if (isPlaying) {
@@ -771,7 +710,7 @@ fun SongRow(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(18.dp)
+                    shape = DreaminShapes.large
                 )
                 .background(
                     if (isPlaying) {
@@ -796,7 +735,7 @@ fun SongRow(
                     indication = ripple(bounded = true, color = colors.primary),
                     onClick = onClick,
                     onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.longPress()
                         showQuickActions = true
                     }
                 )
@@ -807,7 +746,7 @@ fun SongRow(
                 Text(
                     text = String.format("%02d", rank),
                     color = if (rank <= 3) colors.secondary else colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(28.dp)
                 )
@@ -816,8 +755,8 @@ fun SongRow(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(14.dp))
+                    .clip(DreaminShapes.medium)
+                    .border(1.dp, colors.outlineVariant, DreaminShapes.medium)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
@@ -836,12 +775,7 @@ fun SongRow(
                             .background(Color.Black.copy(alpha = 0.5f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Playing",
-                            tint = colors.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        com.shyan.dreamin.ui.components.NowPlayingIndicator()
                     }
                 }
             }
@@ -855,13 +789,13 @@ fun SongRow(
                     fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     song.artist,
                     color = colors.onSurfaceVariant,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -896,122 +830,17 @@ fun SongRow(
                             )
                         }
 
-                        DropdownMenu(
+                        SongOptionsMenu(
                             expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false },
-                            modifier = Modifier
-                                .background(colors.surfaceHighest, RoundedCornerShape(16.dp))
-                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp))
-                                .width(210.dp)
-                        ) {
-                            // 1. Add to playlist
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Add to playlist",
-                                        color = colors.onSurface,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.PlaylistAdd,
-                                        contentDescription = null,
-                                        tint = colors.onSurface,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    showPlaylistPicker = true
-                                }
+                            onDismiss = { showOverflowMenu = false },
+                            actions = listOfNotNull(
+                                SongMenuActions.playNext(onPlayNext),
+                                SongMenuActions.addToQueue(onAddToQueue),
+                                SongMenuActions.addToPlaylist { showPlaylistPicker = true },
+                                onGoToAlbum?.let { SongMenuActions.goToAlbum(it) },
+                                onDownload?.let { SongMenuActions.download(isDownloaded, isDownloading, it) }
                             )
-
-                            // 2. Add to queue
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Add to queue",
-                                        color = colors.onSurface,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.QueueMusic,
-                                        contentDescription = null,
-                                        tint = colors.onSurface,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onAddToQueue()
-                                }
-                            )
-
-                            // 3. Go to album
-                            if (onGoToAlbum != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Go to album",
-                                            color = colors.onSurface,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Filled.Album,
-                                            contentDescription = null,
-                                            tint = colors.onSurface,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onGoToAlbum()
-                                    }
-                                )
-                            }
-
-                            // 4. Download song
-                            if (onDownload != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (isDownloaded) "Delete download" else if (isDownloading) "Downloading..." else "Download",
-                                            color = if (isDownloaded) colors.error else colors.onSurface,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        if (isDownloading) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                color = colors.secondary,
-                                                strokeWidth = 2.dp
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = if (isDownloaded) Icons.Outlined.Delete else Icons.Outlined.Download,
-                                                contentDescription = null,
-                                                tint = if (isDownloaded) colors.error else colors.onSurface,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onDownload()
-                                    }
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -1038,13 +867,11 @@ fun SongRow(
     }
 
     if (showPlaylistPicker) {
-        AddToPlaylistDialog(
+        AddToPlaylistSheet(
+            song = song,
             playlists = playlists,
             onDismiss = { showPlaylistPicker = false },
-            onSelect = { playlistId ->
-                onAddToPlaylist(playlistId)
-                showPlaylistPicker = false
-            }
+            onSelect = onAddToPlaylist
         )
     }
 }
@@ -1059,7 +886,7 @@ fun SongQuickActionsBottomSheet(
 ) {
     val colors = LocalDreaminColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val sheetShape = DreaminShapes.sheet
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1096,14 +923,14 @@ fun SongQuickActionsBottomSheet(
                     contentDescription = null,
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(DreaminShapes.medium),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         song.displayTitle,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
@@ -1111,7 +938,7 @@ fun SongQuickActionsBottomSheet(
                     )
                     Text(
                         song.artist,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1127,7 +954,7 @@ fun SongQuickActionsBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(DreaminShapes.medium)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = true, color = colors.primary)
@@ -1138,16 +965,15 @@ fun SongQuickActionsBottomSheet(
                 Icon(Icons.Filled.SkipNext, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("Play Next", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Insert right after current song", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    Text("Play next", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
+                    Text("Insert right after current song", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
 
-            // Action Item 2: Add to Queue (Append at end of queue)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(DreaminShapes.medium)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = true, color = colors.primary)
@@ -1158,8 +984,8 @@ fun SongQuickActionsBottomSheet(
                 Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("Add to End of Queue", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Append to upcoming tracks", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    Text("Add to queue", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
+                    Text("Plays after your other queued songs", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
 
@@ -1167,7 +993,7 @@ fun SongQuickActionsBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(DreaminShapes.medium)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = true, color = colors.primary)
@@ -1178,61 +1004,14 @@ fun SongQuickActionsBottomSheet(
                 Icon(Icons.Outlined.FolderSpecial, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("Add to Playlist", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
-                    Text("Save to your personalized library", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    Text("Add to playlist", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = colors.onSurface)
+                    Text("Save to your personalized library", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
-}
-
-@Composable
-fun AddToPlaylistDialog(
-    playlists: List<com.shyan.dreamin.data.local.Playlist>,
-    onDismiss: () -> Unit,
-    onSelect: (Long) -> Unit,
-    onCreateNew: () -> Unit = {}
-) {
-    val colors = LocalDreaminColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add to Playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
-                    onClick = {
-                        onCreateNew()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(18.dp))
-                        Text("+ Create New Playlist", color = colors.secondary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                }
-                playlists.forEach { playlist ->
-                    TextButton(
-                        onClick = { onSelect(playlist.id) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(playlist.name, color = colors.primary, fontSize = 15.sp, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.onSurfaceVariant) }
-        },
-        containerColor = colors.surfaceHigh,
-        titleContentColor = colors.onSurface
-    )
 }
 
 @Composable
@@ -1267,23 +1046,23 @@ fun CreatePlaylistDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "New Playlist",
+                    "New playlist",
                     color = colors.onSurface,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp
+                    style = MaterialTheme.typography.titleMedium
                 )
                 // 2-Tab Switcher
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(DreaminShapes.medium)
                         .background(colors.surfaceHighest)
                         .padding(3.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(DreaminShapes.small)
                             .background(if (selectedTab == 0) colors.primary else Color.Transparent)
                             .clickable { selectedTab = 0 }
                             .padding(vertical = 8.dp),
@@ -1292,14 +1071,14 @@ fun CreatePlaylistDialog(
                         Text(
                             "Manual",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = if (selectedTab == 0) Color.White else colors.onSurfaceVariant
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(DreaminShapes.small)
                             .background(if (selectedTab == 1) colors.primary else Color.Transparent)
                             .clickable { selectedTab = 1 }
                             .padding(vertical = 8.dp),
@@ -1310,9 +1089,9 @@ fun CreatePlaylistDialog(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                "Spotify Import",
+                                "Spotify import",
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = if (selectedTab == 1) Color.White else colors.onSurfaceVariant
                             )
                         }
@@ -1327,7 +1106,7 @@ fun CreatePlaylistDialog(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(DreaminShapes.medium)
                             .background(colors.surfaceHighest)
                             .clickable {
                                 photoPickerLauncher.launch(
@@ -1345,7 +1124,7 @@ fun CreatePlaylistDialog(
                                     .data(pickedCoverUri)
                                     .crossfade(true)
                                     .build(),
-                                contentDescription = "Playlist Cover",
+                                contentDescription = "Playlist cover",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -1356,11 +1135,11 @@ fun CreatePlaylistDialog(
                             ) {
                                 Icon(
                                     Icons.Outlined.PhotoCamera,
-                                    contentDescription = "Add Cover",
+                                    contentDescription = "Add cover",
                                     tint = colors.primary,
                                     modifier = Modifier.size(24.dp)
                                 )
-                                Text("Cover", fontSize = 10.sp, color = colors.onSurfaceVariant)
+                                Text("Cover", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                         }
                     }
@@ -1368,9 +1147,9 @@ fun CreatePlaylistDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Playlist Name") },
+                        label = { Text("Playlist name") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = colors.primary,
                             unfocusedBorderColor = colors.surfaceHigh,
@@ -1386,7 +1165,7 @@ fun CreatePlaylistDialog(
                     OutlinedTextField(
                         value = spotifyUrl,
                         onValueChange = { spotifyUrl = it },
-                        label = { Text("Spotify Playlist URL") },
+                        label = { Text("Spotify playlist URL") },
                         placeholder = { Text("https://open.spotify.com/playlist/...") },
                         singleLine = true,
                         trailingIcon = {
@@ -1397,7 +1176,7 @@ fun CreatePlaylistDialog(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Paste", fontSize = 11.sp, color = colors.primary, fontWeight = FontWeight.Bold)
+                                    Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 IconButton(onClick = { spotifyUrl = "" }) {
@@ -1405,7 +1184,7 @@ fun CreatePlaylistDialog(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = colors.primary,
                             unfocusedBorderColor = colors.surfaceHigh,
@@ -1423,7 +1202,7 @@ fun CreatePlaylistDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(DreaminShapes.medium)
                                     .background(colors.surfaceHighest)
                                     .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1434,7 +1213,7 @@ fun CreatePlaylistDialog(
                                     color = colors.primary,
                                     strokeWidth = 2.5.dp
                                 )
-                                Text("Connecting to Spotify...", color = colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("Connecting to Spotify...", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                         is SpotifyImportState.MatchingTracks -> {
@@ -1453,7 +1232,7 @@ fun CreatePlaylistDialog(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(DreaminShapes.medium)
                                     .background(colors.surfaceHighest)
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1467,8 +1246,8 @@ fun CreatePlaylistDialog(
                                     Box(
                                         modifier = Modifier
                                             .size(52.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .border(2.dp, colors.primary.copy(alpha = pulseAlpha), RoundedCornerShape(10.dp))
+                                            .clip(DreaminShapes.small)
+                                            .border(2.dp, colors.primary.copy(alpha = pulseAlpha), DreaminShapes.small)
                                     ) {
                                         if (displayArt.isNotBlank()) {
                                             AsyncImage(
@@ -1499,7 +1278,7 @@ fun CreatePlaylistDialog(
                                             Text(
                                                 st.playlistTitle,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp,
+                                                style = MaterialTheme.typography.bodyMedium,
                                                 color = colors.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1507,7 +1286,7 @@ fun CreatePlaylistDialog(
                                             )
                                             Text(
                                                 "${st.currentTrackIndex}/${st.totalTracks}",
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = colors.primary,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -1524,7 +1303,7 @@ fun CreatePlaylistDialog(
                                         Text(
                                             "Matching: ${st.currentTrackName}",
                                             color = colors.onSurface,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1533,7 +1312,7 @@ fun CreatePlaylistDialog(
                                             Text(
                                                 st.currentTrackArtist,
                                                 color = colors.onSurfaceVariant,
-                                                fontSize = 10.sp,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1552,11 +1331,11 @@ fun CreatePlaylistDialog(
                             ) {
                                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.primary, modifier = Modifier.size(34.dp))
 
-                                Text("Import Complete!", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Import Complete!", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     "Imported ${st.matchedCount} of ${st.totalTracks} songs",
                                     color = colors.onSurfaceVariant,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center
                                 )
 
@@ -1564,7 +1343,7 @@ fun CreatePlaylistDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(DreaminShapes.medium)
                                             .background(colors.surfaceHighest)
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1572,7 +1351,7 @@ fun CreatePlaylistDialog(
                                         Text(
                                             "${st.unmatchedTracks.size} songs not found",
                                             color = colors.secondary,
-                                            fontSize = 11.5.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold
                                         )
 
@@ -1591,7 +1370,7 @@ fun CreatePlaylistDialog(
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clip(DreaminShapes.small)
                                                         .background(colors.surfaceHigh)
                                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1605,7 +1384,7 @@ fun CreatePlaylistDialog(
                                                             Text(
                                                                 track.title,
                                                                 color = colors.onSurface,
-                                                                fontSize = 11.sp,
+                                                                style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Medium,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
@@ -1613,7 +1392,7 @@ fun CreatePlaylistDialog(
                                                             Text(
                                                                 track.artist,
                                                                 color = colors.onSurfaceVariant,
-                                                                fontSize = 10.sp,
+                                                                style = MaterialTheme.typography.labelSmall,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
@@ -1644,7 +1423,7 @@ fun CreatePlaylistDialog(
                                                         Row(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .clip(RoundedCornerShape(6.dp))
+                                                                .clip(DreaminShapes.small)
                                                                 .background(colors.surfaceHighest)
                                                                 .padding(horizontal = 6.dp, vertical = 3.dp),
                                                             verticalAlignment = Alignment.CenterVertically,
@@ -1653,19 +1432,19 @@ fun CreatePlaylistDialog(
                                                             Text(
                                                                 "Match: ${track.suggestedCandidate.title}",
                                                                 color = colors.primary,
-                                                                fontSize = 9.5.sp,
+                                                                style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Medium,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier.weight(1f)
                                                             )
                                                             if (isAdded) {
-                                                                Text("Added", color = colors.primary, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                                                                Text("Added", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                             } else {
                                                                 Text(
                                                                     "+ Add",
                                                                     color = colors.primary,
-                                                                    fontSize = 9.5.sp,
+                                                                    style = MaterialTheme.typography.labelSmall,
                                                                     fontWeight = FontWeight.Bold,
                                                                     modifier = Modifier
                                                                         .clip(RoundedCornerShape(4.dp))
@@ -1689,7 +1468,7 @@ fun CreatePlaylistDialog(
                             Text(
                                 st.message,
                                 color = colors.error,
-                                fontSize = 12.5.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -1733,13 +1512,13 @@ fun CreatePlaylistDialog(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primary)
-                                Text("Download All Offline", color = colors.primary, fontWeight = FontWeight.Bold)
+                                Text("Download all offline", color = colors.primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     is SpotifyImportState.Error -> {
                         TextButton(onClick = onResetSpotifyImport) {
-                            Text("Try Again", color = colors.primary, fontWeight = FontWeight.Bold)
+                            Text("Try again", color = colors.primary, fontWeight = FontWeight.Bold)
                         }
                     }
                     else -> {}
@@ -1774,7 +1553,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save Queue as Playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        title = { Text("Save Queue as Playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -1809,62 +1588,12 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
 }
 
 @Composable
-fun MiniEqualizerIndicator(
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val transition = rememberInfiniteTransition(label = "mini_eq")
-    val h1 by transition.animateFloat(
-        initialValue = 0.25f, targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "eq1"
-    )
-    val h2 by transition.animateFloat(
-        initialValue = 0.9f, targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(tween(340, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "eq2"
-    )
-    val h3 by transition.animateFloat(
-        initialValue = 0.35f, targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(510, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "eq3"
-    )
-    val h4 by transition.animateFloat(
-        initialValue = 0.75f, targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(380, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "eq4"
-    )
-
-    androidx.compose.foundation.Canvas(
-        modifier = modifier.size(width = 20.dp, height = 16.dp)
-    ) {
-        val barWidth = 3.5.dp.toPx()
-        val spacing = 2.dp.toPx()
-        val corner = 1.5.dp.toPx()
-        val totalH = size.height
-
-        val heights = floatArrayOf(h1, h2, h3, h4)
-        for (i in 0 until 4) {
-            val barH = (totalH * heights[i]).coerceAtLeast(barWidth)
-            val left = i * (barWidth + spacing)
-            val top = totalH - barH
-            drawRoundRect(
-                color = color,
-                topLeft = androidx.compose.ui.geometry.Offset(left, top),
-                size = androidx.compose.ui.geometry.Size(barWidth, barH),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner)
-            )
-        }
-    }
-}
-
-@Composable
 fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val colors = LocalDreaminColors.current
     var name by remember { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change Name", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        title = { Text("Change name", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -1906,7 +1635,7 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
         containerColor = colors.surfaceHigh,
         titleContentColor = colors.onSurface,
         title = {
-            Text("Tips & Tricks", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = colors.onSurface)
+            Text("Tips & tricks", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1916,7 +1645,7 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
                 InfoFeatureRow(Icons.Outlined.Favorite, "Double-tap artwork", "Instantly favourites the playing song")
                 InfoFeatureRow(Icons.Outlined.Timer, "Sleep timer", "In Now Playing — auto-pauses after set time")
                 InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
-                InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close Now Playing", "Tap the arrow at the top to go back")
+                InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close now playing", "Tap the arrow at the top to go back")
             }
         },
         confirmButton = {
@@ -1927,7 +1656,7 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
             ) {
                 Text(
                     "DREAMIN · made by Shyan",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant.copy(alpha = 0.5f),
                     letterSpacing = 0.5.sp
                 )
@@ -1945,8 +1674,8 @@ fun InfoFeatureRow(icon: ImageVector, title: String, description: String) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp).padding(top = 2.dp))
         Column {
-            Text(title, color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = colors.onSurfaceVariant, fontSize = 12.sp)
+            Text(title, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

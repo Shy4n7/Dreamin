@@ -15,7 +15,14 @@ class DreaminApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
-        com.shyan.dreamin.data.network.NetworkService.prewarmSockets()
+        // Opening the database and warming sockets touches disk and the network, so keep it off
+        // the main thread. The cover cache fills in a moment later; lookups wait briefly for it.
+        Thread {
+            com.shyan.dreamin.data.network.NetworkService.prewarmSockets()
+            com.shyan.dreamin.data.service.OfficialArtworkService.attachStore(
+                com.shyan.dreamin.data.local.AppDatabase.getInstance(this).posterCacheDao()
+            )
+        }.apply { name = "dreamin-init"; priority = Thread.NORM_PRIORITY - 1 }.start()
     }
 
     override fun newImageLoader(): ImageLoader {

@@ -1,5 +1,6 @@
 package com.shyan.dreamin.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
@@ -32,13 +33,21 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.shyan.dreamin.MainActivity
 import com.shyan.dreamin.data.local.AppDatabase
+import com.shyan.dreamin.data.local.DownloadRepository
+import com.shyan.dreamin.data.local.UserPreferencesDataStore
+import com.shyan.dreamin.data.queue.PlaybackQueueStore
+import com.shyan.dreamin.data.queue.QueueTransitions
+import com.shyan.dreamin.data.network.NetworkService
+import com.shyan.dreamin.data.repository.CatalogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -67,6 +76,7 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
                 val request = ImageRequest.Builder(context)
                     .data(uri.toString())
                     .allowHardware(false) // Software bitmap required for RemoteViews/Notification
+                    .size(512) // Notification and lock screen art never need the full-size image
                     .build()
                 val result = (imageLoader.execute(request) as? SuccessResult)?.drawable
                 val bitmap = (result as? BitmapDrawable)?.bitmap
@@ -86,21 +96,24 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
 class MusicService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var sleepTimerJob: Job? = null
+    private var sleepTimer: SleepTimerController? = null
+    private var isShuffleOn: Boolean = false
     private var favoriteJob: Job? = null
     private var isCurrentFavorite: Boolean = false
+    private var queueController: QueueController? = null
+    private var queuePersistence: QueuePersistence? = null
+    private var streamResolver: StreamResolver? = null
 
     companion object {
-        const val ACTION_PLAY_NEXT = "com.shyan.dreamin.ACTION_PLAY_NEXT"
-        const val ACTION_PLAY_PREVIOUS = "com.shyan.dreamin.ACTION_PLAY_PREVIOUS"
         const val ACTION_TOGGLE_FAVORITE = "com.shyan.dreamin.ACTION_TOGGLE_FAVORITE"
-        const val ACTION_TOGGLE_SHUFFLE = "com.shyan.dreamin.ACTION_TOGGLE_SHUFFLE"
 
         const val CUSTOM_COMMAND_FAVORITE = "com.shyan.dreamin.COMMAND_FAVORITE"
         const val CUSTOM_COMMAND_SHUFFLE = "com.shyan.dreamin.COMMAND_SHUFFLE"
         const val CUSTOM_COMMAND_SET_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_SET_SLEEP_TIMER"
         const val CUSTOM_COMMAND_CANCEL_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_CANCEL_SLEEP_TIMER"
+        const val CUSTOM_COMMAND_SLEEP_END_OF_SONG = "com.shyan.dreamin.COMMAND_SLEEP_END_OF_SONG"
         const val EXTRA_SLEEP_TIMER_END_MS = "sleep_timer_end_ms"
+        const val EXTRA_SLEEP_TIMER_END_OF_SONG = "sleep_timer_end_of_song"
     }
 
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
@@ -108,9 +121,9 @@ class MusicService : MediaSessionService() {
     @androidx.annotation.OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        try {
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
-        } catch (_: Exception) {}
+        // No thread priority change here: this is the main thread, and ExoPlayer already runs its
+        // playback on its own audio-priority threads. Raising the main thread only made it
+        // compete with the UI.
 
         AudioFxManager.init(applicationContext)
         AutoEqManager.init(applicationContext)
@@ -190,6 +203,38 @@ class MusicService : MediaSessionService() {
         })
         AudioFxManager.attachAudioSession(player.audioSessionId)
 
+        val downloadRepo = DownloadRepository(applicationContext, AppDatabase.getInstance(applicationContext).downloadDao())
+        val resolver = StreamResolver(downloadRepo, NetworkService.api)
+        streamResolver = resolver
+        queueController = QueueController(
+            context = applicationContext,
+            player = player,
+            scope = serviceScope,
+            streamResolver = resolver,
+            catalog = CatalogRepository(NetworkService.api),
+            downloadRepo = downloadRepo
+        ).also { it.start() }
+        sleepTimer = SleepTimerController(
+            player = player,
+            scope = serviceScope,
+            queueController = { queueController },
+            publishExtras = { extras -> mediaSession?.setSessionExtras(extras) }
+        ).also { it.start() }
+        serviceScope.launch {
+            PlaybackQueueStore.state
+                .map { it.isShuffle }
+                .distinctUntilChanged()
+                .collect { shuffle ->
+                    isShuffleOn = shuffle
+                    updateCustomLayout()
+                }
+        }
+        queuePersistence = QueuePersistence(
+            player = player,
+            prefs = UserPreferencesDataStore(applicationContext),
+            scope = serviceScope
+        ).also { it.start() }
+
         val forwardingPlayer = object : ForwardingPlayer(player) {
             override fun getAvailableCommands(): Player.Commands {
                 return super.getAvailableCommands().buildUpon()
@@ -211,31 +256,19 @@ class MusicService : MediaSessionService() {
             }
 
             override fun seekToNext() {
-                seekToNextMediaItem()
+                queueController?.skipToNext()
             }
 
             override fun seekToNextMediaItem() {
-                val p = player
-                if (p.mediaItemCount > 1 && p.currentMediaItemIndex < p.mediaItemCount - 1) {
-                    p.seekToNextMediaItem()
-                } else {
-                    sendBroadcast(Intent(ACTION_PLAY_NEXT).setPackage(packageName))
-                }
+                queueController?.skipToNext()
             }
 
             override fun seekToPrevious() {
-                seekToPreviousMediaItem()
+                queueController?.skipToPrevious()
             }
 
             override fun seekToPreviousMediaItem() {
-                val p = player
-                if (p.currentPosition > 3000L) {
-                    p.seekTo(0L)
-                } else if (p.mediaItemCount > 1 && p.currentMediaItemIndex > 0) {
-                    p.seekToPreviousMediaItem()
-                } else {
-                    sendBroadcast(Intent(ACTION_PLAY_PREVIOUS).setPackage(packageName))
-                }
+                queueController?.skipToPrevious()
             }
         }
 
@@ -249,6 +282,7 @@ class MusicService : MediaSessionService() {
                     .add(SessionCommand(CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_SET_SLEEP_TIMER, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
+                    .add(SessionCommand(CUSTOM_COMMAND_SLEEP_END_OF_SONG, Bundle.EMPTY))
                     .build()
 
                 val availablePlayerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
@@ -261,7 +295,7 @@ class MusicService : MediaSessionService() {
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(sessionCommands)
                     .setAvailablePlayerCommands(availablePlayerCommands)
-                    .setCustomLayout(listOf(buildFavoriteButton(isCurrentFavorite), buildShuffleButton()))
+                    .setCustomLayout(listOf(buildFavoriteButton(isCurrentFavorite), buildShuffleButton(isShuffleOn)))
                     .build()
             }
 
@@ -273,17 +307,18 @@ class MusicService : MediaSessionService() {
             ): ListenableFuture<SessionResult> {
                 when (customCommand.customAction) {
                     CUSTOM_COMMAND_FAVORITE -> sendBroadcast(Intent(ACTION_TOGGLE_FAVORITE).setPackage(packageName))
-                    CUSTOM_COMMAND_SHUFFLE -> sendBroadcast(Intent(ACTION_TOGGLE_SHUFFLE).setPackage(packageName))
-                    CUSTOM_COMMAND_SET_SLEEP_TIMER -> {
-                        val endEpochMs = args.getLong(EXTRA_SLEEP_TIMER_END_MS, 0L)
-                        startServiceSleepTimer(endEpochMs)
-                    }
-                    CUSTOM_COMMAND_CANCEL_SLEEP_TIMER -> {
-                        cancelServiceSleepTimer()
-                    }
+                    CUSTOM_COMMAND_SHUFFLE -> PlaybackQueueStore.update { QueueTransitions.toggleShuffle(it) }
+                    CUSTOM_COMMAND_SET_SLEEP_TIMER -> sleepTimer?.setEndTime(args.getLong(EXTRA_SLEEP_TIMER_END_MS, 0L))
+                    CUSTOM_COMMAND_CANCEL_SLEEP_TIMER -> sleepTimer?.cancel()
+                    CUSTOM_COMMAND_SLEEP_END_OF_SONG -> sleepTimer?.setEndOfSong()
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
+
+            override fun onPlaybackResumption(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo
+            ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = resumePlayback()
         }
 
         val sessionActivity = PendingIntent.getActivity(
@@ -322,7 +357,43 @@ class MusicService : MediaSessionService() {
         }
     }
 
+    private fun resumePlayback(): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        serviceScope.launch {
+            try {
+                val target = queuePersistence?.loadResumeTarget()
+                val song = target?.song
+                val resolver = streamResolver
+                if (target == null || song == null || resolver == null) {
+                    future.setException(IllegalStateException("No playback session to resume"))
+                    return@launch
+                }
+                PlaybackQueueStore.publish(target.snapshot)
+                val url = resolver.resolve(song)
+                if (PlaybackQueueStore.state.value.currentSong?.id != song.id) {
+                    future.setException(IllegalStateException("Queue changed while resuming"))
+                    return@launch
+                }
+                future.set(
+                    MediaSession.MediaItemsWithStartPosition(
+                        listOf(MediaItemFactory.build(song, url)),
+                        0,
+                        target.positionMs
+                    )
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                future.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicService", "Playback resumption failed: ${e.message}")
+                future.setException(e)
+            }
+        }
+        return future
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
+        queuePersistence?.saveNow()
         val player = mediaSession?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
@@ -348,38 +419,7 @@ class MusicService : MediaSessionService() {
                     wifiLock?.release()
                 }
             }
-        } catch (_: Exception) {}
-    }
-
-    private fun startServiceSleepTimer(endEpochMs: Long) {
-        sleepTimerJob?.cancel()
-        val remainingMs = endEpochMs - System.currentTimeMillis()
-        if (remainingMs <= 0L) return
-
-        sleepTimerJob = serviceScope.launch {
-            if (remainingMs > 10_000L) {
-                delay(remainingMs - 10_000L)
-                val p = mediaSession?.player
-                val originalVolume = p?.volume ?: 1.0f
-                // Gentle audio fade out over 10 seconds without affecting master device volume
-                for (i in 10 downTo 1) {
-                    p?.volume = originalVolume * (i / 10f)
-                    delay(1000)
-                }
-                p?.pause()
-                p?.volume = originalVolume
-            } else {
-                delay(remainingMs)
-                mediaSession?.player?.pause()
-            }
-            sleepTimerJob = null
-        }
-    }
-
-    private fun cancelServiceSleepTimer() {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        mediaSession?.player?.volume = 1.0f
+        } catch (e: Exception) { e.logIgnored("MusicService") }
     }
 
     private fun buildFavoriteButton(isFavorite: Boolean): CommandButton {
@@ -393,18 +433,21 @@ class MusicService : MediaSessionService() {
             .build()
     }
 
-    private fun buildShuffleButton(): CommandButton {
+    private fun buildShuffleButton(isOn: Boolean): CommandButton {
         return CommandButton.Builder()
-            .setDisplayName("Shuffle")
-            .setIconResId(android.R.drawable.ic_menu_rotate)
+            .setDisplayName(if (isOn) "Shuffle on" else "Shuffle off")
+            .setIconResId(
+                if (isOn) com.shyan.dreamin.R.drawable.ic_shuffle_on
+                else com.shyan.dreamin.R.drawable.ic_shuffle
+            )
             .setSessionCommand(SessionCommand(CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY))
             .build()
     }
 
-    private fun updateCustomLayout(isFavorite: Boolean) {
+    private fun updateCustomLayout(isFavorite: Boolean = isCurrentFavorite) {
         isCurrentFavorite = isFavorite
         val session = mediaSession ?: return
-        val layout = listOf(buildFavoriteButton(isFavorite), buildShuffleButton())
+        val layout = listOf(buildFavoriteButton(isFavorite), buildShuffleButton(isShuffleOn))
         for (controller in session.connectedControllers) {
             session.setCustomLayout(controller, layout)
         }
@@ -438,13 +481,20 @@ class MusicService : MediaSessionService() {
     override fun onDestroy() {
         favoriteJob?.cancel()
         favoriteJob = null
+        queuePersistence?.saveBlocking()
+        queuePersistence?.release()
+        queuePersistence = null
+        sleepTimer?.release()
+        sleepTimer = null
+        queueController?.release()
+        queueController = null
         serviceScope.cancel()
         try {
             if (wifiLock?.isHeld == true) {
                 wifiLock?.release()
             }
             wifiLock = null
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("MusicService") }
         AudioFxManager.release()
         mediaSession?.run { player.release(); release(); mediaSession = null }
         super.onDestroy()

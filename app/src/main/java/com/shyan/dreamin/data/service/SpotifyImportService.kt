@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -408,7 +409,7 @@ object SpotifyImportService {
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { e.logIgnored("SpotifyImportService") }
         }
 
         // Pass 3: OEmbed Fallback with strict validation
@@ -451,7 +452,7 @@ object SpotifyImportService {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("SpotifyImportService") }
 
         return null
     }

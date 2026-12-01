@@ -73,9 +73,8 @@ object LyricsService {
                         val plain = bestItem.optString("plainLyrics", "")
                         if (plain.isNotBlank()) {
                             val lines = plain.lines().map { it.trim() }.filter { it.isNotBlank() }
-                            val plainParsed = lines.mapIndexed { idx, line ->
-                                LyricLine(timestampMs = idx * 4000L, text = line)
-                            }
+                            // Plain lyrics have no timing; they are shown as static text.
+                            val plainParsed = lines.map { line -> LyricLine(timestampMs = 0L, text = line) }
                             val state = LyricsState.Success(plainParsed, isSynced = false)
                             lyricsCache.put(cacheKey, state)
                             return@withContext state
@@ -158,9 +157,8 @@ object LyricsService {
                                 .filter { it.isNotBlank() }
 
                             if (cleanLyrics.isNotEmpty()) {
-                                val plainParsed = cleanLyrics.mapIndexed { idx, line ->
-                                    LyricLine(timestampMs = idx * 4000L, text = line)
-                                }
+                                // Plain lyrics have no timing; they are shown as static text.
+                                val plainParsed = cleanLyrics.map { line -> LyricLine(timestampMs = 0L, text = line) }
                                 val state = LyricsState.Success(plainParsed, isSynced = false)
                                 lyricsCache.put(cacheKey, state)
                                 return@withContext state

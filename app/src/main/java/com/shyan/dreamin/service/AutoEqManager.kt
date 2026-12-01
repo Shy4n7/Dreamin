@@ -1,5 +1,6 @@
 package com.shyan.dreamin.service
 
+import com.shyan.dreamin.util.logIgnored
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -101,7 +102,7 @@ object AutoEqManager {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { e.logIgnored("AutoEqManager") }
     }
 
     fun selectProfile(profile: HeadphoneProfile?) {

@@ -10,72 +10,104 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 
 /**
- * High-performance predictive stream pre-buffering manager.
- * Pre-seeds the first 512KB (~30-40 seconds of audio) of upcoming tracks into Media3 SimpleCache
- * for instantaneous < 10ms playback start on next track transitions.
+ * Pre-seeds the first 512 KB (~30-40 seconds of audio) of the upcoming track into the
+ * Media3 cache so the next transition starts instantly.
+ *
+ * Jobs are keyed by song id and only the song the service is about to play next is kept:
+ * starting a pre-buffer cancels every other one. On a metered network nothing is
+ * pre-buffered unless the listener turned on [preBufferOnMetered], so by default mobile
+ * data is only spent on songs that actually play.
  */
 @OptIn(UnstableApi::class)
 object PreBufferManager {
 
-    const val PRE_BUFFER_BYTES_UNMETERED = 512L * 1024L // 512 KB on Wi-Fi / Unmetered
-    const val PRE_BUFFER_BYTES_METERED = 128L * 1024L   // 128 KB on Cellular / Metered
-    const val PRE_BUFFER_BYTES = PRE_BUFFER_BYTES_UNMETERED
+    const val PRE_BUFFER_BYTES = 512L * 1024L
 
-    private var preBufferJob: Job? = null
+    private val jobs = mutableMapOf<String, Job>()
 
-    /**
-     * Silently pre-caches the stream header and initial audio blocks of upcomingStreamUrl.
-     * Uses reduced buffer on metered connections to conserve cellular data.
-     */
+    private const val PREFS = "dreamin_playback_prefs"
+    private const val KEY_PRE_BUFFER_ON_METERED = "pre_buffer_on_metered"
+    private val _preBufferOnMetered = MutableStateFlow(false)
+    @Volatile private var settingLoaded = false
+
+    /** Whether the next song is also pre-buffered on mobile data (off by default). */
+    val preBufferOnMetered: StateFlow<Boolean> = _preBufferOnMetered.asStateFlow()
+
+    fun loadSettings(context: Context) {
+        if (settingLoaded) return
+        _preBufferOnMetered.value = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PRE_BUFFER_ON_METERED, false)
+        settingLoaded = true
+    }
+
+    fun setPreBufferOnMetered(context: Context, enabled: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_PRE_BUFFER_ON_METERED, enabled).apply()
+        _preBufferOnMetered.value = enabled
+        settingLoaded = true
+    }
+
     fun preBufferUpcomingStream(
         context: Context,
+        songId: String,
         streamUrl: String,
         scope: CoroutineScope
     ) {
         if (streamUrl.isBlank() || streamUrl.startsWith("file://") || streamUrl.startsWith("/")) return
+        synchronized(jobs) {
+            if (jobs[songId]?.isActive == true) return
+            jobs.values.forEach { it.cancel() }
+            jobs.clear()
+        }
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        loadSettings(context)
+        if (cm?.isActiveNetworkMetered == true && !_preBufferOnMetered.value) return
 
-        preBufferJob?.cancel()
-        preBufferJob = scope.launch(Dispatchers.IO) {
+        val job = scope.launch(Dispatchers.IO) {
             try {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-                val isMetered = cm?.isActiveNetworkMetered == true
-                val bufferTargetBytes = if (isMetered) PRE_BUFFER_BYTES_METERED else PRE_BUFFER_BYTES_UNMETERED
-
-                if (ExoPlayerCacheManager.isPartiallyCached(context, streamUrl, bufferTargetBytes)) {
+                // Same URI and cache key the player will use (see MediaItemFactory), so the
+                // pre-buffered bytes are actually found on the transition.
+                val url = MediaCacheKeys.normalizeHttpUrl(streamUrl)
+                val cacheKey = MediaCacheKeys.forStream(songId, url) ?: url
+                if (ExoPlayerCacheManager.isPartiallyCached(context, cacheKey, PRE_BUFFER_BYTES)) {
                     return@launch
                 }
-
-                val cacheDataSource = ExoPlayerCacheManager.createCacheDataSource(context)
                 val dataSpec = DataSpec.Builder()
-                    .setUri(Uri.parse(streamUrl))
+                    .setUri(Uri.parse(url))
                     .setPosition(0)
-                    .setLength(bufferTargetBytes)
-                    .setKey(streamUrl)
+                    .setLength(PRE_BUFFER_BYTES)
+                    .setKey(cacheKey)
                     .build()
-
-                val writer = CacheWriter(
-                    cacheDataSource,
-                    dataSpec,
-                    null,
-                    null
-                )
-                writer.cache()
-            } catch (_: CancellationException) {
-                // Ignore normal coroutine cancellation on skip
+                val writer = CacheWriter(ExoPlayerCacheManager.createCacheDataSource(context), dataSpec, null, null)
+                // cache() is blocking; runInterruptible interrupts it when the job is cancelled,
+                // so a skipped song stops downloading right away.
+                runInterruptible { writer.cache() }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                android.util.Log.d("PreBufferManager", "Pre-buffer completed or skipped: ${e.message}")
+                android.util.Log.d("PreBufferManager", "Pre-buffer skipped for $songId: ${e.message}")
+            } finally {
+                synchronized(jobs) {
+                    if (jobs[songId] === coroutineContext[Job]) jobs.remove(songId)
+                }
             }
         }
+        synchronized(jobs) { jobs[songId] = job }
     }
 
-    /**
-     * Cancels any active pre-buffering coroutine.
-     */
+    /** Cancels every active pre-buffer. */
     fun cancel() {
-        preBufferJob?.cancel()
-        preBufferJob = null
+        synchronized(jobs) {
+            jobs.values.forEach { it.cancel() }
+            jobs.clear()
+        }
     }
 }

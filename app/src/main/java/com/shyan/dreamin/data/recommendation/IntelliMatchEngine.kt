@@ -29,6 +29,20 @@ object IntelliMatchEngine {
         val reason: String
     )
 
+    // Compiled once. These run for every candidate when ranking search results and resolving covers.
+    private val PAREN_GROUP_REGEX = Regex("\\([^()]*\\)")
+    private val SQUARE_GROUP_REGEX = Regex("\\[[^\\[\\]]*\\]")
+    private val BRACE_GROUP_REGEX = Regex("\\{[^{}]*\\}")
+    private val QUOTE_MARKS_REGEX = Regex("[\"\'“”‘’]")
+    private val TITLE_SEPARATOR_REGEX = Regex("\\s+[-–—:|]\\s+")
+    private val NON_ALNUM_REGEX = Regex("[^a-z0-9]")
+    private val NON_ALNUM_SPACE_REGEX = Regex("[^a-z0-9\\s]")
+    private val REPEATED_CHAR_REGEX = Regex("(.)\\1+")
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val FILE_EXTENSION_REGEX = Regex("(?i)\\.(mp3|m4a|flac|wav|ogg|aac)$")
+    private val DOMAIN_SUFFIX_REGEX = Regex("(?i)\\.(com|dev|org|net|co|in|is|io|ws|me|cc)\\b")
+    private val BRACKETED_ARTIST_REGEX = Regex("(?i)\\[[^\\[\\]]*\\]|\\([^()]*\\)")
+
     /**
      * Decomposes and cleans raw titles by extracting base title, removing nested brackets,
      * stripping noise keywords, and extracting potential film/soundtrack keywords.
@@ -39,12 +53,12 @@ object IntelliMatchEngine {
         while (prev != cleaned) {
             prev = cleaned
             cleaned = cleaned
-                .replace(Regex("\\([^()]*\\)"), "")
-                .replace(Regex("\\[[^\\[\\]]*\\]"), "")
-                .replace(Regex("\\{[^{}]*\\}"), "")
+                .replace(PAREN_GROUP_REGEX, "")
+                .replace(SQUARE_GROUP_REGEX, "")
+                .replace(BRACE_GROUP_REGEX, "")
         }
-        val fullClean = cleaned.replace(Regex("[\"\'“”‘’]"), "").trim().ifBlank { rawTitle.trim() }
-        val subtitleParts = fullClean.split(Regex("\\s+[-–—:|]\\s+"))
+        val fullClean = cleaned.replace(QUOTE_MARKS_REGEX, "").trim().ifBlank { rawTitle.trim() }
+        val subtitleParts = fullClean.split(TITLE_SEPARATOR_REGEX)
         val baseTitle = subtitleParts.firstOrNull()?.trim()?.ifBlank { fullClean } ?: fullClean
         return Pair(baseTitle, fullClean)
     }
@@ -55,7 +69,7 @@ object IntelliMatchEngine {
      */
     fun normalizePhonetics(input: String): String {
         var str = input.lowercase().trim()
-        str = str.replace(Regex("[^a-z0-9\\s]"), "")
+        str = str.replace(NON_ALNUM_SPACE_REGEX, "")
         str = str.replace("zh", "l")
             .replace("ai", "ay")
             .replace("ey", "ay")
@@ -70,8 +84,8 @@ object IntelliMatchEngine {
             .replace("ii", "i")
             .replace("uu", "u")
         // Remove repeated consecutive letters (e.g. "kannazhaga" -> "kanazhaga")
-        str = str.replace(Regex("(.)\\1+"), "$1")
-        return str.replace(Regex("\\s+"), "")
+        str = str.replace(REPEATED_CHAR_REGEX, "$1")
+        return str.replace(WHITESPACE_REGEX, "")
     }
 
     /**
@@ -237,9 +251,9 @@ object IntelliMatchEngine {
         val (targetBase, targetFull) = decomposeTitle(targetTitle)
         val (candBase, _) = decomposeTitle(candidate.title)
 
-        val targetBaseKey = targetBase.lowercase().replace(Regex("[^a-z0-9]"), "")
-        val candBaseKey = candBase.lowercase().replace(Regex("[^a-z0-9]"), "")
-        val targetFullKey = targetFull.lowercase().replace(Regex("[^a-z0-9]"), "")
+        val targetBaseKey = targetBase.lowercase().replace(NON_ALNUM_REGEX, "")
+        val candBaseKey = candBase.lowercase().replace(NON_ALNUM_REGEX, "")
+        val targetFullKey = targetFull.lowercase().replace(NON_ALNUM_REGEX, "")
 
         // 1. Exact & Jaro-Winkler Title Similarity
         val titleJaro = max(
@@ -264,10 +278,10 @@ object IntelliMatchEngine {
         // 2. Artist Overlap & Role Matching (Punctuation-Agnostic)
         val targetArtistsNormalized = targetArtist.lowercase()
             .split(",", "&", "feat.", "ft.", "/", ";")
-            .map { it.replace(Regex("[^a-z0-9]"), "").trim() }
+            .map { it.replace(NON_ALNUM_REGEX, "").trim() }
             .filter { it.length >= 2 }
 
-        val candArtistNormalized = candidate.artist.lowercase().replace(Regex("[^a-z0-9]"), "")
+        val candArtistNormalized = candidate.artist.lowercase().replace(NON_ALNUM_REGEX, "")
 
         var artistHits = 0
         for (ta in targetArtistsNormalized) {
@@ -276,7 +290,7 @@ object IntelliMatchEngine {
                 score += 220
             } else {
                 val candSubTokens = candidate.artist.lowercase().split(",", "&", "/", " ")
-                    .map { it.replace(Regex("[^a-z0-9]"), "").trim() }
+                    .map { it.replace(NON_ALNUM_REGEX, "").trim() }
                     .filter { it.length >= 3 }
                 if (candSubTokens.any { jaroWinkler(ta, it) >= 0.85 }) {
                     artistHits++
@@ -386,27 +400,27 @@ object IntelliMatchEngine {
         cleanTitle = trackNumberPrefixRegex.replace(cleanTitle, "")
 
         // 2. Strip file extensions
-        cleanTitle = cleanTitle.replace(Regex("(?i)\\.(mp3|m4a|flac|wav|ogg|aac)$"), "")
+        cleanTitle = cleanTitle.replace(FILE_EXTENSION_REGEX, "")
 
         // 3. Strip website and bitrate watermarks
         cleanTitle = websiteWatermarkRegex.replace(cleanTitle, "")
         cleanTitle = bitrateWatermarkRegex.replace(cleanTitle, "")
 
         // 4. Strip domain-like extensions (e.g. .com, .dev, .org, .net, .co)
-        cleanTitle = cleanTitle.replace(Regex("(?i)\\.(com|dev|org|net|co|in|is|io|ws|me|cc)\\b"), "")
+        cleanTitle = cleanTitle.replace(DOMAIN_SUFFIX_REGEX, "")
 
         // 5. Clean brackets and noise
         val (_, fullClean) = decomposeTitle(cleanTitle)
-        val finalTitle = fullClean.replace(Regex("\\s+"), " ").trim(' ', '-', '_', '.', '|', ':')
+        val finalTitle = fullClean.replace(WHITESPACE_REGEX, " ").trim(' ', '-', '_', '.', '|', ':')
 
         // 6. Clean artist tags
         var cleanArtist = rawArtist.trim()
         val (_, cleanArtistDecomposed) = decomposeTitle(cleanArtist)
         cleanArtist = websiteWatermarkRegex.replace(cleanArtistDecomposed, "")
         cleanArtist = bitrateWatermarkRegex.replace(cleanArtist, "")
-        cleanArtist = cleanArtist.replace(Regex("(?i)\\.(com|dev|org|net|co|in|is|io|ws|me|cc)\\b"), "")
-        cleanArtist = cleanArtist.replace(Regex("(?i)\\[[^\\[\\]]*\\]|\\([^()]*\\)"), "")
-        cleanArtist = cleanArtist.replace(Regex("\\s+"), " ").trim(' ', '-', '_', '.', '|', ':')
+        cleanArtist = cleanArtist.replace(DOMAIN_SUFFIX_REGEX, "")
+        cleanArtist = cleanArtist.replace(BRACKETED_ARTIST_REGEX, "")
+        cleanArtist = cleanArtist.replace(WHITESPACE_REGEX, " ").trim(' ', '-', '_', '.', '|', ':')
 
         return Pair(
             if (finalTitle.isNotBlank()) finalTitle else rawTitle.trim(),

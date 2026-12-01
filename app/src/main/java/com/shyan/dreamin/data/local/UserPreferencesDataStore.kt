@@ -10,14 +10,21 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.shyan.dreamin.data.model.Song
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
 class UserPreferencesDataStore(private val context: Context) {
 
     companion object {
+        private val SAVED_QUEUE_KEY = stringPreferencesKey("saved_queue")
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val RECENT_SEARCHES_KEY = stringPreferencesKey("recent_searches")
         private const val MAX_RECENT_SEARCHES = 8
@@ -27,6 +34,12 @@ class UserPreferencesDataStore(private val context: Context) {
         private val LAST_SONG_ARTWORK_KEY = stringPreferencesKey("last_song_artwork")
         private val LAST_POSITION_KEY = longPreferencesKey("last_position_ms")
         private val CACHED_CHART_KEY = stringPreferencesKey("cached_chart")
+        // Shared by every instance (the ViewModel and the service each create one) so they agree on
+        // what is on disk and never write the same file at once.
+        private val queueMutex = Mutex()
+        private val chartMutex = Mutex()
+        @Volatile private var lastSavedQueue: SavedQueue? = null
+        @Volatile private var lastSavedChart: List<Song>? = null
         private val gson = Gson()
         private val songListType = object : TypeToken<List<Song>>() {}.type
     }
@@ -74,15 +87,34 @@ class UserPreferencesDataStore(private val context: Context) {
         LastSession(Song(id = id, title = title, artist = artist, artworkUrl = artwork), position)
     }
 
-    val cachedChart: Flow<List<Song>> = context.dataStore.data.map { prefs ->
-        prefs[CACHED_CHART_KEY]?.let { json ->
-            runCatching { gson.fromJson<List<Song>>(json, songListType) }.getOrNull()
-        } ?: emptyList()
+    // The queue and the home chart are large JSON blobs. Keeping them in the preferences file meant
+    // every small write (the playback position, a recent search) rewrote and re-parsed all of it,
+    // so each now lives in its own file. Older installs are moved over on first read.
+    private val queueFile = File(context.filesDir, "saved_queue.json")
+    private val chartFile = File(context.filesDir, "cached_chart.json")
+
+    suspend fun loadCachedChart(): List<Song> = chartMutex.withLock {
+        withContext(Dispatchers.IO) {
+            var json = readFileOrNull(chartFile)
+            if (json == null) {
+                json = context.dataStore.data.first()[CACHED_CHART_KEY]
+                if (json != null) {
+                    writeAtomically(chartFile, json)
+                    context.dataStore.edit { it.remove(CACHED_CHART_KEY) }
+                }
+            }
+            val songs = json?.let { runCatching { gson.fromJson<List<Song>>(it, songListType) }.getOrNull() }
+                ?: emptyList()
+            lastSavedChart = songs
+            songs
+        }
     }
 
-    suspend fun saveChartCache(songs: List<Song>) {
-        context.dataStore.edit { prefs ->
-            prefs[CACHED_CHART_KEY] = gson.toJson(songs)
+    suspend fun saveChartCache(songs: List<Song>) = chartMutex.withLock {
+        if (songs == lastSavedChart) return@withLock
+        withContext(Dispatchers.IO) {
+            writeAtomically(chartFile, gson.toJson(songs))
+            lastSavedChart = songs
         }
     }
 
@@ -93,6 +125,59 @@ class UserPreferencesDataStore(private val context: Context) {
             prefs[LAST_SONG_ARTIST_KEY] = song.artist
             prefs[LAST_SONG_ARTWORK_KEY] = song.artworkUrl
             prefs[LAST_POSITION_KEY] = positionMs
+        }
+    }
+
+    data class SavedQueue(
+        val items: List<Song>,
+        val currentIndex: Int,
+        val playlistActive: Boolean,
+        val userQueuedIds: List<String>
+    ) {
+        fun resumeIndexFor(songId: String): Int =
+            if (items.getOrNull(currentIndex)?.id == songId) currentIndex
+            else items.indexOfFirst { it.id == songId }
+    }
+
+    suspend fun saveQueue(queue: SavedQueue) = queueMutex.withLock {
+        // The checkpoint timer fires whether or not anything changed; skip identical writes.
+        if (queue == lastSavedQueue) return@withLock
+        withContext(Dispatchers.IO) {
+            writeAtomically(queueFile, gson.toJson(queue))
+            lastSavedQueue = queue
+        }
+    }
+
+    suspend fun loadSavedQueue(): SavedQueue? = queueMutex.withLock {
+        withContext(Dispatchers.IO) {
+            var json = readFileOrNull(queueFile)
+            if (json == null) {
+                json = context.dataStore.data.first()[SAVED_QUEUE_KEY]
+                if (json != null) {
+                    writeAtomically(queueFile, json)
+                    context.dataStore.edit { it.remove(SAVED_QUEUE_KEY) }
+                }
+            }
+            val queue = json?.let {
+                runCatching {
+                    gson.fromJson(it, SavedQueue::class.java).also { q -> check(q.items.isNotEmpty()) }
+                }.getOrNull()
+            }
+            lastSavedQueue = queue
+            queue
+        }
+    }
+
+    private fun readFileOrNull(file: File): String? =
+        runCatching { if (file.exists()) file.readText() else null }.getOrNull()
+
+    /** Writes to a temporary file first so a crash mid-write cannot leave a half-written queue. */
+    private fun writeAtomically(file: File, content: String) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(content)
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
         }
     }
 }
