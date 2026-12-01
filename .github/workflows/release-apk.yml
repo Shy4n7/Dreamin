@@ -1,0 +1,50 @@
+name: Release APK
+
+# Push a tag such as v1.0 to build the release APK and publish it as a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Signed with release/dreamin-friends.jks (see release/README.md). Keeping the same key for
+      # every release is what lets an update install over the previous one and keep app data.
+      - name: Configure Gradle
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.java.home=$JAVA_HOME"
+            echo "dreamin.signing.storeFile=$GITHUB_WORKSPACE/release/dreamin-friends.jks"
+            echo "dreamin.signing.storePassword=dreamin-friends"
+            echo "dreamin.signing.keyAlias=dreamin"
+            echo "dreamin.signing.keyPassword=dreamin-friends"
+          } >> ~/.gradle/gradle.properties
+
+      - name: Build signed release APK
+        run: bash ./gradlew assembleRelease --stacktrace
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk "Dreamin-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "Dreamin-${GITHUB_REF_NAME}.apk" \
+            --title "Dreamin $GITHUB_REF_NAME" \
+            --notes "Signed release build. Open the .apk on an Android phone (8 or newer) to install it. Updates from later releases install over this one and keep your data."
