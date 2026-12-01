@@ -9,4 +9,4 @@ each other.
 Keep using the same key for every release: a different key forces people to uninstall, which deletes
 their playlists and history.
 
-To publish a new version: push a tag, for example `git tag v1.1 && git push origin v1.1`.
+To publish a new version: change the number in `release/VERSION` and merge it to main. The workflow builds the APK and creates the release `v<number>`.

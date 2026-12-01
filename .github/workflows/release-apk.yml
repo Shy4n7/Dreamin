@@ -1,9 +1,11 @@
 name: Release APK
 
-# Push a tag such as v1.0 to build the release APK and publish it as a GitHub Release.
+# Changing release/VERSION on main builds the release APK and publishes it as a GitHub Release
+# (tagged v<version>). Edit that file and merge to publish a new version.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['release/VERSION']
 
 permissions:
   contents: write
@@ -39,12 +41,16 @@ jobs:
         run: bash ./gradlew assembleRelease --stacktrace
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk "Dreamin-${GITHUB_REF_NAME}.apk"
+        run: |
+          VERSION="v$(tr -d '[:space:]' < release/VERSION)"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "Dreamin-$VERSION.apk"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "Dreamin-${GITHUB_REF_NAME}.apk" \
-            --title "Dreamin $GITHUB_REF_NAME" \
+          gh release create "$VERSION" "Dreamin-$VERSION.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Dreamin $VERSION" \
             --notes "Signed release build. Open the .apk on an Android phone (8 or newer) to install it. Updates from later releases install over this one and keep your data."
