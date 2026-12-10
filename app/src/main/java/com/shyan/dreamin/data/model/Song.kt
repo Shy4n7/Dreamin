@@ -16,9 +16,12 @@ private val SUBTITLE_TAG_REGEX = Regex("""(?i)[\(\[]\s*(?:(?:from|movie)\s+["'â€
 
 @Immutable
 data class Song(
-    val id: String,
-    val title: String,
-    val artist: String,
+    // Every field has a default so Kotlin generates a no-argument constructor. Gson then uses it,
+    // and a field missing from saved JSON or a server reply keeps its default instead of becoming
+    // null inside a non-null type (which crashed later, far from the cause).
+    val id: String = "",
+    val title: String = "",
+    val artist: String = "",
     @SerializedName("artwork_url") val artworkUrl: String = "",
     val duration: Long = 0L,
     @SerializedName("play_count") val playCount: Long = 0L,

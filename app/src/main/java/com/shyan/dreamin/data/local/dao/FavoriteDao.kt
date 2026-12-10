@@ -16,6 +16,10 @@ interface FavoriteDao {
     @Query("DELETE FROM favorites WHERE songId = :songId")
     suspend fun delete(songId: String)
 
+    /** Removes the song and any favorite saved for the same title and artist under another id. */
+    @Query("DELETE FROM favorites WHERE songId = :songId OR (LOWER(title) = LOWER(:title) AND LOWER(artist) = LOWER(:artist) AND :title != '')")
+    suspend fun deleteMatching(songId: String, title: String, artist: String)
+
     @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
     fun observeAll(): Flow<List<FavoriteEntity>>
 

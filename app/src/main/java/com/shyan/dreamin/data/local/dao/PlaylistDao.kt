@@ -79,6 +79,10 @@ interface PlaylistDao {
     @Query("UPDATE playlist_songs SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateSongArtwork(songId: String, artworkUrl: String)
 
+    /** One past the highest position, so a new song goes after the last one even when removals left gaps. */
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_songs WHERE playlistId = :playlistId")
+    suspend fun nextPosition(playlistId: Long): Int
+
     @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC LIMIT 4")
     suspend fun getFirstFourSongs(playlistId: Long): List<PlaylistSongEntity>
 }

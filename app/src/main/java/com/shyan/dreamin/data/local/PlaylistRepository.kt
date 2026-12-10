@@ -68,6 +68,8 @@ class PlaylistRepository(private val dao: PlaylistDao) {
         dao.insertSongs(entities)
     }
 
+    suspend fun nextPosition(playlistId: Long): Int = dao.nextPosition(playlistId)
+
     suspend fun removeSong(playlistId: Long, songId: String) =
         dao.removeSong(playlistId, songId)
 

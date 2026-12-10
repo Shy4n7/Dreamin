@@ -9,17 +9,11 @@ import java.net.URLEncoder
 
 object LyricsService {
 
-    private val LRC_REGEX = Regex("""\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)""")
-    private val OFFSET_REGEX = Regex("""(?i)\[offset:\s*([+-]?\d+)\]""")
     private val lyricsCache = android.util.LruCache<String, LyricsState>(100)
 
     suspend fun fetchLyrics(trackName: String, artistName: String, durationSec: Long): LyricsState = withContext(Dispatchers.IO) {
         // Clean track title
-        val cleanTitle = trackName
-            .replace(Regex("""(?i)\s*[\(\[]?\s*(?:from|movie|ost|official|audio|video|lyric|song|hd).*?[\)\]]?"""), "")
-            .replace(Regex("""[\(\[].*?[\)\]]"""), "")
-            .trim()
-            .ifBlank { trackName }
+        val cleanTitle = LyricsText.cleanTitle(trackName)
 
         val cleanArtist = artistName.split(",").firstOrNull()?.trim() ?: artistName
         val cacheKey = "$cleanTitle-$cleanArtist".lowercase()
@@ -219,29 +213,5 @@ object LyricsService {
         return score
     }
 
-    private fun parseLrc(lrcContent: String): List<LyricLine> {
-        val list = mutableListOf<LyricLine>()
-        var offsetMs = 0L
-
-        // Check for [offset: +/-ms] tag
-        val offsetMatch = OFFSET_REGEX.find(lrcContent)
-        if (offsetMatch != null) {
-            offsetMs = offsetMatch.groupValues[1].toLongOrNull() ?: 0L
-        }
-
-        lrcContent.lineSequence().forEach { line ->
-            val match = LRC_REGEX.find(line.trim())
-            if (match != null) {
-                val min = match.groupValues[1].toLongOrNull() ?: 0L
-                val secFloat = match.groupValues[2].toDoubleOrNull() ?: 0.0
-                val text = match.groupValues[3].trim()
-                val rawTimestampMs = (min * 60 * 1000L) + (secFloat * 1000).toLong()
-                val timestampMs = (rawTimestampMs + offsetMs).coerceAtLeast(0L)
-                if (text.isNotBlank() && !text.startsWith("[") && !text.endsWith("]")) {
-                    list.add(LyricLine(timestampMs = timestampMs, text = text))
-                }
-            }
-        }
-        return list.sortedBy { it.timestampMs }
-    }
+    private fun parseLrc(lrcContent: String): List<LyricLine> = LyricsText.parseLrc(lrcContent)
 }
