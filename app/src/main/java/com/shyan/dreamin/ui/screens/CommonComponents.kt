@@ -2,6 +2,7 @@
 
 package com.shyan.dreamin.ui.screens
 
+import com.shyan.dreamin.ui.components.shakeOn
 import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
 
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
@@ -1031,6 +1032,16 @@ fun CreatePlaylistDialog(
     var name by remember { mutableStateOf("") }
     var spotifyUrl by remember { mutableStateOf(initialSpotifyUrl ?: "") }
     var pickedCoverUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    // Set when Import was pressed on text that can't be a playlist link; cleared as soon as it's edited.
+    var spotifyLinkError by remember { mutableStateOf<String?>(null) }
+    var spotifyShake by remember { mutableIntStateOf(0) }
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
+    LaunchedEffect(spotifyImportState) {
+        if (spotifyImportState is SpotifyImportState.Error) {
+            haptic.reject()
+            spotifyShake++
+        }
+    }
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     val photoPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
@@ -1148,6 +1159,7 @@ fun CreatePlaylistDialog(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Playlist name") },
+                        supportingText = missingHint(if (name.isBlank()) "Add a name to create the playlist" else null),
                         singleLine = true,
                         shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -1164,22 +1176,34 @@ fun CreatePlaylistDialog(
                     // Spotify Import form
                     OutlinedTextField(
                         value = spotifyUrl,
-                        onValueChange = { spotifyUrl = it },
+                        onValueChange = {
+                            spotifyUrl = it
+                            spotifyLinkError = null
+                        },
                         label = { Text("Spotify playlist URL") },
+                        isError = spotifyLinkError != null,
+                        supportingText = spotifyLinkError?.let { errorHint(it) }
+                            ?: missingHint(if (spotifyUrl.isBlank()) "Paste a Spotify playlist link" else null),
                         placeholder = { Text("https://open.spotify.com/playlist/...") },
                         singleLine = true,
                         trailingIcon = {
                             if (spotifyUrl.isEmpty()) {
                                 TextButton(
                                     onClick = {
-                                        clipboardManager.getText()?.text?.let { spotifyUrl = it }
+                                        clipboardManager.getText()?.text?.let {
+                                            spotifyUrl = it
+                                            spotifyLinkError = null
+                                        }
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Bold)
                                 }
                             } else {
-                                IconButton(onClick = { spotifyUrl = "" }) {
+                                IconButton(onClick = {
+                                    spotifyUrl = ""
+                                    spotifyLinkError = null
+                                }) {
                                     Icon(Icons.Filled.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                                 }
                             }
@@ -1193,7 +1217,9 @@ fun CreatePlaylistDialog(
                             focusedContainerColor = colors.surfaceHighest,
                             unfocusedContainerColor = colors.surfaceHighest
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shakeOn(spotifyShake)
                     )
 
                     // Import progress & status indicators
@@ -1492,7 +1518,14 @@ fun CreatePlaylistDialog(
                     is SpotifyImportState.Idle -> {
                         TextButton(
                             onClick = {
-                                if (spotifyUrl.isNotBlank()) onImportSpotify(spotifyUrl)
+                                val problem = com.shyan.dreamin.data.service.SpotifyImportService.linkProblem(spotifyUrl)
+                                if (problem == null) {
+                                    onImportSpotify(spotifyUrl)
+                                } else {
+                                    spotifyLinkError = problem
+                                    haptic.reject()
+                                    spotifyShake++
+                                }
                             },
                             enabled = spotifyUrl.isNotBlank()
                         ) {
@@ -1559,6 +1592,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 value = name,
                 onValueChange = { name = it },
                 placeholder = { Text("Playlist name", color = colors.onSurfaceVariant) },
+                supportingText = missingHint(if (name.isBlank()) "Add a name to save the queue" else null),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.primary,
@@ -1599,6 +1633,7 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
                 value = name,
                 onValueChange = { name = it },
                 placeholder = { Text("Your name", color = colors.onSurfaceVariant) },
+                supportingText = missingHint(if (name.isBlank()) "Your name can't be empty" else null),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.primary,
@@ -1679,3 +1714,16 @@ fun InfoFeatureRow(icon: ImageVector, title: String, description: String) {
         }
     }
 }
+
+/**
+ * Supporting text that says why a dialog's main button is gray, in the field's own muted color.
+ * Returns null when nothing is missing, so the field keeps its normal height.
+ */
+private fun missingHint(message: String?): (@Composable () -> Unit)? {
+    if (message == null) return null
+    return { Text(message, color = LocalDreaminColors.current.onSurfaceVariant) }
+}
+
+/** Supporting text for input that was refused, in the error color so it reads as the reason. */
+private fun errorHint(message: String): @Composable () -> Unit =
+    { Text(message, color = LocalDreaminColors.current.error) }

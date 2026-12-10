@@ -189,6 +189,7 @@ fun PlaylistDetailScreen(
     onUpdateSongArtwork: ((Song, String) -> Unit)? = null,
     onSyncSpotify: () -> Unit = {},
     isSyncingSpotify: Boolean = false,
+    spotifySyncResult: SpotifySyncResult? = null,
     quickPickSongs: List<Song> = emptyList(),
     initialArtworkUrl: String? = null,
     ambientDominantColor: Color = Color.Unspecified,
@@ -206,6 +207,23 @@ fun PlaylistDetailScreen(
     val playingId = remember(currentSong?.id) { currentSong?.id }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val syncResult = spotifySyncResult?.takeIf { it.playlistId == playlist.id }
+    val syncPhase = com.shyan.dreamin.ui.components.rememberActionPhase(
+        busy = isSyncingSpotify,
+        resultId = syncResult?.id ?: 0L,
+        succeeded = syncResult?.let { !it.failed },
+        haptics = haptic,
+        onResult = { ok ->
+            val added = syncResult?.added ?: 0
+            val message = when {
+                !ok -> "Couldn't sync with Spotify. Try again."
+                added == 1 -> "Added 1 song from Spotify"
+                added > 1 -> "Added $added songs from Spotify"
+                else -> "Already up to date with Spotify"
+            }
+            scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
+        }
+    )
     val durationLabel = remember(songs) { formatTotalPlaylistDuration(songs) }
 
     var sortOrder by remember { mutableStateOf(PlaylistSortOrder.Custom) }
@@ -616,13 +634,11 @@ fun PlaylistDetailScreen(
                                             enabled = !isSyncingSpotify,
                                             modifier = Modifier.size(44.dp)
                                         ) {
-                                            if (isSyncingSpotify) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(18.dp),
-                                                    color = colors.primary,
-                                                    strokeWidth = 2.dp
-                                                )
-                                            } else {
+                                            com.shyan.dreamin.ui.components.ActionPhaseIcon(
+                                                phase = syncPhase,
+                                                tint = colors.primary,
+                                                errorTint = colors.error
+                                            ) {
                                                 Icon(
                                                     Icons.Filled.Sync,
                                                     contentDescription = "Sync with Spotify",

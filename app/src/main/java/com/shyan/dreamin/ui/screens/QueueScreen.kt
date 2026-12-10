@@ -420,8 +420,7 @@ private fun QueueNowPlayingBar(
 ) {
     val colors = LocalDreaminColors.current
     val haptic = rememberDreaminHaptics()
-    val scope = rememberCoroutineScope()
-    val heartScale = remember { Animatable(1f) }
+    val heartPop = com.shyan.dreamin.ui.components.rememberLikePop(haptic)
     var showMenu by remember { mutableStateOf(false) }
     val currentSong = state.currentSong
     val isFav = state.currentSongIsFavorite
@@ -461,17 +460,12 @@ private fun QueueNowPlayingBar(
         Spacer(modifier = Modifier.width(8.dp))
         IconButton(
             onClick = {
-                haptic.tap()
-                scope.launch {
-                    heartScale.animateTo(0.92f, tween(DreaminMotion.DurationInstant, easing = FastOutLinearInEasing))
-                    heartScale.animateTo(1.10f, DreaminMotion.standard())
-                    heartScale.animateTo(1.0f, DreaminMotion.quick())
-                }
+                heartPop.play(liked = !isFav)
                 onToggleFavorite()
             },
             modifier = Modifier
                 .size(44.dp)
-                .graphicsLayer { scaleX = heartScale.value; scaleY = heartScale.value }
+                .graphicsLayer { scaleX = heartPop.value; scaleY = heartPop.value }
                 .clip(CircleShape)
                 .background(favBgColor)
         ) {

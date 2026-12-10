@@ -480,8 +480,9 @@ fun NowPlayingScreen(
     var heartBurstCount by remember { mutableIntStateOf(0) }
     val heartScale = remember { Animatable(0f) }
     val heartVisible by remember { derivedStateOf { heartScale.value > 0f } }
-    val heartButtonScale = remember { Animatable(1f) }
     val haptic = rememberDreaminHaptics()
+    val heartPop = com.shyan.dreamin.ui.components.rememberLikePop(haptic)
+    val latestIsFavorite by rememberUpdatedState(state.currentSongIsFavorite)
 
     LaunchedEffect(heartBurstCount) {
         if (heartBurstCount > 0) {
@@ -491,14 +492,9 @@ fun NowPlayingScreen(
         }
     }
 
-    val triggerFavoriteWithAnim = remember(onToggleFavorite) {
+    val triggerFavoriteWithAnim = remember(onToggleFavorite, heartPop) {
         {
-            haptic.confirm()
-            artworkScope.launch {
-                heartButtonScale.animateTo(0.92f, tween(DreaminMotion.DurationInstant, easing = FastOutLinearInEasing))
-                heartButtonScale.animateTo(1.10f, DreaminMotion.standard())
-                heartButtonScale.animateTo(1.0f, DreaminMotion.quick())
-            }
+            heartPop.play(liked = !latestIsFavorite)
             onToggleFavorite()
         }
     }
@@ -1142,8 +1138,8 @@ fun NowPlayingScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .graphicsLayer {
-                                    scaleX = heartButtonScale.value
-                                    scaleY = heartButtonScale.value
+                                    scaleX = heartPop.value
+                                    scaleY = heartPop.value
                                 }
                                 .clip(CircleShape)
                                 .background(favBgColor)
