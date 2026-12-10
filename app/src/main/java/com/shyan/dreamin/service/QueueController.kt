@@ -42,6 +42,7 @@ class QueueController(
     private var consecutiveFailures = 0
     private var pendingPreloadId: String? = null
     private var retriedSongId: String? = null
+    private var retriedAtMs: Long = 0L
     private var isRetryReload = false
     private var lastSkipAtMs = 0L
     var shouldHoldAtEnd: () -> Boolean = { false }
@@ -116,11 +117,15 @@ class QueueController(
         val current = store.state.value.currentSong ?: return
         if (player.currentMediaItem?.mediaId != current.id) return
         AudioStreamResolver.removeCachedStreamUrl(current.id)
-        if (retriedSongId == current.id) {
+        val failedAtMs = player.currentPosition.coerceAtLeast(0L)
+        // A second failure close to where the retry started means this song really can't play.
+        // A failure much later in the song (another network drop) gets its own retry.
+        if (retriedSongId == current.id && failedAtMs < retriedAtMs + RETRY_PROGRESS_MS) {
             skipUnplayable(current)
             return
         }
         retriedSongId = current.id
+        retriedAtMs = failedAtMs
         advanceJob?.cancel()
         advanceJob = scope.launch {
             try {
@@ -128,7 +133,8 @@ class QueueController(
                 val url = streamResolver.resolve(current)
                 if (store.state.value.currentSong?.id != current.id) return@launch
                 isRetryReload = true
-                player.setMediaItem(MediaItemFactory.build(current, url))
+                // Pick up where it failed instead of restarting the song.
+                player.setMediaItem(MediaItemFactory.build(current, url), failedAtMs)
                 player.prepare()
                 player.play()
             } catch (e: CancellationException) {
@@ -241,14 +247,17 @@ class QueueController(
         }
     }
 
+    /**
+     * The queue ran out and no next song could be found (for example offline). Stop at the start of
+     * the last song instead of replaying it, which looped it forever while the radio kept failing.
+     */
     private fun replayCurrentIfAny() {
         val current = store.state.value.currentSong
-        if (current == null || player.currentMediaItem?.mediaId != current.id) {
-            store.halt(HALT_NO_RADIO)
-            return
+        if (current != null && player.currentMediaItem?.mediaId == current.id) {
+            player.seekTo(0L)
+            player.pause()
         }
-        player.seekTo(0L)
-        player.play()
+        store.halt(HALT_NO_RADIO)
     }
 
     private fun maybeExtend() {
@@ -332,5 +341,6 @@ class QueueController(
         const val SKIP_DEBOUNCE_MS = 350L
         const val HALT_UNPLAYABLE = "Couldn't play the next songs"
         const val HALT_NO_RADIO = "Couldn't find another song to play"
+        const val RETRY_PROGRESS_MS = 15_000L
     }
 }

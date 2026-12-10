@@ -30,12 +30,7 @@ object AutoEqManager {
             val action = intent?.action ?: return
             when (action) {
                 BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                    val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                    }
+                    val device = deviceFrom(intent)
                     val deviceName = try { device?.name } catch (_: SecurityException) { null }
                     if (!deviceName.isNullOrBlank()) {
                         _connectedDeviceName.value = deviceName
@@ -46,11 +41,27 @@ object AutoEqManager {
                     }
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    _connectedDeviceName.value = null
+                    val device = deviceFrom(intent)
+                    val deviceName = try { device?.name } catch (_: SecurityException) { null }
+                    val current = _connectedDeviceName.value
+                    // Another Bluetooth device (a watch, a car) dropping must not undo the headphones' EQ.
+                    if (deviceName.isNullOrBlank() || current == null || deviceName == current) {
+                        _connectedDeviceName.value = null
+                        // The headphone curve would color the phone speaker, so go back to the user's preset.
+                        if (_activeProfile.value != null) clearProfile()
+                    }
                 }
             }
         }
     }
+
+    private fun deviceFrom(intent: Intent): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        }
 
     fun init(context: Context) {
         if (!isReceiverRegistered) {

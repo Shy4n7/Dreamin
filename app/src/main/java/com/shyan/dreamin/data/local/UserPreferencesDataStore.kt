@@ -60,7 +60,8 @@ class UserPreferencesDataStore(private val context: Context) {
     }
 
     suspend fun addRecentSearch(query: String) {
-        val trimmed = query.trim()
+        // "|" separates the saved searches, so a query containing it would come back as two.
+        val trimmed = query.replace('|', ' ').trim()
         if (trimmed.isBlank()) return
         context.dataStore.edit { prefs ->
             val existing = prefs[RECENT_SEARCHES_KEY]

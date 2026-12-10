@@ -45,6 +45,15 @@ object AudioFxManager {
 
     private var currentSessionId: Int = 0
 
+    /** The preset the user chose. An AutoEQ profile only overrides it while headphones are connected. */
+    private var userPresetName: String = "Studio Flat"
+
+    /** Band gains of the "Custom" preset, by band index, so they survive a restart. */
+    private var customBandGains: List<Int> = emptyList()
+
+    private const val CUSTOM_PRESET = "Custom"
+    private const val AUTO_EQ_PREFIX = "AutoEq: "
+
     fun init(context: Context) {
         if (prefs == null) {
             prefs = context.getSharedPreferences("dreamin_audiofx_prefs", Context.MODE_PRIVATE)
@@ -63,7 +72,9 @@ object AudioFxManager {
                 enabled = _uiState.value.isEnabled
             }
             refreshBandsFromHardware()
-            applyCurrentPreset()
+            // Restore what was active before, without touching the saved bass boost strength.
+            val profile = _uiState.value.activeAutoEqProfile
+            if (profile != null) applyAutoEqProfile(profile) else applyPresetBands()
         } catch (e: Exception) {
             android.util.Log.w("AudioFxManager", "Equalizer init skipped: ${e.message}")
         }
@@ -152,7 +163,9 @@ object AudioFxManager {
             val updated = _uiState.value.bands.map {
                 if (it.index == bandIndex) it.copy(gainMillibels = levelMillibels) else it
             }
-            _uiState.value = _uiState.value.copy(bands = updated, selectedPresetName = "Custom")
+            userPresetName = CUSTOM_PRESET
+            customBandGains = updated.sortedBy { it.index }.map { it.gainMillibels }
+            _uiState.value = _uiState.value.copy(bands = updated, selectedPresetName = CUSTOM_PRESET, activeAutoEqProfile = null)
             saveSettings()
         } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
@@ -202,18 +215,23 @@ object AudioFxManager {
     }
 
     fun applyPreset(presetName: String) {
+        userPresetName = presetName
         _uiState.value = _uiState.value.copy(selectedPresetName = presetName, activeAutoEqProfile = null)
-        applyCurrentPreset()
+        applyPresetBands()
+        // Picking a preset sets its matching bass level; restoring one at startup does not.
+        setBassBoost(defaultBassFor(presetName))
         saveSettings()
     }
 
     fun applyAutoEqProfile(profile: HeadphoneProfile?) {
-        _uiState.value = _uiState.value.copy(activeAutoEqProfile = profile)
-        val eq = equalizer ?: return
         if (profile == null) {
-            applyCurrentPreset()
+            _uiState.value = _uiState.value.copy(activeAutoEqProfile = null, selectedPresetName = userPresetName)
+            applyPresetBands()
             return
         }
+        // Kept even when no audio session exists yet, so attachAudioSession applies it.
+        _uiState.value = _uiState.value.copy(activeAutoEqProfile = profile, selectedPresetName = AUTO_EQ_PREFIX + profile.model)
+        val eq = equalizer ?: return
 
         val minMb = eq.bandLevelRange[0].toInt()
         val maxMb = eq.bandLevelRange[1].toInt()
@@ -236,57 +254,59 @@ object AudioFxManager {
                     )
                 )
             }
-            _uiState.value = _uiState.value.copy(
-                bands = updatedBands,
-                selectedPresetName = "AutoEq: ${profile.model}"
-            )
-            saveSettings()
+            _uiState.value = _uiState.value.copy(bands = updatedBands)
         } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
 
-    private fun applyCurrentPreset() {
+    /** Sets the equalizer bands for the user's preset. Leaves bass boost alone. */
+    private fun applyPresetBands() {
         val eq = equalizer ?: return
-        val numBands = eq.numberOfBands.toInt()
-        val maxLevel = (eq.bandLevelRange[1].toInt()).coerceAtLeast(1000)
-
-        // Percentage adjustments per band (-1.0f to +1.0f)
-        val gains = when (_uiState.value.selectedPresetName) {
-            "Bass Heavy" -> listOf(0.70f, 0.40f, 0.00f, 0.20f, 0.30f)
-            "Vocal Clarity" -> listOf(-0.20f, 0.10f, 0.60f, 0.40f, 0.10f)
-            "Electronic" -> listOf(0.60f, 0.30f, -0.10f, 0.35f, 0.55f)
-            "Rock" -> listOf(0.50f, 0.30f, -0.15f, 0.30f, 0.45f)
-            "Acoustic" -> listOf(0.30f, 0.20f, 0.30f, 0.30f, 0.20f)
-            else -> listOf(0.00f, 0.00f, 0.00f, 0.00f, 0.00f) // Studio Flat
-        }
-
         try {
-            for (i in 0 until numBands) {
-                val ratio = gains.getOrElse(i) { 0f }
-                val targetMb = (ratio * maxLevel).toInt()
-                eq.setBandLevel(i.toShort(), targetMb.toShort())
+            val numBands = eq.numberOfBands.toInt()
+            val minLevel = eq.bandLevelRange[0].toInt()
+            val maxLevel = eq.bandLevelRange[1].toInt()
+            val scale = maxLevel.coerceAtLeast(1000)
+            val targets = (0 until numBands).map { i ->
+                val mb = if (userPresetName == CUSTOM_PRESET) {
+                    customBandGains.getOrElse(i) { 0 }
+                } else {
+                    (presetGains(userPresetName).getOrElse(i) { 0f } * scale).toInt()
+                }
+                // Presets are written for 1000 mB; keep them inside what this device supports.
+                mb.coerceIn(minLevel, maxLevel)
             }
-            val updated = _uiState.value.bands.mapIndexed { i, band ->
-                val ratio = gains.getOrElse(i) { 0f }
-                band.copy(gainMillibels = (ratio * maxLevel).toInt())
+            targets.forEachIndexed { i, mb -> eq.setBandLevel(i.toShort(), mb.toShort()) }
+            val updated = _uiState.value.bands.map { band ->
+                band.copy(gainMillibels = targets.getOrElse(band.index) { band.gainMillibels })
             }
-            val defaultBass = when (_uiState.value.selectedPresetName) {
-                "Bass Heavy" -> 80
-                "Electronic" -> 65
-                "Rock" -> 45
-                "Vocal Clarity" -> 15
-                "Acoustic" -> 30
-                else -> 40
-            }
-            setBassBoost(defaultBass)
             _uiState.value = _uiState.value.copy(bands = updated)
         } catch (e: Exception) { e.logIgnored("AudioFxManager") }
+    }
+
+    private fun presetGains(name: String): List<Float> = when (name) {
+        "Bass Heavy" -> listOf(0.70f, 0.40f, 0.00f, 0.20f, 0.30f)
+        "Vocal Clarity" -> listOf(-0.20f, 0.10f, 0.60f, 0.40f, 0.10f)
+        "Electronic" -> listOf(0.60f, 0.30f, -0.10f, 0.35f, 0.55f)
+        "Rock" -> listOf(0.50f, 0.30f, -0.15f, 0.30f, 0.45f)
+        "Acoustic" -> listOf(0.30f, 0.20f, 0.30f, 0.30f, 0.20f)
+        else -> listOf(0.00f, 0.00f, 0.00f, 0.00f, 0.00f) // Studio Flat
+    }
+
+    private fun defaultBassFor(name: String): Int = when (name) {
+        "Bass Heavy" -> 80
+        "Electronic" -> 65
+        "Rock" -> 45
+        "Vocal Clarity" -> 15
+        "Acoustic" -> 30
+        else -> 40
     }
 
     private fun saveSettings() {
         val p = prefs ?: return
         p.edit()
             .putBoolean("enabled", _uiState.value.isEnabled)
-            .putString("preset", _uiState.value.selectedPresetName)
+            .putString("preset", userPresetName)
+            .putString("custom_bands", customBandGains.joinToString(","))
             .putInt("bass", _uiState.value.bassBoostStrength)
             .putInt("virt", _uiState.value.virtualizerStrength)
             .putBoolean("loudness_norm_enabled", _uiState.value.isLoudnessNormalizationEnabled)
@@ -296,9 +316,14 @@ object AudioFxManager {
 
     private fun loadSavedSettings() {
         val p = prefs ?: return
+        val saved = p.getString("preset", "Studio Flat") ?: "Studio Flat"
+        // Older builds saved an AutoEQ name here; that profile is picked again when headphones connect.
+        userPresetName = if (saved.startsWith(AUTO_EQ_PREFIX)) "Studio Flat" else saved
+        customBandGains = p.getString("custom_bands", "").orEmpty()
+            .split(",").mapNotNull { it.trim().toIntOrNull() }
         _uiState.value = _uiState.value.copy(
             isEnabled = p.getBoolean("enabled", true),
-            selectedPresetName = p.getString("preset", "Studio Flat") ?: "Studio Flat",
+            selectedPresetName = userPresetName,
             bassBoostStrength = p.getInt("bass", 40),
             virtualizerStrength = p.getInt("virt", 30),
             isLoudnessNormalizationEnabled = p.getBoolean("loudness_norm_enabled", false),

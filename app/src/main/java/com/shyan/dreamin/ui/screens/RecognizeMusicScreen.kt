@@ -103,6 +103,8 @@ fun RecognizeMusicScreen(
     ) { isGranted ->
         if (isGranted) {
             MusicRecognitionService.startRecognition(context)
+        } else {
+            MusicRecognitionService.reportPermissionDenied()
         }
     }
 

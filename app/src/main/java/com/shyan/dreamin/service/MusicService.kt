@@ -105,7 +105,6 @@ class MusicService : MediaSessionService() {
     private var streamResolver: StreamResolver? = null
 
     companion object {
-        const val ACTION_TOGGLE_FAVORITE = "com.shyan.dreamin.ACTION_TOGGLE_FAVORITE"
 
         const val CUSTOM_COMMAND_FAVORITE = "com.shyan.dreamin.COMMAND_FAVORITE"
         const val CUSTOM_COMMAND_SHUFFLE = "com.shyan.dreamin.COMMAND_SHUFFLE"
@@ -306,7 +305,7 @@ class MusicService : MediaSessionService() {
                 args: Bundle
             ): ListenableFuture<SessionResult> {
                 when (customCommand.customAction) {
-                    CUSTOM_COMMAND_FAVORITE -> sendBroadcast(Intent(ACTION_TOGGLE_FAVORITE).setPackage(packageName))
+                    CUSTOM_COMMAND_FAVORITE -> toggleCurrentFavorite()
                     CUSTOM_COMMAND_SHUFFLE -> PlaybackQueueStore.update { QueueTransitions.toggleShuffle(it) }
                     CUSTOM_COMMAND_SET_SLEEP_TIMER -> sleepTimer?.setEndTime(args.getLong(EXTRA_SLEEP_TIMER_END_MS, 0L))
                     CUSTOM_COMMAND_CANCEL_SLEEP_TIMER -> sleepTimer?.cancel()
@@ -450,6 +449,24 @@ class MusicService : MediaSessionService() {
         val layout = listOf(buildFavoriteButton(isFavorite), buildShuffleButton(isShuffleOn))
         for (controller in session.connectedControllers) {
             session.setCustomLayout(controller, layout)
+        }
+    }
+
+    /**
+     * The notification's heart. Handled here, not in the app's screen code, so it still works after
+     * the app is swiped away while music keeps playing.
+     */
+    private fun toggleCurrentFavorite() {
+        val song = PlaybackQueueStore.state.value.currentSong ?: return
+        val wasFavorite = isCurrentFavorite
+        updateCustomLayout(!wasFavorite)
+        serviceScope.launch(Dispatchers.IO) {
+            val repo = com.shyan.dreamin.data.local.FavoritesRepository(
+                AppDatabase.getInstance(applicationContext).favoriteDao()
+            )
+            runCatching {
+                if (wasFavorite) repo.removeFavoriteMatching(song) else repo.addFavorite(song)
+            }.onFailure { android.util.Log.w("MusicService", "Favorite toggle failed: ${it.message}") }
         }
     }
 

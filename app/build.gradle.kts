@@ -11,6 +11,7 @@ plugins {
 //   dreamin.debugApiBaseUrl=http://192.168.1.20:8080/  (debug builds only, e.g. a LAN server)
 val apiBaseUrl = (project.findProperty("dreamin.apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
 val debugApiBaseUrl = (project.findProperty("dreamin.debugApiBaseUrl") as String?) ?: apiBaseUrl
+val auddToken = (project.findProperty("dreamin.auddToken") as String?) ?: "test"
 
 // Release signing. Without any settings the release build is signed with this computer's debug
 // key, so it installs over an existing debug install and keeps all app data (same signature).
@@ -47,6 +48,9 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        // AudD key for song recognition. "test" is AudD's shared demo key and runs out quickly;
+        // set dreamin.auddToken in ~/.gradle/gradle.properties (not in the repo) for real use.
+        buildConfigField("String", "AUDD_API_TOKEN", "\"$auddToken\"")
     }
 
     buildTypes {
