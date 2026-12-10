@@ -163,7 +163,8 @@ class OfficialArtworkServiceTest {
         assertEquals("https://lh3.googleusercontent.com/abc=w800-h800-l90-rj", Song.resolvePoster("Test", googleThumb))
 
         val ytThumb = "https://i.ytimg.com/vi/abc123xyz/mqdefault.jpg"
-        assertEquals("https://i.ytimg.com/vi/abc123xyz/maxresdefault.jpg", Song.resolvePoster("Test", ytThumb))
+        // maxresdefault is missing for many videos, so thumbnails now go to hqdefault, which always exists.
+        assertEquals("https://i.ytimg.com/vi/abc123xyz/hqdefault.jpg", Song.resolvePoster("Test", ytThumb))
 
         val saavnThumb = "https://c.saavncdn.com/123/Song_150x150.jpg"
         assertEquals("https://c.saavncdn.com/123/Song_500x500.jpg", Song.resolvePoster("Test", saavnThumb))
