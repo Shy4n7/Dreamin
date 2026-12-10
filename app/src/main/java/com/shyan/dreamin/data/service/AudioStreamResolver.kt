@@ -18,8 +18,8 @@ import javax.crypto.spec.SecretKeySpec
  * 🎵 Universal Audio Stream Resolver Module.
  *
  * Provides a unified, high-reliability stream resolution pipeline for any song request across Dreamin:
- * 1. In-Memory LRU Stream Cache (0ms instant return).
- * 2. Offline / Smart-Prefetch Local Storage (0ms offline playback).
+ * 1. Offline / Smart-Prefetch Local Storage (0ms offline playback).
+ * 2. In-Memory LRU Stream Cache (0ms instant return).
  * 3. Direct JioSaavn PID Lookup with Cloudflare CDN 320kbps Auth Token Signing.
  * 4. Native 0ms DES-ECB Decryption Fallback.
  * 5. Resilient Multi-Query Search Fallback with CDN Token Signing.
@@ -114,15 +114,23 @@ object AudioStreamResolver {
             throw IllegalArgumentException("Cannot resolve stream for song with blank ID: ${song.title}")
         }
 
-        // 1. In-Memory Cache (0ms hit)
-        getCachedStreamUrl(songId)?.let { return@withContext it }
-
-        // 2. Local Download / Prefetch Cache
+        // 1. Local Download / Prefetch Cache. Checked before the in-memory cache so a song that
+        // was streamed earlier and downloaded since plays from the file, not the old stream URL.
         if (downloadRepo != null) {
             val localPath = downloadRepo.getPrefetchedOrDownloadedPath(songId)
             if (!localPath.isNullOrBlank()) {
                 putCachedStreamUrl(songId, localPath)
                 return@withContext localPath
+            }
+        }
+
+        // 2. In-Memory Cache (0ms hit). A cached local path whose file was deleted is dropped.
+        getCachedStreamUrl(songId)?.let { cached ->
+            val isLocalFile = cached.startsWith("/")
+            if (isLocalFile && !java.io.File(cached).exists()) {
+                removeCachedStreamUrl(songId)
+            } else {
+                return@withContext cached
             }
         }
 
