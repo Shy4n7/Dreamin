@@ -8,6 +8,8 @@ import com.shyan.dreamin.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -18,6 +20,12 @@ class DownloadRepository(
     private val context: Context,
     private val downloadDao: DownloadDao
 ) {
+    private companion object {
+        /** Anything smaller than this is not a usable song file. */
+        const val MIN_AUDIO_BYTES = 100_000L
+        val songLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+    }
+
     private val downloadsDir: File
         get() {
             val dir = File(context.filesDir, "downloads")
@@ -104,33 +112,59 @@ class DownloadRepository(
         streamUrl: String,
         onProgress: (Float) -> Unit = {}
     ): Result<DownloadedSongEntity> = withContext(Dispatchers.IO) {
-        try {
-            val isYt = song.id.startsWith("yt_") || streamUrl.contains("googlevideo.com")
-            val ext = if (isYt) "opus" else "m4a"
-            val targetFile = File(downloadsDir, "${song.id}.$ext")
-            val tempFile = File(downloadsDir, "${song.id}.tmp")
-            if (tempFile.exists()) tempFile.delete()
-
-            if (!streamUrl.startsWith("http://") && !streamUrl.startsWith("https://")) {
-                val srcFile = File(streamUrl)
-                if (srcFile.exists() && srcFile.length() > 50_000L) {
-                    srcFile.copyTo(targetFile, overwrite = true)
-                    val entity = DownloadedSongEntity(
-                        songId = song.id,
-                        title = song.title,
-                        artist = song.artist,
-                        artworkUrl = song.artworkUrl,
-                        duration = song.duration,
-                        localFilePath = targetFile.absolutePath,
-                        fileSizeBytes = targetFile.length(),
-                        downloadedAt = System.currentTimeMillis()
-                    )
-                    downloadDao.insertDownload(entity)
+        // One download per song at a time. A second request for the same song (Download all on a
+        // playlist that lists it twice, or a double tap) waits and then reuses the finished file.
+        val lock = songLocks.computeIfAbsent(song.id) { Mutex() }
+        lock.withLock {
+            try {
+                existingValidDownload(song.id)?.let {
                     onProgress(1f)
-                    return@withContext Result.success(entity)
+                    return@withLock Result.success(it)
                 }
+                Result.success(downloadSongLocked(song, streamUrl, onProgress))
+            } catch (e: Exception) {
+                android.util.Log.e("DownloadRepo", "Download failed for ${song.title}: ${e.message}", e)
+                Result.failure(e)
             }
+        }
+    }
 
+    private suspend fun existingValidDownload(songId: String): DownloadedSongEntity? {
+        val entity = downloadDao.getDownload(songId) ?: return null
+        val file = File(entity.localFilePath)
+        return if (file.exists() && file.length() >= MIN_AUDIO_BYTES) entity else null
+    }
+
+    private suspend fun downloadSongLocked(
+        song: Song,
+        streamUrl: String,
+        onProgress: (Float) -> Unit
+    ): DownloadedSongEntity {
+        val isYt = song.id.startsWith("yt_") || streamUrl.contains("googlevideo.com")
+        val ext = if (isYt) "opus" else "m4a"
+        val targetFile = File(downloadsDir, "${song.id}.$ext")
+        val tempFile = File(downloadsDir, "${song.id}.tmp")
+        if (tempFile.exists()) tempFile.delete()
+
+        if (!streamUrl.startsWith("http://") && !streamUrl.startsWith("https://")) {
+            val srcFile = File(streamUrl)
+            if (srcFile.exists() && srcFile.length() > 50_000L) {
+                // The source can be the target itself (the resolver hands back the downloaded path).
+                // copyTo(target, overwrite = true) on the same file would wipe it, so only copy
+                // when they differ, and copy through the temp file.
+                if (srcFile.canonicalPath != targetFile.canonicalPath) {
+                    srcFile.copyTo(tempFile, overwrite = true)
+                    moveIntoPlace(tempFile, targetFile)
+                }
+                val entity = buildEntity(song, targetFile)
+                downloadDao.insertDownload(entity)
+                onProgress(1f)
+                return entity
+            }
+            throw java.io.IOException("Local source file is missing or too small: $streamUrl")
+        }
+
+        try {
             var totalBytes = -1L
             // 1. Probe content length via HEAD or URL parameters
             try {
@@ -162,23 +196,43 @@ class DownloadRepository(
                             .url(streamUrl)
                             .header("Range", "bytes=$start-$end")
                             .build()
+                        var serverSentWholeFile = false
                         com.shyan.dreamin.data.network.NetworkService.mediaHttpClient.newCall(rangeReq).execute().use { resp ->
-                            if (!resp.isSuccessful && resp.code != 206) {
+                            if (!resp.isSuccessful) {
                                 throw java.io.IOException("Chunk download failed with HTTP ${resp.code}")
                             }
+                            rejectNonAudio(resp.header("Content-Type"))
                             val body = resp.body ?: throw java.io.IOException("Empty chunk response body")
+                            if (resp.code != 206) {
+                                // The server ignored Range and is sending the whole file. Start the
+                                // file over and keep this one response instead of appending it.
+                                serverSentWholeFile = true
+                                output.channel.truncate(0)
+                                output.channel.position(0)
+                                downloadedBytes = 0L
+                            }
+                            var chunkBytes = 0L
                             val buf = ByteArray(16384)
                             body.byteStream().use { input ->
                                 var read: Int
                                 while (input.read(buf).also { read = it } != -1) {
                                     output.write(buf, 0, read)
+                                    chunkBytes += read
                                     downloadedBytes += read
                                     onProgress((downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f))
                                 }
                             }
+                            val expected = end - start + 1
+                            if (!serverSentWholeFile && chunkBytes != expected) {
+                                throw java.io.IOException("Chunk $start-$end came back with $chunkBytes of $expected bytes")
+                            }
                         }
+                        if (serverSentWholeFile) break
                         start = end + 1
                     }
+                }
+                if (tempFile.length() != totalBytes) {
+                    throw java.io.IOException("Download incomplete: ${tempFile.length()} of $totalBytes bytes")
                 }
             } else {
                 val req = okhttp3.Request.Builder()
@@ -186,9 +240,11 @@ class DownloadRepository(
                     .build()
                 com.shyan.dreamin.data.network.NetworkService.mediaHttpClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) throw java.io.IOException("Download HTTP error: ${resp.code}")
+                    rejectNonAudio(resp.header("Content-Type"))
 
                     val body = resp.body ?: throw java.io.IOException("Empty download response body")
-                    val streamTotal = if (totalBytes > 0L) totalBytes else body.contentLength()
+                    val bodyLength = body.contentLength()
+                    val streamTotal = if (totalBytes > 0L) totalBytes else bodyLength
                     var downloadedBytes = 0L
 
                     body.byteStream().use { input ->
@@ -204,36 +260,70 @@ class DownloadRepository(
                             }
                         }
                     }
+                    if (bodyLength > 0L && downloadedBytes != bodyLength) {
+                        throw java.io.IOException("Download incomplete: $downloadedBytes of $bodyLength bytes")
+                    }
                 }
             }
 
-            if (tempFile.length() < 100_000L) {
-                tempFile.delete()
+            if (tempFile.length() < MIN_AUDIO_BYTES) {
                 throw java.io.IOException("Downloaded file too small / corrupt")
             }
+            if (looksLikeText(tempFile)) {
+                throw java.io.IOException("Server sent a web page instead of audio")
+            }
 
-            if (targetFile.exists()) targetFile.delete()
-            tempFile.renameTo(targetFile)
-
-            // Export copy directly to public Music/Dreamin folder on device for universal offline listening
-            saveToPublicMusicFolder(song, targetFile)
-
-            val entity = DownloadedSongEntity(
-                songId = song.id,
-                title = song.title,
-                artist = song.artist,
-                artworkUrl = song.artworkUrl,
-                duration = song.duration,
-                localFilePath = targetFile.absolutePath,
-                fileSizeBytes = targetFile.length(),
-                downloadedAt = System.currentTimeMillis()
-            )
-            downloadDao.insertDownload(entity)
-            Result.success(entity)
-        } catch (e: Exception) {
-            android.util.Log.e("DownloadRepo", "Download failed for ${song.title}: ${e.message}", e)
-            Result.failure(e)
+            moveIntoPlace(tempFile, targetFile)
+        } finally {
+            if (tempFile.exists()) tempFile.delete()
         }
+
+        // Export copy directly to public Music/Dreamin folder on device for universal offline listening
+        saveToPublicMusicFolder(song, targetFile)
+
+        val entity = buildEntity(song, targetFile)
+        downloadDao.insertDownload(entity)
+        return entity
+    }
+
+    private fun buildEntity(song: Song, file: File) = DownloadedSongEntity(
+        songId = song.id,
+        title = song.title,
+        artist = song.artist,
+        artworkUrl = song.artworkUrl,
+        duration = song.duration,
+        localFilePath = file.absolutePath,
+        fileSizeBytes = file.length(),
+        downloadedAt = System.currentTimeMillis()
+    )
+
+    /** Replaces [target] with [temp]. Falls back to a copy when a rename is not possible. */
+    private fun moveIntoPlace(temp: File, target: File) {
+        if (target.exists()) target.delete()
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
+        }
+        if (!target.exists() || target.length() == 0L) {
+            throw java.io.IOException("Could not save the downloaded file")
+        }
+    }
+
+    private fun rejectNonAudio(contentType: String?) {
+        val type = contentType?.lowercase() ?: return
+        if (type.startsWith("text/") || type.contains("html") || type.contains("json") || type.contains("xml")) {
+            throw java.io.IOException("Server sent $contentType instead of audio")
+        }
+    }
+
+    /** True when the file starts like an HTML, XML or JSON page rather than audio. */
+    private fun looksLikeText(file: File): Boolean {
+        val head = ByteArray(64)
+        val n = file.inputStream().use { it.read(head) }
+        if (n <= 0) return true
+        val start = String(head, 0, n, Charsets.ISO_8859_1).trimStart().lowercase()
+        return start.startsWith("<!doctype") || start.startsWith("<html") ||
+            start.startsWith("<?xml") || start.startsWith("{")
     }
 
     /**
@@ -308,6 +398,8 @@ class DownloadRepository(
             val f = File(downloadsDir, "$songId.$ext")
             if (f.exists()) f.delete()
         }
+        // Stop the player from reusing the deleted file's path.
+        com.shyan.dreamin.data.service.AudioStreamResolver.removeCachedStreamUrl(songId)
     }
 
     suspend fun updateArtwork(songId: String, artworkUrl: String) = withContext(Dispatchers.IO) {
@@ -316,6 +408,7 @@ class DownloadRepository(
 
     suspend fun getTotalStorageUsedBytes(): Long = withContext(Dispatchers.IO) {
         val files = downloadsDir.listFiles() ?: return@withContext 0L
-        files.sumOf { it.length() }
+        // Leftover .tmp files from interrupted downloads are not songs.
+        files.filter { it.isFile && !it.name.endsWith(".tmp") }.sumOf { it.length() }
     }
 }

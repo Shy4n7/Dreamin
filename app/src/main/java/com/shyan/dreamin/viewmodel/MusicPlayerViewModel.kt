@@ -123,6 +123,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var albumJob: Job? = null
     private val dismissedSyncAlertPlaylists = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     private val unmatchableTrackSignatures = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Spotify artist of each unmatched import row, by its title, for the learning memory key. */
+    private val unmatchedTrackArtists = java.util.concurrent.ConcurrentHashMap<String, String>()
     data class SearchCacheEntry(
         val songs: List<Song>,
         val albums: List<AlbumItem>,
@@ -439,7 +441,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val clip = clipboard.primaryClip
             if (clip != null && clip.itemCount > 0) {
                 val text = clip.getItemAt(0)?.text?.toString()?.trim()
-                if (!text.isNullOrBlank() && (text.contains("open.spotify.com/playlist/") || text.contains("spotify.link/") || text.contains("spoti.fi/"))) {
+                if (!text.isNullOrBlank() && com.shyan.dreamin.data.service.SpotifyImportService.looksLikePlaylistLink(text)) {
                     if (text != _uiState.value.detectedSpotifyClipboardUrl) {
                         _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
                     }
@@ -508,8 +510,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
             val playlistId = com.shyan.dreamin.data.service.SpotifyImportService.resolvePlaylistId(url)
             if (playlistId == null) {
+                // A short link needs the network to open; when that fails the link itself may be fine.
+                val message = if (com.shyan.dreamin.data.service.SpotifyImportService.isShortLink(url)) {
+                    "Couldn't open that Spotify link. Check your connection and try again."
+                } else {
+                    "Invalid Spotify playlist URL. Please check the link."
+                }
                 _uiState.update {
-                    it.copy(spotifyImportState = SpotifyImportState.Error("Invalid Spotify playlist URL. Please check the link."))
+                    it.copy(spotifyImportState = SpotifyImportState.Error(message))
                 }
                 return@launch
             }
@@ -588,12 +596,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
         }
 
-        val matchedSongs = matchedArray.filterNotNull()
+        // Two Spotify rows (the same track twice, or an original and a remaster) can match one catalog
+        // song; insert it once.
+        val matchedSongs = matchedArray.filterNotNull().distinctBy { it.id }
         val unmatchedTracks = tracks.mapIndexedNotNull { index, originalTrack ->
             if (matchedArray[index] == null) {
                 originalTrack.copy(suggestedCandidate = suggestedArray[index])
             } else null
         }
+        unmatchedTracks.forEach { unmatchedTrackArtists[it.title] = it.artist }
 
         if (matchedSongs.isEmpty()) {
             _uiState.update {
@@ -681,50 +692,21 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private suspend fun isTrackAlreadyInPlaylist(
         track: com.shyan.dreamin.data.service.SpotifyImportedTrack,
-        existingSongs: List<Song>,
-        existingKeys: Set<String>
+        existingSongs: List<Song>
     ): Boolean {
-        // 1. Direct normalized key
-        val key = com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(track.title)
-        if (existingKeys.contains(key)) return true
-
-        // 2. Decomposed base title key & full clean key
-        val (baseTitle, fullClean) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(track.title)
-        val baseKey = com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(baseTitle)
-        if (baseKey.length >= 3 && existingKeys.contains(baseKey)) return true
-        val fullCleanKey = com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(fullClean)
-        if (fullCleanKey.length >= 3 && existingKeys.contains(fullCleanKey)) return true
+        // 1, 2 and 4. Title keys and close titles with an overlapping artist
+        if (com.shyan.dreamin.data.recommendation.IntelliMatchEngine.isSameSongAsAny(track.title, track.artist, existingSongs)) {
+            return true
+        }
 
         // 3. Learning memory cache hit: if this track was previously matched to a song that is in existingSongs
-        val primaryArtist = track.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-        val signature = "${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
+        val signature = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.learnedMatchSignature(track.title, track.artist)
         try {
             val cached = importMatchDao.getMatch(signature)
             if (cached != null && existingSongs.any { it.id == cached.songId }) {
                 return true
             }
         } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-
-        // 4. Substring & artist overlap check against existing songs
-        val targetArtistsNormalized = track.artist.lowercase()
-            .split(",", "&", "feat.", "ft.", "/", ";")
-            .map { it.replace(VM_RE_1, "").trim() }
-            .filter { it.length >= 2 }
-
-        val targetBaseKey = baseKey.replace(VM_RE_1, "")
-        if (targetBaseKey.length >= 4) {
-            val existsWithArtist = existingSongs.any { s ->
-                val sKey = com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(s.displayTitle)
-                val titleMatches = sKey == targetBaseKey ||
-                    (sKey.length >= 4 && (sKey.contains(targetBaseKey) || targetBaseKey.contains(sKey))) ||
-                    com.shyan.dreamin.data.recommendation.IntelliMatchEngine.jaroWinkler(sKey, targetBaseKey) >= 0.85
-                if (!titleMatches) return@any false
-
-                val sArtistNorm = s.artist.lowercase().replace(VM_RE_1, "")
-                targetArtistsNormalized.isEmpty() || targetArtistsNormalized.any { sArtistNorm.contains(it) || it.contains(sArtistNorm) }
-            }
-            if (existsWithArtist) return true
-        }
 
         return false
     }
@@ -747,14 +729,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             alerts.add(SpotifySyncAlert(playlistId = pl.id, playlistName = pl.name, newTrackCount = 0, isUnavailable = true))
                         } else {
                             val existingSongs = playlistRepo.getSongs(pl.id)
-                            val existingKeys = existingSongs.map { com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(it.displayTitle) }.toSet()
                             val newTracks = details.tracks.filterNot { t ->
                                 val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(t.title)
                                 val primaryArtist = t.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
                                 val sig = "${pl.id}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
                                 if (unmatchableTrackSignatures.contains(sig)) return@filterNot true
 
-                                isTrackAlreadyInPlaylist(t, existingSongs, existingKeys)
+                                isTrackAlreadyInPlaylist(t, existingSongs)
                             }
                             if (newTracks.isNotEmpty()) {
                                 alerts.add(SpotifySyncAlert(playlistId = pl.id, playlistName = pl.name, newTrackCount = newTracks.size, isUnavailable = false))
@@ -793,10 +774,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     return@launch
                 }
                 val existingSongs = playlistRepo.getSongs(playlistId)
-                val existingKeys = existingSongs.map { com.shyan.dreamin.data.recommendation.OfficialSongFilter.normalizeSongKey(it.displayTitle) }.toSet()
 
                 val newTracks = details.tracks.filterNot { t ->
-                    isTrackAlreadyInPlaylist(t, existingSongs, existingKeys)
+                    isTrackAlreadyInPlaylist(t, existingSongs)
                 }
 
                 if (newTracks.isNotEmpty()) {
@@ -859,7 +839,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         val (cleanBaseTitle, fullClean) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(rawTitle)
         val primaryArtist = rawArtist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-        val signature = "${cleanBaseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
+        val signature = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.learnedMatchSignature(rawTitle, rawArtist)
 
         // Tier 0: Learning Match Memory (Room DB Cache hit in 0ms)
         try {
@@ -971,8 +951,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun addSuggestedTrackToPlaylist(playlistId: Long, song: Song, originalTrackTitle: String) {
         viewModelScope.launch(Dispatchers.IO) {
             addSongToPlaylist(playlistId, song)
-            val (cleanBase, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(originalTrackTitle)
-            val signature = "${cleanBase.lowercase().trim()}|${song.artist.lowercase().trim()}"
+            // Save under the same key the matcher looks up: the Spotify title and the Spotify artist,
+            // not the catalog song's artist, so the pick is reused on the next import or sync.
+            val spotifyArtist = unmatchedTrackArtists[originalTrackTitle] ?: song.artist
+            val signature = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.learnedMatchSignature(originalTrackTitle, spotifyArtist)
             try {
                 importMatchDao.insertMatch(
                     com.shyan.dreamin.data.local.entity.ImportMatchEntity(
@@ -991,7 +973,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
 
     fun downloadAllSongsInPlaylist(songs: List<Song>) {
-        songs.forEach { song ->
+        // A playlist can list the same song more than once; download each song once.
+        songs.distinctBy { it.id }.forEach { song ->
             downloadSong(song)
         }
     }
@@ -1783,11 +1766,21 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun downloadSong(song: Song) {
-        if (_uiState.value.downloadingSongIds.contains(song.id)) return
+        // Claim the id before launching, so two quick taps cannot both start a download.
+        var claimed = false
+        _uiState.update {
+            if (it.downloadingSongIds.contains(song.id)) {
+                claimed = false
+                it
+            } else {
+                claimed = true
+                it.copy(downloadingSongIds = it.downloadingSongIds + song.id)
+            }
+        }
+        if (!claimed) return
         viewModelScope.launch(Dispatchers.IO) {
             val (cleanTitle, cleanArtist) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.cleanTrackMetadata(song.title, song.artist)
             val cleanSong = song.copy(title = cleanTitle, artist = cleanArtist)
-            _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds + song.id) }
             try {
                 val streamUrl = resolveStreamUrl(cleanSong)
                 val result = downloadRepo.downloadSong(cleanSong, streamUrl)
@@ -2453,17 +2446,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val deferredSearches = pairs.take(20).map { (t, a) ->
                     async {
                         chartSemaphore.withPermit {
-                            val cleanT = t.replace(VM_RE_3, "").trim()
-                            val firstArtist = a.split(",").firstOrNull()?.split("&")?.firstOrNull()?.trim() ?: ""
-                            catalog.searchOnDevice("$cleanT $firstArtist", limit = 1, targetLanguage = "tamil")
+                            // Only keep a catalog song that really matches the chart entry; the
+                            // top search hit alone is often a different song. No language filter:
+                            // the India chart mixes Hindi, English, Punjabi and Tamil songs.
+                            catalog.findMatchingSong(t.replace(VM_RE_3, "").trim(), a)
                         }
                     }
                 }
                 deferredSearches.forEach { def ->
-                    val res = def.await()
-                    if (res.isNotEmpty()) {
-                        liveChartSongs.add(res.first())
-                    }
+                    def.await()?.let { liveChartSongs.add(it) }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("MusicVM", "Apple Live Chart fetch error: ${e.message}")

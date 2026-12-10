@@ -196,6 +196,26 @@ object BackendGate {
  * the calling coroutine is cancelled. A blocking `execute()` keeps going after cancellation, so
  * work that is dropped (for example when the user skips a song) would still use the network.
  */
+/**
+ * Like [awaitString], but returns null for a non-2xx response or a network error instead of
+ * handing back an error page's body, so callers can skip just that request.
+ */
+suspend fun Call.awaitSuccessBodyOrNull(): String? = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) continuation.resume(null)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use { r ->
+                val text = if (r.isSuccessful) runCatching { r.body?.string() }.getOrNull() else null
+                if (continuation.isActive) continuation.resume(text)
+            }
+        }
+    })
+}
+
 suspend fun Call.awaitString(): String = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {

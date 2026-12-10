@@ -316,6 +316,38 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
     }
 
     /**
+     * The catalog song that really is [title] by [artist], or null.
+     *
+     * Searches "title artist" first and then the title alone, but only accepts a result whose
+     * title and artist match ([CatalogMatch]); the top search hit on its own is often another
+     * song that shares a word. With a blank [targetLanguage] a dubbed version tagged with a language,
+     * like "(Tamil)", ranks below the original; with one set, that language's version ranks first.
+     */
+    suspend fun findMatchingSong(
+        title: String,
+        artist: String,
+        durationMs: Long = 0L,
+        targetLanguage: String = ""
+    ): Song? {
+        val cleanT = title.replace(CATALOG_RE_6, "").trim()
+        if (cleanT.isBlank()) return null
+        val firstArtist = primaryArtistOf(artist)
+        val queries = listOfNotNull(
+            if (firstArtist.isNotBlank()) "$cleanT $firstArtist" else null,
+            cleanT
+        ).distinct()
+        for (q in queries) {
+            val hits = searchOnDevice(q, limit = 6, targetLanguage = targetLanguage)
+            val match = com.shyan.dreamin.data.recommendation.CatalogMatch.pick(
+                cleanT, artist, hits, durationMs,
+                targetLanguage.ifBlank { com.shyan.dreamin.data.recommendation.CatalogMatch.ORIGINAL_LANGUAGE }
+            )
+            if (match != null) return match
+        }
+        return null
+    }
+
+    /**
      * Radio candidates for [currentSong], resolved to playable catalog songs.
      *
      * One fetch per seed song is shared by every caller in the process (queue extension in
@@ -332,10 +364,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
             tracks.take(RADIO_CANDIDATE_COUNT).map { track ->
                 async {
                     radioSearchPermits.withPermit {
-                        val cleanT = track.title.replace(CATALOG_RE_6, "").trim()
-                        val firstArtist = primaryArtistOf(track.artist)
-                        val cand = searchOnDevice("$cleanT $firstArtist", limit = 1).firstOrNull()
-                            ?: searchOnDevice(cleanT, limit = 1).firstOrNull()
+                        val cand = findMatchingSong(track.title, track.artist)
                         if (cand != null && cand.id != currentSong.id && OfficialSongFilter.isOfficial(cand, rejectHindi = false)) {
                             val needsArtwork = cand.artworkUrl.isBlank() || cand.artworkUrl.contains("150x150") ||
                                 cand.artworkUrl.contains("50x50") || cand.artworkUrl.contains("default")

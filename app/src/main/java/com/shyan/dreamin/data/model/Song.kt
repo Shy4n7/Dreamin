@@ -55,11 +55,13 @@ data class Song(
                 return url
             }
 
-            // 2. Standard YouTube video thumbnail maxres resolution
+            // 2. YouTube video thumbnails. A signed URL (with ?sqp=...) is only valid for the exact
+            // file it names, so leave it alone. maxresdefault and sddefault are missing for many
+            // videos (YouTube serves a grey placeholder), so upgrade to hqdefault, which always exists.
             if (url.contains("ytimg.com/vi/")) {
-                url = url.replace("mqdefault.jpg", "maxresdefault.jpg")
-                    .replace("sddefault.jpg", "maxresdefault.jpg")
-                return url
+                if (url.contains("?")) return url
+                return url.replace("/mqdefault.jpg", "/hqdefault.jpg")
+                    .replace("/sddefault.jpg", "/hqdefault.jpg")
             }
 
             // 3. Apple Music / iTunes high-res artwork (1000x1000)
