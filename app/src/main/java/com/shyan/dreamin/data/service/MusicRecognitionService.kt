@@ -58,7 +58,7 @@ object MusicRecognitionService {
      * Starts listening and identifying ambient music using the microphone.
      */
     @SuppressLint("MissingPermission")
-    fun startRecognition(context: Context, apiToken: String = "test") {
+    fun startRecognition(context: Context, apiToken: String = com.shyan.dreamin.BuildConfig.AUDD_API_TOKEN) {
         stopRecognition()
 
         activeJob = serviceScope.launch {
@@ -159,6 +159,9 @@ object MusicRecognitionService {
                     _recognitionState.value = RecognitionState.NotFound
                 }
 
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                // Leaving the screen cancels this job; that is not a failure to show next time.
+                throw ce
             } catch (se: SecurityException) {
                 _recognitionState.value = RecognitionState.Error("Microphone permission denied. Enable microphone in Settings.")
             } catch (e: Exception) {
@@ -183,6 +186,11 @@ object MusicRecognitionService {
         activeJob = null
         _liveAmplitude.value = 0f
         _recognitionState.value = RecognitionState.Idle
+    }
+
+    /** Shown when the user declines the microphone, so the button doesn't just do nothing. */
+    fun reportPermissionDenied() {
+        _recognitionState.value = RecognitionState.Error("Dreamin needs the microphone to recognize a song. Allow it in Settings.")
     }
 
     /**
@@ -224,6 +232,12 @@ object MusicRecognitionService {
                 val jsonStr = response.body?.string() ?: return null
                 val root = JSONObject(jsonStr)
 
+                if (root.optString("status") == "error") {
+                    // An invalid key or a used-up limit. Saying "no match" here hid the real problem.
+                    val apiMessage = root.optJSONObject("error")?.optString("error_message").orEmpty()
+                    Log.w(TAG, "AudD refused the request: $apiMessage")
+                    throw RecognitionUnavailableException()
+                }
                 if (root.optString("status") == "success" && !root.isNull("result")) {
                     val result = root.getJSONObject("result")
                     val title = result.optString("title", "").trim()
@@ -262,6 +276,8 @@ object MusicRecognitionService {
                     } else null
                 } else null
             }
+        } catch (e: RecognitionUnavailableException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "AudD API query error", e)
             null
@@ -362,3 +378,6 @@ object MusicRecognitionService {
         return wavStream.toByteArray()
     }
 }
+
+private class RecognitionUnavailableException :
+    Exception("Song recognition isn't available right now. Try again later.")

@@ -25,6 +25,10 @@ class FavoritesRepository(private val dao: FavoriteDao) {
         )
     }
 
+    suspend fun removeFavoriteMatching(song: Song) {
+        dao.deleteMatching(song.id, song.title, song.artist)
+    }
+
     suspend fun removeFavorite(songId: String) {
         dao.delete(songId)
     }

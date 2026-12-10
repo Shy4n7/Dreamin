@@ -161,14 +161,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private val mediaActionReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
-            when (intent?.action) {
-                MusicService.ACTION_TOGGLE_FAVORITE -> _uiState.value.currentSong?.let { toggleFavoriteFor(it) }
-            }
-        }
-    }
-
     init {
         // Fire-and-forget warmup so the server is ready before onboarding completes
         viewModelScope.launch(Dispatchers.IO) { runCatching { api.health() } }
@@ -233,17 +225,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             launch { loadPlaylists() }
             launch { loadDownloads() }
         }
-
-        val context = getApplication<Application>()
-        val filter = android.content.IntentFilter().apply {
-            addAction(MusicService.ACTION_TOGGLE_FAVORITE)
-        }
-        androidx.core.content.ContextCompat.registerReceiver(
-            context,
-            mediaActionReceiver,
-            filter,
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
-        )
     }
 
     fun saveUserName(name: String) {
@@ -286,6 +267,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private var favoritesArtworkJob: Job? = null
+
     private fun loadFavorites() {
         viewModelScope.launch {
             favoritesRepo.observeAll().collect { songs ->
@@ -299,9 +282,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         } ?: false
                     )
                 }
-                delay(5000L)
-                com.shyan.dreamin.data.service.OfficialArtworkService.prefetchSongListArtworks(songs.take(8), viewModelScope) { id, poster ->
-                    updateSongArtworkAcrossApp(id, poster)
+                // The artwork prefetch waits in its own job. Waiting here held back every later
+                // favorites change for 5 seconds, so the list and the heart lagged behind taps.
+                favoritesArtworkJob?.cancel()
+                favoritesArtworkJob = launch {
+                    delay(5000L)
+                    com.shyan.dreamin.data.service.OfficialArtworkService.prefetchSongListArtworks(songs.take(8), viewModelScope) { id, poster ->
+                        updateSongArtworkAcrossApp(id, poster)
+                    }
                 }
             }
         }
@@ -658,9 +646,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         replacementSong: Song
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val existing = playlistRepo.getSongs(playlistId)
-            val nextPosition = existing.size
-            playlistRepo.addSong(playlistId, replacementSong, nextPosition)
+            playlistRepo.addSong(playlistId, replacementSong, playlistRepo.nextPosition(playlistId))
 
             _uiState.update { state ->
                 val success = state.spotifyImportState as? SpotifyImportState.Success ?: return@update state
@@ -829,7 +815,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         }
                     }
                     if (newlyMatched.isNotEmpty()) {
-                        playlistRepo.addSongs(playlistId, newlyMatched, startPosition = existingSongs.size)
+                        playlistRepo.addSongs(playlistId, newlyMatched, startPosition = playlistRepo.nextPosition(playlistId))
                         val updatedAll = existingSongs + newlyMatched
                         if (_uiState.value.openPlaylistId == playlistId) {
                             _uiState.update { it.copy(openPlaylistSongs = updatedAll) }
@@ -1007,7 +993,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 notify("Already in $name")
                 return@launch
             }
-            playlistRepo.addSong(playlistId, song, existing.size)
+            playlistRepo.addSong(playlistId, song, playlistRepo.nextPosition(playlistId))
             notify("Added to $name")
         }
     }
@@ -2580,9 +2566,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         colorExtractJob?.cancel()
         currentPlayJob?.cancel()
         controllerFuture?.let { MediaController.releaseFuture(it) }
-        runCatching {
-            getApplication<Application>().unregisterReceiver(mediaActionReceiver)
-        }
         super.onCleared()
     }
 }
