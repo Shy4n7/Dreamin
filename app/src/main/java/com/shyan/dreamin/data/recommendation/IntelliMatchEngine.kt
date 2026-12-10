@@ -285,7 +285,10 @@ object IntelliMatchEngine {
 
         var artistHits = 0
         for (ta in targetArtistsNormalized) {
-            if (candArtistNormalized.contains(ta) || ta.contains(candArtistNormalized)) {
+            // A blank or one-letter candidate artist is contained in every name, so it is no evidence.
+            val containment = candArtistNormalized.length >= 2 &&
+                (candArtistNormalized.contains(ta) || (candArtistNormalized.length >= 3 && ta.contains(candArtistNormalized)))
+            if (containment) {
                 artistHits++
                 score += 220
             } else {
@@ -352,8 +355,15 @@ object IntelliMatchEngine {
             score += popularityBonus
         }
 
+        // When the source names a real artist and none of them matches the candidate, it is most likely a
+        // different song or a cover with the same title. Offer it as a suggestion (LOW) instead of
+        // auto-adding it. "Unknown Artist" (oEmbed fallback) counts as no artist given.
+        val targetArtistKnown = targetArtistsNormalized.any { it != "unknownartist" }
+        val artistContradicts = targetArtistKnown && artistHits == 0
+
         val confidence = when {
             isExactTrackMatch -> MatchConfidence.HIGH
+            artistContradicts -> MatchConfidence.LOW
             score >= 1700 && maxTitleSim >= 0.75 -> MatchConfidence.HIGH
             score >= 1400 && (maxTitleSim >= 0.65 || artistHits > 0) -> MatchConfidence.MEDIUM
             else -> MatchConfidence.LOW
@@ -372,6 +382,52 @@ object IntelliMatchEngine {
     /**
      * Ranks a list of candidates and picks the highest scoring match if it meets minimum threshold.
      */
+    /**
+     * Key for the import learning memory. Both the automatic matcher and a hand-picked suggestion must
+     * save and look up under this same key: the Spotify base title and the Spotify primary artist.
+     */
+    fun learnedMatchSignature(spotifyTitle: String, spotifyArtist: String): String {
+        val (base, _) = decomposeTitle(spotifyTitle)
+        val primaryArtist = spotifyArtist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
+        return "${base.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
+    }
+
+    /**
+     * True when [title] by [artist] is already one of [existing]. Exact title keys count on their own.
+     * A fuzzy title only counts when the lengths are close (so "Love" does not swallow "Love Story")
+     * and both sides name an artist that overlaps (so a song saved without an artist hides nothing).
+     */
+    fun isSameSongAsAny(title: String, artist: String, existing: List<Song>): Boolean {
+        val existingKeys = existing.map { OfficialSongFilter.normalizeSongKey(it.displayTitle) }.toSet()
+        val key = OfficialSongFilter.normalizeSongKey(title)
+        if (existingKeys.contains(key)) return true
+
+        val (baseTitle, fullClean) = decomposeTitle(title)
+        val baseKey = OfficialSongFilter.normalizeSongKey(baseTitle)
+        if (baseKey.length >= 3 && existingKeys.contains(baseKey)) return true
+        val fullCleanKey = OfficialSongFilter.normalizeSongKey(fullClean)
+        if (fullCleanKey.length >= 3 && existingKeys.contains(fullCleanKey)) return true
+
+        val targetArtists = artist.lowercase()
+            .split(",", "&", "feat.", "ft.", "/", ";")
+            .map { it.replace(NON_ALNUM_REGEX, "").trim() }
+            .filter { it.length >= 2 && it != "unknownartist" }
+        if (targetArtists.isEmpty()) return false
+
+        val targetBaseKey = baseKey.replace(NON_ALNUM_REGEX, "")
+        if (targetBaseKey.length < 4) return false
+        return existing.any { s ->
+            val sKey = OfficialSongFilter.normalizeSongKey(s.displayTitle).replace(NON_ALNUM_REGEX, "")
+            if (sKey.length < 4) return@any false
+            val lengthRatio = minOf(sKey.length, targetBaseKey.length).toDouble() / maxOf(sKey.length, targetBaseKey.length)
+            val titleMatches = sKey == targetBaseKey || (lengthRatio >= 0.8 && jaroWinkler(sKey, targetBaseKey) >= 0.9)
+            if (!titleMatches) return@any false
+            val sArtist = s.artist.lowercase().replace(NON_ALNUM_REGEX, "")
+            if (sArtist.length < 2) return@any false
+            targetArtists.any { sArtist.contains(it) || (sArtist.length >= 3 && it.contains(sArtist)) }
+        }
+    }
+
     fun findBestMatch(
         targetTitle: String,
         targetArtist: String,

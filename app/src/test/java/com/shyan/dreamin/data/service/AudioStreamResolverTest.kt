@@ -31,10 +31,12 @@ class AudioStreamResolverTest {
             artist = "Test Artist",
             artworkUrl = ""
         )
-        AudioStreamResolver.putCachedStreamUrl(song.id, "/storage/emulated/0/Music/song.mp3")
+        // The cached path must point at a real file: the resolver drops cached paths whose file is gone.
+        val file = java.io.File.createTempFile("song", ".mp3").apply { writeBytes(ByteArray(1024)); deleteOnExit() }
+        AudioStreamResolver.putCachedStreamUrl(song.id, file.absolutePath)
 
         val resolved = AudioStreamResolver.resolveStreamUrl(song)
-        assertEquals("/storage/emulated/0/Music/song.mp3", resolved)
+        assertEquals(file.absolutePath, resolved)
     }
 
     @Test

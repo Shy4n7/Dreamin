@@ -89,6 +89,37 @@ object SpotifyImportService {
         }
     }
 
+    private val PLAYLIST_LINK = Regex("""(?:open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?playlist/|spotify:playlist:)[a-zA-Z0-9]{22}""")
+
+    /** True for spotify.link and spoti.fi short links, which need the network to open. */
+    fun isShortLink(text: String): Boolean = text.contains("spotify.link/") || text.contains("spoti.fi/")
+
+    /** True for any text the importer can turn into a playlist, used by the clipboard banner. */
+    fun looksLikePlaylistLink(text: String): Boolean = isShortLink(text) || PLAYLIST_LINK.containsMatchIn(text)
+
+    /**
+     * Track ids that the spclient list has beyond the rows the embed already covered. [embedItemCount]
+     * is the embed's row count, not the number of tracks kept, so a skipped blank row does not shift
+     * the start and import a song twice.
+     */
+    internal fun trackIdsBeyondEmbed(allUris: List<String>, embedItemCount: Int): List<String> =
+        allUris.drop(embedItemCount)
+            .filter { it.startsWith("spotify:track:") }
+            .map { it.removePrefix("spotify:track:") }
+
+    /**
+     * Splits an oEmbed title like "Song - song and lyrics by Artist". A plain title such as
+     * "Stand By Me" has no dash and stays whole; the word "by" alone is not a separator.
+     */
+    internal fun parseOembedTitle(rawTitle: String): Pair<String, String> {
+        val matchDash = Regex("^(.*?)\\s*[-–—]\\s*(?:song and lyrics by|song by|track by|by\\b)\\s*(.*?)$", RegexOption.IGNORE_CASE).find(rawTitle)
+        return if (matchDash != null) {
+            matchDash.groupValues[1].trim() to matchDash.groupValues[2].trim()
+        } else {
+            rawTitle to "Unknown Artist"
+        }
+    }
+
     /**
      * Fetches complete playlist details and all tracks using session-token pagination.
      */
@@ -134,6 +165,8 @@ object SpotifyImportService {
             val coverUrl = coverSources?.optJSONObject(0)?.optString("url") ?: ""
 
             val trackListArray = entity.optJSONArray("trackList") ?: return@withContext null
+            // How many playlist rows the embed covered, including rows skipped below for a blank title.
+            val embedItemCount = trackListArray.length()
             val tracks = mutableListOf<SpotifyImportedTrack>()
             val embedTrackIds = mutableListOf<String>()
 
@@ -231,14 +264,9 @@ object SpotifyImportService {
                         val actualItemCount = items?.length() ?: 0
                         reportedTotal = maxOf(tracks.size, spLength, actualItemCount)
 
-                        if (items != null && items.length() > tracks.size) {
-                            val remainingUris = mutableListOf<String>()
-                            for (i in tracks.size until items.length()) {
-                                val u = items.optJSONObject(i)?.optString("uri", "") ?: ""
-                                if (u.startsWith("spotify:track:")) {
-                                    remainingUris.add(u.removePrefix("spotify:track:"))
-                                }
-                            }
+                        if (items != null && items.length() > embedItemCount) {
+                            val allUris = (0 until items.length()).map { items.optJSONObject(it)?.optString("uri", "") ?: "" }
+                            val remainingUris = trackIdsBeyondEmbed(allUris, embedItemCount)
 
                             if (remainingUris.isNotEmpty()) {
                                 android.util.Log.d("SpotifyImport", "Fetching ${remainingUris.size} tracks beyond 100 concurrently via spclient metadata...")
@@ -426,20 +454,7 @@ object SpotifyImportService {
                     val rawTitle = oeJson.optString("title", "").trim()
                     val thumbUrl = oeJson.optString("thumbnail_url", "")
                     if (rawTitle.isNotBlank() && !isDummyTitle(rawTitle)) {
-                        var parsedTitle = rawTitle
-                        var parsedArtist = "Unknown Artist"
-
-                        val matchDash = Regex("^(.*?)\\s*[-–—]\\s*(?:song and lyrics by|song by|track by|by)\\s*(.*?)$", RegexOption.IGNORE_CASE).find(rawTitle)
-                        if (matchDash != null) {
-                            parsedTitle = matchDash.groupValues[1].trim()
-                            parsedArtist = matchDash.groupValues[2].trim()
-                        } else {
-                            val matchBy = Regex("^(.*?)\\s+by\\s+(.*?)$", RegexOption.IGNORE_CASE).find(rawTitle)
-                            if (matchBy != null) {
-                                parsedTitle = matchBy.groupValues[1].trim()
-                                parsedArtist = matchBy.groupValues[2].trim()
-                            }
-                        }
+                        val (parsedTitle, parsedArtist) = parseOembedTitle(rawTitle)
 
                         if (!isDummyTitle(parsedTitle)) {
                             return SpotifyImportedTrack(
