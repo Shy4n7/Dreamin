@@ -25,6 +25,13 @@ object YouTubeRadioService {
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
+    // WEB_REMIX client version sent to Innertube. Taken from yt-dlp's client table (July 2026);
+    // a very old version risks YouTube returning a reduced or empty response.
+    private const val CLIENT_VERSION = "1.20260707.12.00"
+
+    // Byline runs that only join artist names ("A & B", "A, B", "A and B").
+    private val ARTIST_SEPARATORS = setOf("&", ",", "and", "x", "with", "feat.", "ft.")
+
     /**
      * Fetches real-time official YouTube Music Trending Tamil Songs.
      * 100% Free, untrackable, anonymous Innertube request.
@@ -36,7 +43,7 @@ object YouTubeRadioService {
                 put("context", JSONObject().apply {
                     put("client", JSONObject().apply {
                         put("clientName", "WEB_REMIX")
-                        put("clientVersion", "1.20240101.01.00")
+                        put("clientVersion", CLIENT_VERSION)
                         put("hl", "en")
                         put("gl", "IN")
                     })
@@ -49,7 +56,7 @@ object YouTubeRadioService {
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                 .header("X-YouTube-Client-Name", "67")
-                .header("X-YouTube-Client-Version", "1.20240101.01.00")
+                .header("X-YouTube-Client-Version", CLIENT_VERSION)
                 .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
@@ -112,7 +119,7 @@ object YouTubeRadioService {
                 put("context", JSONObject().apply {
                     put("client", JSONObject().apply {
                         put("clientName", "WEB_REMIX")
-                        put("clientVersion", "1.20240101.01.00")
+                        put("clientVersion", CLIENT_VERSION)
                         put("hl", "en")
                         put("gl", "IN")
                     })
@@ -125,7 +132,7 @@ object YouTubeRadioService {
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                 .header("X-YouTube-Client-Name", "67")
-                .header("X-YouTube-Client-Version", "1.20240101.01.00")
+                .header("X-YouTube-Client-Version", CLIENT_VERSION)
                 .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
@@ -150,7 +157,7 @@ object YouTubeRadioService {
                 put("context", JSONObject().apply {
                     put("client", JSONObject().apply {
                         put("clientName", "WEB_REMIX")
-                        put("clientVersion", "1.20240101.01.00")
+                        put("clientVersion", CLIENT_VERSION)
                         put("hl", "en")
                         put("gl", "IN")
                     })
@@ -165,7 +172,7 @@ object YouTubeRadioService {
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                 .header("X-YouTube-Client-Name", "67")
-                .header("X-YouTube-Client-Version", "1.20240101.01.00")
+                .header("X-YouTube-Client-Version", CLIENT_VERSION)
                 .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
@@ -174,8 +181,7 @@ object YouTubeRadioService {
             }
 
             if (text.isNotBlank()) {
-                val root = JSONObject(text)
-                extractPlaylistPanelTracks(root, results)
+                results.addAll(radioTracksFrom(JSONObject(text), videoId))
             }
         } catch (e: Exception) {
             android.util.Log.d("YouTubeRadioService", "fetchNextRadioQueue error: ${e.message}")
@@ -183,7 +189,49 @@ object YouTubeRadioService {
         return results
     }
 
-    private fun findVideoId(json: Any): String? {
+    /** Radio queue tracks from a /next response, without the seed song that is already playing. */
+    internal fun radioTracksFrom(root: JSONObject, seedVideoId: String): List<YouTubeRadioTrack> {
+        val out = mutableListOf<YouTubeRadioTrack>()
+        extractPlaylistPanelTracks(root, out)
+        return out.filter { it.videoId != seedVideoId }
+    }
+
+    /**
+     * Seed videoId from a search response. Prefers the first item of the "Songs" shelf, because the
+     * first videoId anywhere in the response is often the top-result card (an artist, a music video
+     * or a live version) rather than the song itself.
+     */
+    private fun findVideoId(json: Any): String? = findSongsShelfVideoId(json) ?: findAnyVideoId(json)
+
+    private fun findSongsShelfVideoId(json: Any): String? {
+        when (json) {
+            is JSONObject -> {
+                val shelf = json.optJSONObject("musicShelfRenderer")
+                if (shelf != null) {
+                    val shelfTitle = shelf.optJSONObject("title")?.optJSONArray("runs")
+                        ?.optJSONObject(0)?.optString("text").orEmpty()
+                    if (shelfTitle.equals("Songs", ignoreCase = true)) {
+                        val id = shelf.optJSONArray("contents")?.let { findAnyVideoId(it) }
+                        if (id != null) return id
+                    }
+                }
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val res = findSongsShelfVideoId(json.get(keys.next()))
+                    if (res != null) return res
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until json.length()) {
+                    val res = findSongsShelfVideoId(json.get(i))
+                    if (res != null) return res
+                }
+            }
+        }
+        return null
+    }
+
+    private fun findAnyVideoId(json: Any): String? {
         when (json) {
             is JSONObject -> {
                 val optId = json.optString("videoId")
@@ -191,13 +239,13 @@ object YouTubeRadioService {
                 val keys = json.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
-                    val res = findVideoId(json.get(k))
+                    val res = findAnyVideoId(json.get(k))
                     if (res != null) return res
                 }
             }
             is JSONArray -> {
                 for (i in 0 until json.length()) {
-                    val res = findVideoId(json.get(i))
+                    val res = findAnyVideoId(json.get(i))
                     if (res != null) return res
                 }
             }
@@ -230,13 +278,14 @@ object YouTubeRadioService {
                                 continue
                             }
                             if (!foundBullet) {
-                                artistList.add(txt)
+                                if (txt.isNotBlank() && txt.lowercase() !in ARTIST_SEPARATORS) artistList.add(txt)
                             } else if (albumName.isBlank()) {
                                 albumName = txt
                             }
                         }
                     }
-                    val artist = artistList.firstOrNull() ?: ""
+                    // Keep every credited artist; callers take the first one where they need a single name.
+                    val artist = artistList.distinct().joinToString(", ")
 
                     // Extract authentic high-res artwork
                     var rawThumb = ""
@@ -249,7 +298,8 @@ object YouTubeRadioService {
                     }
                     val highResArtwork = Song.resolvePoster(title, rawThumb)
 
-                    if (title.isNotBlank() && !title.contains("Playlist", ignoreCase = true)) {
+                    // Every item in a radio panel is a track, so a title containing "Playlist" is still a song.
+                    if (title.isNotBlank() && videoId.isNotBlank()) {
                         out.add(
                             YouTubeRadioTrack(
                                 title = title,

@@ -6,6 +6,7 @@ import com.shyan.dreamin.data.local.entity.PosterCacheEntity
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.NetworkService
 import com.shyan.dreamin.data.network.awaitString
+import com.shyan.dreamin.data.network.awaitSuccessBodyOrNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -413,8 +414,6 @@ object OfficialArtworkService {
             }
             queries.add(cleanMovie)
 
-            val movNorm = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.normalizePhonetics(cleanMovie)
-
             for (q in queries) {
                 val encoded = URLEncoder.encode(q, "UTF-8")
                 val urlStr = "https://itunes.apple.com/search?term=$encoded&entity=album&country=IN&limit=8"
@@ -422,8 +421,9 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = NetworkService.lookupClient.newCall(req).awaitString()
-                val root = JSONObject(text)
+                // One failed or rate-limited query should not stop the remaining ones.
+                val text = NetworkService.lookupClient.newCall(req).awaitSuccessBodyOrNull() ?: continue
+                val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
                 val results = root.optJSONArray("results") ?: continue
 
                 for (i in 0 until results.length()) {
@@ -439,8 +439,7 @@ object OfficialArtworkService {
                     val isSingle = collectionType.equals("Single", ignoreCase = true) || collectionName.contains("Single", ignoreCase = true) || trackCount in 1..2
                     if (isComp || isSingle) continue
 
-                    val colNorm = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.normalizePhonetics(collectionName)
-                    val isDirectMatch = colNorm == movNorm || colNorm.startsWith(movNorm) || colNorm.contains(movNorm)
+                    val isDirectMatch = com.shyan.dreamin.data.recommendation.CatalogMatch.movieNameMatches(collectionName, cleanMovie)
                     val isSoundtrack = collectionName.contains("Soundtrack", ignoreCase = true) || 
                                        collectionName.contains("Original Motion Picture", ignoreCase = true) || 
                                        collectionName.contains("Original Soundtrack", ignoreCase = true)
@@ -489,8 +488,9 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = NetworkService.lookupClient.newCall(req).awaitString()
-                val root = JSONObject(text)
+                // One failed or rate-limited query should not stop the remaining ones.
+                val text = NetworkService.lookupClient.newCall(req).awaitSuccessBodyOrNull() ?: continue
+                val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
                 val results = root.optJSONArray("results") ?: continue
 
                 for (i in 0 until results.length()) {
@@ -854,8 +854,9 @@ object OfficialArtworkService {
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .build()
-                val text = NetworkService.lookupClient.newCall(req).awaitString()
-                val root = JSONObject(text)
+                // One failed or rate-limited query should not stop the remaining ones.
+                val text = NetworkService.lookupClient.newCall(req).awaitSuccessBodyOrNull() ?: continue
+                val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
                 val results = root.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
                     val it = results.getJSONObject(i)
@@ -878,8 +879,9 @@ object OfficialArtworkService {
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                     .header("Referer", "https://www.jiosaavn.com/")
                     .build()
-                val text = NetworkService.lookupClient.newCall(req).awaitString()
-                val root = JSONObject(text)
+                // One failed or rate-limited query should not stop the remaining ones.
+                val text = NetworkService.lookupClient.newCall(req).awaitSuccessBodyOrNull() ?: continue
+                val root = runCatching { JSONObject(text) }.getOrNull() ?: continue
                 val results = root.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
                     val it = results.getJSONObject(i)

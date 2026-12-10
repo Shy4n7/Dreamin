@@ -2456,17 +2456,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val deferredSearches = pairs.take(20).map { (t, a) ->
                     async {
                         chartSemaphore.withPermit {
-                            val cleanT = t.replace(VM_RE_3, "").trim()
-                            val firstArtist = a.split(",").firstOrNull()?.split("&")?.firstOrNull()?.trim() ?: ""
-                            catalog.searchOnDevice("$cleanT $firstArtist", limit = 1, targetLanguage = "tamil")
+                            // Only keep a catalog song that really matches the chart entry; the
+                            // top search hit alone is often a different song. No language filter:
+                            // the India chart mixes Hindi, English, Punjabi and Tamil songs.
+                            catalog.findMatchingSong(t.replace(VM_RE_3, "").trim(), a)
                         }
                     }
                 }
                 deferredSearches.forEach { def ->
-                    val res = def.await()
-                    if (res.isNotEmpty()) {
-                        liveChartSongs.add(res.first())
-                    }
+                    def.await()?.let { liveChartSongs.add(it) }
                 }
             } catch (e: Exception) {
                 android.util.Log.w("MusicVM", "Apple Live Chart fetch error: ${e.message}")
