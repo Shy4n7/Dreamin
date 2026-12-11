@@ -83,11 +83,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
-    // Download progress per song id, 0 to 1, in whole percent steps. Kept out of uiState so a
-    // download in progress does not recompose every screen that reads the player state.
-    private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
-    val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
-
     // Position/duration update every 100ms — kept separate so HomeScreen never recomposes for it
     private val _progress = MutableStateFlow(PlaybackProgress())
     val progressFlow: StateFlow<PlaybackProgress> = _progress.asStateFlow()
@@ -1788,14 +1783,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val cleanSong = song.copy(title = cleanTitle, artist = cleanArtist)
             try {
                 val streamUrl = resolveStreamUrl(cleanSong)
-                var lastPercent = -1
-                val result = downloadRepo.downloadSong(cleanSong, streamUrl) { fraction ->
-                    val percent = (fraction * 100f).toInt().coerceIn(0, 100)
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        _downloadProgress.update { it + (song.id to percent / 100f) }
-                    }
-                }
+                val result = downloadRepo.downloadSong(cleanSong, streamUrl)
                 if (result.isFailure) {
                     android.util.Log.e("MusicVM", "Download failed for ${song.title}")
                 }
@@ -1803,7 +1791,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 android.util.Log.e("MusicVM", "Download failed: ${e.message}")
             } finally {
                 _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds - song.id) }
-                _downloadProgress.update { it - song.id }
             }
         }
     }

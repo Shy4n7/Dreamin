@@ -671,7 +671,6 @@ private fun MainAppScaffold(
                 onRetryLyrics        = vm::loadLyricsForCurrentSong,
                 onDownload           = vm::downloadSong,
                 onDeleteDownload     = vm::deleteDownload,
-                downloadProgress     = vm.downloadProgress,
                 onArtistClick        = { artist -> vm.openArtistProfile(artist); onCloseNowPlaying() },
                 onUpdateSongArtwork  = { song, poster -> vm.updateSongArtworkAcrossApp(song.id, poster) },
                 skipEvents           = vm.skipEvents,
