@@ -1,85 +1,114 @@
-<img width="1774" height="887" alt="ChatGPT Image Aug 20, 2026, 02_39_33 PM" src="https://github.com/user-attachments/assets/864e837d-9656-4a94-9579-e8bf8d0aeccc" />
-
-
+<img width="1774" height="887" alt="Dreamin banner" src="https://github.com/user-attachments/assets/864e837d-9656-4a94-9579-e8bf8d0aeccc" />
 
 # Dreamin
 
-Dreamin is a minimalist, ad-free music experience designed for private listening — built to make music feel uninterrupted, personal, and alive.
+[![Android CI](https://github.com/Shy4n7/Dreamin/actions/workflows/android-ci.yml/badge.svg)](https://github.com/Shy4n7/Dreamin/actions/workflows/android-ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Shy4n7/Dreamin?label=APK)](https://github.com/Shy4n7/Dreamin/releases/latest)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+![Min SDK](https://img.shields.io/badge/minSdk-26-3DDC84)
 
-No algorithms pushing sponsored content. No skips limits. Just music, the way you want it.
+Dreamin is a minimalist, ad-free Android music player built for private listening. It streams at 320 kbps, builds a radio-style queue for you, and stays out of the way.
 
-## Screenshots
+No sponsored content. No skip limits. Just music.
 
-> Coming soon
+## Why I built it
 
-## Why I Built This
-
-Every major streaming app makes the same tradeoffs — ads between songs, discovery driven by what pays, a UI designed to keep you scrolling rather than listening. I wanted something different: an app that gets out of the way and just plays music.
-
-Dreamin started as something I built for myself and a few friends. It's lean, fast, and doesn't care about engagement metrics.
+Every major streaming app makes the same tradeoffs: ads between songs, discovery driven by what pays, and a UI designed to keep you scrolling rather than listening. I wanted an app that just plays music. Dreamin started as something for myself and a few friends, so it is lean, fast and does not care about engagement metrics.
 
 ## Features
 
-- **Search & Stream** — Find and play songs instantly, streamed at 320kbps
-- **Smart Queue** — Radio-style queue built from genre, artist, and language signals — no manual curation needed
-- **Personalized Recommendations** — Suggestions that actually reflect what you've been listening to
-- **Trending Charts** — Language-aware charts: Tamil, Hindi, English, Telugu, Malayalam
-- **Lock Screen Controls** — Full playback controls on the lock screen and notification shade
-- **Playlists & Favorites** — Organize music your way
-- **Sleep Timer** — Schedule playback to stop automatically
-- **Listening Stats** — Weekly stats, top songs, top artists
-- **Multiple Themes** — Sonic Nocturne, Blue Hour, Rose Dusk, Forest Night
+- **Search and stream:** find and play songs instantly at 320 kbps
+- **Smart queue:** radio-style "up next" built from genre, artist and language signals
+- **Recommendations:** suggestions based on what you have been listening to
+- **Trending charts:** language-aware charts for Tamil, Hindi, English, Telugu and Malayalam
+- **Downloads:** save songs and keep playing when you are offline
+- **Spotify playlist import:** paste a Spotify playlist link to bring it into your library
+- **Sound settings:** built-in equalizer with AutoEq presets
+- **Android Auto:** browse and play from the car screen
+- **Lock screen and notification controls:** full Media3 MediaSession support
+- **Playlists, favorites, sleep timer and weekly listening stats**
+- **Themes:** Sonic Nocturne, Blue Hour, Rose Dusk and Forest Night
 
-## Tech Stack
+## Design
+
+UI explorations that guided the Now Playing and Search screens (HTML mockups in [`docs/designs`](docs/designs)):
+
+| Now Playing (Oceanic Glass) | Now Playing (variant) | Search (bento grid) |
+|---|---|---|
+| <img src="docs/designs/now_playing_oceanic_glass_1/screen.png" width="240"> | <img src="docs/designs/now_playing_oceanic_glass_2/screen.png" width="240"> | <img src="docs/designs/search_bento_grid/screen.png" width="240"> |
+
+## Install
+
+Download the latest signed APK from [Releases](https://github.com/Shy4n7/Dreamin/releases/latest) and open it on your phone (Android 8.0 or newer). You may need to allow installs from unknown sources.
+
+## Tech stack
 
 ### Android
+
 | Layer | Technology |
 |-------|-----------|
 | Language | Kotlin |
-| UI | Jetpack Compose + Material 3 |
-| Playback | Media3 / ExoPlayer + MediaSessionService |
+| UI | Jetpack Compose, Material 3, Navigation Compose |
+| Playback | Media3 ExoPlayer + MediaSessionService |
 | Networking | Retrofit + OkHttp |
-| Local Storage | Room (database) + DataStore (preferences) |
-| Image Loading | Coil + Palette API |
-| Min SDK | 26 (Android 8.0) |
+| Local storage | Room (database) + DataStore (preferences) |
+| Images | Coil + Palette API |
+| SDK | min 26, target 35 |
 
-### Backend (Optional Admin Dashboard)
+### Backend (optional admin dashboard)
+
 | Layer | Technology |
 |-------|-----------|
 | Framework | FastAPI (Python 3.11) |
 | Server | Uvicorn (ASGI) |
-| HTTP Client | HTTPX (async) |
+| HTTP client | HTTPX (async) |
 
 ## Architecture
 
 ```
-Android App (Fully Standalone & Direct-Streaming)
-├── MusicPlayerViewModel     — single StateFlow, all business logic & on-device fallbacks
-├── MusicService             — foreground service, ExoPlayer + MediaSession
-├── Room Database            — playlists, favorites, history, stats
-├── DataStore                — user preferences, chart cache
-└── On-Device Engine         — direct 320kbps stream resolution, search & queueing
+Android app (fully standalone, streams directly)
+├── MusicPlayerViewModel   single StateFlow, business logic and on-device fallbacks
+├── MusicService           foreground service: ExoPlayer, MediaSession, Android Auto library
+├── QueueController        radio-style queue, persistence, pre-buffering
+├── Room database          playlists, favorites, history, downloads, stats
+├── DataStore              user preferences, chart cache
+└── On-device engine       320 kbps stream resolution, search and queueing
 ```
 
----
+## Getting started
 
-## Getting Started
+### Android app
 
-### Android App
+1. Clone the repo and open it in Android Studio (JDK 21).
+2. Connect a device or start an emulator.
+3. Press **Run**, or on Windows run `run_app.bat`.
 
-1. Connect your Android device or start an emulator.
-2. Run `run_app.bat` or open the project in Android Studio and hit **Run**.
+Command line build:
 
-### Backend (Optional)
+```bash
+./gradlew assembleDebug
+```
 
-If you wish to run the optional local admin analytics dashboard:
+### Tests
+
+```bash
+./gradlew testDebugUnitTest          # JVM unit tests (queue, playback switching, cache, UI logic)
+./gradlew connectedDebugAndroidTest  # instrumented tests (Spotify and text playlist import)
+```
+
+CI runs the build and unit tests on every pull request.
+
+### Backend (optional)
+
+For the local admin analytics dashboard:
+
 ```bash
 cd backend
 pip install -r requirements.txt
 python app.py
 ```
 
-## API Reference (Optional Backend)
+## API reference (optional backend)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -93,33 +122,31 @@ python app.py
 | GET | `/api/mobile/recommend?song_id=` | Recommendations |
 | GET | `/admin/users?token=` | Admin monitoring dashboard |
 
-## Project Structure
+## Project structure
 
 ```
 Dreamin/
-├── app/                        # Android app
+├── app/                         Android app
 │   └── src/main/java/com/shyan/dreamin/
-│       ├── data/
-│       │   ├── local/          # Room database, DAOs, DataStore
-│       │   ├── model/          # Data models
-│       │   └── network/        # Retrofit API interface
-│       ├── service/            # MusicService (ExoPlayer + MediaSession)
-│       ├── viewmodel/          # MusicPlayerViewModel
-│       └── ui/
-│           ├── screens/        # Compose screens
-│           └── theme/          # App themes and colors
-└── backend/                    # Optional FastAPI admin & analytics server
-    ├── app.py
-    └── requirements.txt
+│       ├── data/                Room, DataStore, models, network, queue, recommendation, repositories
+│       ├── service/             MusicService, queue, cache, equalizer, Android Auto
+│       ├── viewmodel/           MusicPlayerViewModel
+│       └── ui/                  Compose screens, components, themes
+├── backend/                     optional FastAPI admin and analytics server
+├── release/                     release signing and version file
+└── .github/workflows/           CI and APK release workflows
 ```
 
-## What's Next
+## Releases
 
-- Offline downloads — save songs for when you're off the grid
-- Social listening — share what you're playing with friends
-- Smarter recommendations — move beyond history-based signals toward taste modeling
-- iOS support — same experience, different platform
+Bump the number in `release/VERSION` and merge to `main`. The Release APK workflow builds a signed APK and publishes it as `v<number>`. See [`release/README.md`](release/README.md).
+
+## What's next
+
+- Social listening: share what you are playing with friends
+- Smarter recommendations: move beyond history toward taste modeling
+- iOS support
 
 ## License
 
-Personal project — not licensed for redistribution.
+Personal project, not licensed for redistribution.
