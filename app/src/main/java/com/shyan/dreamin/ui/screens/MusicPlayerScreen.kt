@@ -121,6 +121,9 @@ private fun MainAppScaffold(
     onCloseNowPlaying: () -> Unit
 ) {
     var isRecognizeMusicOpen by remember { mutableStateOf(false) }
+    val isOnline by com.shyan.dreamin.ui.components.rememberIsOnline()
+    // Bumped each time the offline bar is tapped, so Library jumps to its Downloads tab.
+    var openDownloadsRequest by remember { mutableStateOf(0) }
     val colors = LocalDreaminColors.current
 
     // Visibility of each full-screen overlay. A screen underneath an overlay that has finished
@@ -222,6 +225,22 @@ private fun MainAppScaffold(
                             )
                         )
                 ) {
+                    AnimatedVisibility(
+                        visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen,
+                        enter = expandVertically(DreaminMotion.standard(), expandFrom = androidx.compose.ui.Alignment.Bottom) +
+                            fadeIn(tween(DreaminMotion.DurationMedium)),
+                        exit = shrinkVertically(DreaminMotion.standard(), shrinkTowards = androidx.compose.ui.Alignment.Bottom) +
+                            fadeOut(tween(DreaminMotion.DurationShort))
+                    ) {
+                        com.shyan.dreamin.ui.components.OfflineBar(
+                            onOpenDownloads = {
+                                if (state.openPlaylistId != null) vm.closePlaylist()
+                                if (state.selectedAlbum != null) vm.closeAlbum()
+                                onScreenChange(Screen.Library)
+                                openDownloadsRequest++
+                            }
+                        )
+                    }
                     // Expanding as well as sliding lets the content above follow the mini player smoothly
                     // instead of its bottom padding jumping when the player appears or hides.
                     AnimatedVisibility(
@@ -398,6 +417,7 @@ private fun MainAppScaffold(
                         ) {
                         LibraryScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
+                            openDownloadsRequest     = openDownloadsRequest,
                             state                    = state,
                             onSongClick              = onLibrarySongClick,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },

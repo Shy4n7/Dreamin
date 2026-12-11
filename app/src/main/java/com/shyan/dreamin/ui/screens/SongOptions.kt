@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +73,7 @@ object SongMenuActions {
     fun goToAlbum(onClick: () -> Unit) = SongMenuAction("Go to album", Icons.Filled.Album, onClick)
     fun changePoster(onClick: () -> Unit) = SongMenuAction("Change poster", Icons.Outlined.Image, onClick)
     fun streamDetails(onClick: () -> Unit) = SongMenuAction("Stream details", Icons.Outlined.Info, onClick)
+    fun soundSettings(onClick: () -> Unit) = SongMenuAction("Sound and EQ", Icons.Outlined.GraphicEq, onClick)
     fun removeFromQueue(onClick: () -> Unit) = SongMenuAction("Remove from queue", Icons.Outlined.DeleteOutline, onClick, isDestructive = true, isRemoval = true)
     fun removeFromPlaylist(onClick: () -> Unit) = SongMenuAction("Remove from playlist", Icons.Outlined.DeleteOutline, onClick, isDestructive = true, isRemoval = true)
 

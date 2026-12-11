@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.AudioStreamDetailsSheet
+import com.shyan.dreamin.ui.components.SoundSettingsSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
 import com.shyan.dreamin.ui.components.SyncedLyricsView
@@ -408,6 +409,7 @@ fun NowPlayingScreen(
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showPosterPicker by remember { mutableStateOf(false) }
     var showAudioStreamDetailsSheet by remember { mutableStateOf(false) }
+    var showSoundSettingsSheet by remember { mutableStateOf(false) }
 
     val song = state.currentSong
     val colors = LocalDreaminColors.current
@@ -1113,6 +1115,7 @@ fun NowPlayingScreen(
                                 actions = listOfNotNull(
                                     SongMenuActions.addToPlaylist { showPlaylistPicker = true },
                                     if (onUpdateSongArtwork != null && song != null) SongMenuActions.changePoster { showPosterPicker = true } else null,
+                                    SongMenuActions.soundSettings { showSoundSettingsSheet = true },
                                     SongMenuActions.streamDetails { showAudioStreamDetailsSheet = true }
                                 )
                             )
@@ -1362,6 +1365,10 @@ fun NowPlayingScreen(
     }
 
     // Sheets & Dialogs
+    if (showSoundSettingsSheet) {
+        SoundSettingsSheet(onDismiss = { showSoundSettingsSheet = false })
+    }
+
     if (showAudioStreamDetailsSheet) {
         AudioStreamDetailsSheet(
             state = state,
