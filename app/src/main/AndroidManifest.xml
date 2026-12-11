@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Wake lock to keep CPU alive during playback -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lets Dreamin ask once to run in the background so the phone doesn't close it mid-song -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
     <!-- Post notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Bluetooth permissions for AutoEQ device detection -->
