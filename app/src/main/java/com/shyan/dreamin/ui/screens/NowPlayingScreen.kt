@@ -356,20 +356,17 @@ fun RollingTimeText(
     }
 }
 
-/** Icon color on the cover colored play button: near black reads on every lifted accent. */
-private val PlayIconInk = Color(0xFF0B0B12)
-
 /**
- * Now playing, in the vinyl layout.
+ * 🌌 Redesigned Full-Screen Now Playing Screen.
  *
- * - The cover is the label of a record that turns while music plays, with a tonearm that rests on
- *   it during playback and lifts on pause, and a small sleeve of the same cover beside it.
- * - The accent (play button, slider, heart, download ring) comes from the cover, lifted to stay
- *   readable on the dark background, and eases to the next song's color on a skip.
- * - Swipe the record sideways to skip, down to close, up for the queue; double tap to like and
- *   long press to change the poster, as before.
- * - A download button beside the transport pill shows the save progress and, once saved, offers
- *   Delete download.
+ * Precisely matches design reference Screenshot 1:
+ * - Full-screen fluid animated liquid mesh gradient background across entire display.
+ * - Centered "Now playing" and song title header.
+ * - Large 1:1 rounded artwork card (~315dp) with ambient dominant glow & horizontal skip gestures.
+ * - Bold title, artist, circular 3-dots More and Heart Favorite buttons.
+ * - Sleek progress slider with "0:00", dynamic "OPUS • 142 kbps" codec pill, and total duration.
+ * - Double-triangle skip controls and solid white circular play/pause button.
+ * - Bottom action bar: Queue button (smoothly slides to QueueScreen), Speaker/Timer pill, Lyrics button.
  */
 @Composable
 fun NowPlayingScreen(
@@ -399,7 +396,6 @@ fun NowPlayingScreen(
     onRetryLyrics: () -> Unit = {},
     onDownload: (Song) -> Unit = {},
     onDeleteDownload: (String) -> Unit = {},
-    downloadProgress: StateFlow<Map<String, Float>> = kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
     onArtistClick: (String) -> Unit = {},
     onUpdateSongArtwork: ((Song, String) -> Unit)? = null,
     skipEvents: kotlinx.coroutines.flow.Flow<com.shyan.dreamin.data.queue.SkipEvent> = kotlinx.coroutines.flow.emptyFlow(),
@@ -474,23 +470,6 @@ fun NowPlayingScreen(
         targetValue = Color(state.secondaryColor),
         animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "mesh_secondary"
-    )
-    // The cover's own color, lifted so text and icons stay readable on the dark record screen.
-    val accent by animateColorAsState(
-        targetValue = Color(com.shyan.dreamin.ui.theme.readableAccentOnDark(state.dominantColor)),
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "vinyl_accent"
-    )
-
-    val downloadProgressMap by downloadProgress.collectAsState()
-    val currentSongId = song?.id
-    val isCurrentSongDownloaded = remember(state.downloadedSongs, currentSongId) {
-        currentSongId != null && state.downloadedSongs.any { it.id == currentSongId }
-    }
-    val downloadStatus = com.shyan.dreamin.ui.components.downloadStatusOf(
-        isDownloaded = isCurrentSongDownloaded,
-        isDownloading = currentSongId != null && currentSongId in state.downloadingSongIds,
-        progress = currentSongId?.let { downloadProgressMap[it] }
     )
 
     val artworkOffsetX = com.shyan.dreamin.ui.components.rememberDragOffset()
@@ -745,18 +724,10 @@ fun NowPlayingScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "NOW SPINNING",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.6.sp,
-                                color = accent,
-                                maxLines = 1
-                            )
-                            Text(
                                 text = song?.album?.takeIf { it.isNotBlank() } ?: "Now playing",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -798,7 +769,7 @@ fun NowPlayingScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Timer,
                                     contentDescription = "Sleep timer",
-                                    tint = if (isTimerActive) accent else Color.White.copy(alpha = 0.85f),
+                                    tint = if (isTimerActive) colors.primary else Color.White.copy(alpha = 0.85f),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 timerText?.let { label ->
@@ -806,7 +777,7 @@ fun NowPlayingScreen(
                                         text = label,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = accent
+                                        color = colors.primary
                                     )
                                 }
                             }
@@ -995,8 +966,43 @@ fun NowPlayingScreen(
                                             alpha = artworkSkipAlpha.value
                                             cameraDistance = 16f * density
                                             transformOrigin = TransformOrigin.Center
-                                            clip = false
+                                            shape = artworkShape
+                                            clip = true
+                                            shadowElevation = 24f * k
                                             compositingStrategy = CompositingStrategy.Auto
+                                        }
+                                        .drawWithContent {
+                                            drawContent()
+                                            val k = this.density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
+                                            val dragX = artworkOffsetX.value / k
+                                            val pullY = swipeOffsetY.value / k
+                                            val sheenOffset = (dragX * 2.2f + pullY * 1.5f).coerceIn(-400f, 400f) * k
+                                            val sheenAlpha = (kotlin.math.abs(dragX) / 100f + (pullY / 300f)).coerceIn(0f, 0.48f)
+                                            val borderAlpha = (0.14f + (kotlin.math.abs(dragX) / 350f) + (pullY / 800f)).coerceIn(0.14f, 0.52f)
+
+                                            // Draw smooth border in Draw Phase
+                                            drawOutline(
+                                                outline = artworkShape.createOutline(size, layoutDirection, this),
+                                                color = Color.White.copy(alpha = borderAlpha),
+                                                style = Stroke(width = 1.5.dp.toPx())
+                                            )
+
+                                            // 🎚️ Holographic Vinyl Specular Sheen in Draw Phase
+                                            if (sheenAlpha > 0.005f) {
+                                                drawRect(
+                                                    brush = Brush.linearGradient(
+                                                        colors = listOf(
+                                                            Color.Transparent,
+                                                            colors.sheenWarm.copy(alpha = sheenAlpha * 0.32f),
+                                                            Color.White.copy(alpha = sheenAlpha * 0.65f),
+                                                            colors.sheenCool.copy(alpha = sheenAlpha * 0.32f),
+                                                            Color.Transparent
+                                                        ),
+                                                        start = Offset(sheenOffset - 100f * k, -50f * k),
+                                                        end = Offset(sheenOffset + 240f * k, 320f * k)
+                                                    )
+                                                )
+                                            }
                                         }
                                         .combinedClickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -1013,50 +1019,25 @@ fun NowPlayingScreen(
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    // The cover, crossfading between songs except during a skip slide.
-                                    val coverImage: @Composable () -> Unit = {
-                                        AnimatedContent(
-                                            targetState = shownArtwork,
-                                            transitionSpec = {
-                                                if (instantArtworkSwap) {
-                                                    EnterTransition.None togetherWith ExitTransition.None
-                                                } else {
-                                                    fadeIn(animationSpec = tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(animationSpec = tween(DreaminMotion.DurationShort))
-                                                }
-                                            },
-                                            label = "artwork_cinematic_transition"
-                                        ) { frame ->
-                                            // Each side of the crossfade shows its own cover.
-                                            AsyncImage(
-                                                model = frame.url,
-                                                contentDescription = song?.displayTitle,
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        }
+                                    AnimatedContent(
+                                        targetState = shownArtwork,
+                                        transitionSpec = {
+                                            if (instantArtworkSwap) {
+                                                EnterTransition.None togetherWith ExitTransition.None
+                                            } else {
+                                                fadeIn(animationSpec = tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(animationSpec = tween(DreaminMotion.DurationShort))
+                                            }
+                                        },
+                                        label = "artwork_cinematic_transition"
+                                    ) { frame ->
+                                        // Each side of the crossfade shows its own cover.
+                                        AsyncImage(
+                                            model = frame.url,
+                                            contentDescription = song?.displayTitle,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
                                     }
-                                    val spinning = state.playbackState is PlaybackState.Playing
-
-                                    // The record sits right of center so the sleeve can lean on it.
-                                    com.shyan.dreamin.ui.components.VinylRecord(
-                                        isPlaying = spinning,
-                                        accent = accent,
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .fillMaxSize(0.9f),
-                                        label = coverImage
-                                    )
-                                    com.shyan.dreamin.ui.components.RecordSleeve(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
-                                            .fillMaxSize(0.34f)
-                                    ) {
-                                        coverImage()
-                                    }
-                                    com.shyan.dreamin.ui.components.Tonearm(
-                                        engaged = spinning,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
 
                                     if (heartVisible) {
                                         Icon(
@@ -1089,7 +1070,7 @@ fun NowPlayingScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = song?.displayTitle ?: "Nothing playing",
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
@@ -1145,12 +1126,12 @@ fun NowPlayingScreen(
                         // Heart Favorite circular frosted button with tactile spring animation
                         val isFav = state.currentSongIsFavorite
                         val favBgColor by animateColorAsState(
-                            targetValue = if (isFav) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.12f),
+                            targetValue = if (isFav) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f),
                             animationSpec = DreaminMotion.smooth(),
                             label = "fav_bg_color"
                         )
                         val favIconColor by animateColorAsState(
-                            targetValue = if (isFav) accent else Color.White,
+                            targetValue = if (isFav) colors.primary else Color.White,
                             animationSpec = DreaminMotion.smooth(),
                             label = "fav_icon_color"
                         )
@@ -1190,7 +1171,7 @@ fun NowPlayingScreen(
                         songId = state.currentSong?.id.orEmpty(),
                         isPlaying = state.playbackState is PlaybackState.Playing,
                         onSeek = onSeek,
-                        activeColor = accent,
+                        activeColor = animatedDominant,
                         secondaryColor = animatedSecondary
                     )
 
@@ -1198,32 +1179,24 @@ fun NowPlayingScreen(
                     val isPlaying = state.playbackState is PlaybackState.Playing
                     val isError = state.playbackState is PlaybackState.Error
 
-                    // 6. Playback Controls: transport in one pill, the download button beside it
+                    // 6. Playback Controls Row (Skip Previous, Dynamic Play/Pause, Skip Next)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(36.dp))
-                            .background(colors.surfaceHigh.copy(alpha = 0.88f))
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         // Skip Previous (Double Triangle)
                         IconButton(
                             onClick = { triggerPreviousAnimated() },
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.SkipPrevious,
                                 contentDescription = "Previous",
                                 tint = Color.White,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(36.dp)
                             )
                         }
 
@@ -1247,7 +1220,7 @@ fun NowPlayingScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(72.dp)
                                 .graphicsLayer {
                                     scaleX = playScale
                                     scaleY = playScale
@@ -1256,18 +1229,22 @@ fun NowPlayingScreen(
                                     clip = false
                                 }
                                 .clip(CircleShape)
-                                .background(accent)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(animatedDominant, animatedSecondary)
+                                    )
+                                )
                                 .clickable(
                                     interactionSource = playInteraction,
-                                    indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.45f), radius = 28.dp),
+                                    indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.45f), radius = 36.dp),
                                     onClick = onPlayPause
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(50.dp),
-                                    color = PlayIconInk.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(64.dp),
+                                    color = Color.White.copy(alpha = 0.85f),
                                     strokeWidth = 2.5.dp
                                 )
                             }
@@ -1275,8 +1252,8 @@ fun NowPlayingScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Refresh,
                                     contentDescription = "Retry playback",
-                                    tint = PlayIconInk,
-                                    modifier = Modifier.size(30.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(36.dp)
                                 )
                             } else {
                                 AnimatedContent(
@@ -1290,8 +1267,8 @@ fun NowPlayingScreen(
                                     Icon(
                                         imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                         contentDescription = if (playing) "Pause" else "Play",
-                                        tint = PlayIconInk,
-                                        modifier = Modifier.size(32.dp)
+                                        tint = Color.White,
+                                        modifier = Modifier.size(38.dp)
                                     )
                                 }
                             }
@@ -1300,45 +1277,15 @@ fun NowPlayingScreen(
                         // Skip Next (Double Triangle)
                         IconButton(
                             onClick = { triggerNextAnimated() },
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.SkipNext,
                                 contentDescription = "Next",
                                 tint = Color.White,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(36.dp)
                             )
                         }
-                    }
-
-                    // Save for offline: tap to save, tap again once saved for the delete option.
-                    var showDownloadMenu by remember { mutableStateOf(false) }
-                    Box {
-                        com.shyan.dreamin.ui.components.DownloadPill(
-                            status = downloadStatus,
-                            accent = accent,
-                            surface = colors.surfaceHigh.copy(alpha = 0.88f),
-                            onClick = {
-                                when (downloadStatus) {
-                                    com.shyan.dreamin.ui.components.DownloadStatus.NotSaved -> {
-                                        haptic.confirm()
-                                        song?.let(onDownload)
-                                    }
-                                    is com.shyan.dreamin.ui.components.DownloadStatus.Saving -> Unit
-                                    com.shyan.dreamin.ui.components.DownloadStatus.Saved -> showDownloadMenu = true
-                                }
-                            }
-                        )
-                        SongOptionsMenu(
-                            expanded = showDownloadMenu,
-                            onDismiss = { showDownloadMenu = false },
-                            actions = listOf(
-                                SongMenuActions.download(isDownloaded = true, isDownloading = false) {
-                                    currentSongId?.let(onDeleteDownload)
-                                }
-                            )
-                        )
-                    }
                     }
 
                     // 7. Bottom Action Bar (Queue Icon, Center Pill with Speaker & Timer, Lyrics Icon)
@@ -1377,7 +1324,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.FormatQuote,
                                 contentDescription = "Lyrics",
-                                tint = if (state.isLyricsViewOpen) accent else Color.White.copy(alpha = 0.85f),
+                                tint = if (state.isLyricsViewOpen) colors.primary else Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
