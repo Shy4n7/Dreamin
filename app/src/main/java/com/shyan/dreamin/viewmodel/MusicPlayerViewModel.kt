@@ -1192,6 +1192,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         _progress.value = PlaybackProgress(pos, duration)
     }
 
+    /**
+     * True while a skip is loading the next song: the queue already shows it, but the player
+     * still holds the old one, paused so it isn't heard. Shown as loading, not paused.
+     */
+    private fun isSwitchingSong(c: MediaController?): Boolean {
+        val loadedId = c?.currentMediaItem?.mediaId ?: return false
+        val queuedId = PlaybackQueueStore.state.value.currentSong?.id ?: return false
+        return loadedId != queuedId
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY && listenSong == null) {
@@ -1202,7 +1212,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val playWhenReady = c?.playWhenReady == true
             val playbackState = when {
                 state == Player.STATE_BUFFERING -> PlaybackState.Loading
-                state == Player.STATE_READY -> if (playWhenReady || isPlaying) PlaybackState.Playing else PlaybackState.Paused
+                state == Player.STATE_READY -> when {
+                    playWhenReady || isPlaying -> PlaybackState.Playing
+                    isSwitchingSong(c) -> PlaybackState.Loading
+                    else -> PlaybackState.Paused
+                }
                 state == Player.STATE_ENDED -> {
                     finishListen()
                     if (QueueTransitions.onAutoEnd(PlaybackQueueStore.state.value) == com.shyan.dreamin.data.queue.AutoEndAction.Stop) PlaybackState.Paused
@@ -1238,6 +1252,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         isPlaying -> PlaybackState.Playing
                         pState == Player.STATE_BUFFERING -> PlaybackState.Loading
                         playWhenReady -> PlaybackState.Playing
+                        isSwitchingSong(c) -> PlaybackState.Loading
                         else -> PlaybackState.Paused
                     }
                 )
@@ -1632,6 +1647,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     activeController = controller
                 }
 
+                // A skip during the lookup moved the queue on; loading this song now would play
+                // it under the next song's title.
+                if (PlaybackQueueStore.state.value.currentSong?.id != song.id) return@launch
+
                 activeController?.apply {
                     // Clear any stale preloaded items (index 1+) before loading a new song.
                     // Without this, jumping to a distant queue item leaves the old preloaded
@@ -2022,8 +2041,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun publishPosition(c: MediaController) {
-        val pos = c.currentPosition.coerceAtLeast(0L)
-        val dur = c.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+        // While a skip loads the next song, the player still holds the old one. Show the new
+        // song at its start, not the old song's time under the new title.
+        val switching = isSwitchingSong(c)
+        val pos = if (switching) 0L else c.currentPosition.coerceAtLeast(0L)
+        val dur = if (switching) 0L else c.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
         val current = _progress.value
         if (pos != current.currentPositionMs || dur != current.durationMs) {
             _progress.value = PlaybackProgress(pos, dur)

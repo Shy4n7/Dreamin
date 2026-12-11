@@ -175,6 +175,11 @@ class QueueController(
 
     private fun play(song: Song, autoplay: Boolean = true) {
         advanceJob?.cancel()
+        // Finding the new song's stream can take a second. Stop the old song now, or it keeps
+        // playing under the new title until the new one loads.
+        if (shouldSilenceOldSong(player.currentMediaItem?.mediaId, song.id, player.isPlaying)) {
+            player.pause()
+        }
         advanceJob = scope.launch {
             try {
                 val url = streamResolver.resolve(song)
@@ -219,6 +224,9 @@ class QueueController(
     private fun continueWithRadio(action: AutoEndAction.ContinueWithRadio, autoplay: Boolean = true) {
         store.publish(action.snapshot)
         advanceJob?.cancel()
+        // Finding more songs can take a few seconds, so stop the old song now. When a song ends
+        // by itself the player has already stopped, so this only acts on a skip.
+        if (player.isPlaying) player.pause()
         advanceJob = scope.launch {
             try {
                 if (store.isExtending.value) {
@@ -344,3 +352,10 @@ class QueueController(
         const val RETRY_PROGRESS_MS = 15_000L
     }
 }
+
+/**
+ * Whether the old song has to be stopped before the next one loads: only when something else is
+ * still audibly playing. At the natural end of a song nothing is playing, so nothing is paused.
+ */
+internal fun shouldSilenceOldSong(loadedSongId: String?, nextSongId: String, isPlaying: Boolean): Boolean =
+    isPlaying && loadedSongId != nextSongId
