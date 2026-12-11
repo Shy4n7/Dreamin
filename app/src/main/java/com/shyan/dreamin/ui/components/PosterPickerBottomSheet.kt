@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +30,10 @@ import coil.compose.AsyncImage
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.service.OfficialArtworkService
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 /**
  * Glassmorphic 1-tap theatrical poster selector bottom sheet.
@@ -161,7 +164,7 @@ fun PosterPickerBottomSheet(
                         .fillMaxWidth()
                         .heightIn(max = 380.dp)
                 ) {
-                    items(candidatePosters, key = { it }) { posterUrl ->
+                    itemsIndexed(candidatePosters, key = { _, url -> url }) { posterIndex, posterUrl ->
                         val isSelected = song.displayArtworkUrl == posterUrl
                         Box(
                             modifier = Modifier
@@ -173,10 +176,14 @@ fun PosterPickerBottomSheet(
                                     color = if (isSelected) colors.primary else Color.White.copy(alpha = 0.1f),
                                     shape = DreaminShapes.medium
                                 )
-                                .clickable {
+                                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
                                     OfficialArtworkService.putCachedPoster(song, posterUrl)
                                     onPosterSelected(posterUrl)
                                     onDismiss()
+                                }
+                                .semantics {
+                                    contentDescription = "Poster ${posterIndex + 1} of ${candidatePosters.size}"
+                                    selected = isSelected
                                 }
                         ) {
                             AsyncImage(

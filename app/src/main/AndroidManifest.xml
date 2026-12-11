@@ -4,6 +4,8 @@
 
     <!-- Network permission for streaming -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the app tell when it is offline -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Background playback -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

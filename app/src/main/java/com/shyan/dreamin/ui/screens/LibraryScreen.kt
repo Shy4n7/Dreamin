@@ -114,6 +114,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 @Composable
 fun LibraryScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    openDownloadsRequest: Int = 0,
     state: PlayerUiState,
     onSongClick: (Song) -> Unit,
     onCreatePlaylist: (String, android.net.Uri?) -> Unit = { _, _ -> },
@@ -150,6 +151,9 @@ fun LibraryScreen(
 
     LaunchedEffect(Unit) {
         onCheckClipboard()
+    }
+    LaunchedEffect(openDownloadsRequest) {
+        if (openDownloadsRequest > 0) tabPagerState.animateScrollToPage(tabs.indexOf("Downloads"))
     }
 
     var lastOpenPlaylistId by remember { mutableStateOf(state.openPlaylistId) }

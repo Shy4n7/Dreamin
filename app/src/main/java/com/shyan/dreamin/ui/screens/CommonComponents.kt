@@ -115,6 +115,7 @@ import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.selection.selectable
 
 
 
@@ -246,9 +247,11 @@ fun BottomNavBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(
+                            .selectable(
+                                selected = isSelected,
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null
+                                indication = null,
+                                role = androidx.compose.ui.semantics.Role.Tab
                             ) { onScreenChange(screen) },
                         contentAlignment = Alignment.Center
                     ) {

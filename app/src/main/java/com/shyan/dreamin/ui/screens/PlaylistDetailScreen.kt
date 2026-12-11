@@ -114,6 +114,9 @@ import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 
 
@@ -2172,7 +2175,12 @@ fun PlaylistSongRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .clickable { onToggleSelect() },
+                        .toggleable(
+                            value = isSelected,
+                            role = androidx.compose.ui.semantics.Role.Checkbox,
+                            onValueChange = { onToggleSelect() }
+                        )
+                        .semantics { contentDescription = "Select ${song.displayTitle}" },
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
