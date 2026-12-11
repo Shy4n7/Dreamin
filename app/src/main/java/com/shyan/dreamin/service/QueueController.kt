@@ -224,6 +224,9 @@ class QueueController(
     private fun continueWithRadio(action: AutoEndAction.ContinueWithRadio, autoplay: Boolean = true) {
         store.publish(action.snapshot)
         advanceJob?.cancel()
+        // Finding more songs can take a few seconds, so stop the old song now. When a song ends
+        // by itself the player has already stopped, so this only acts on a skip.
+        if (player.isPlaying) player.pause()
         advanceJob = scope.launch {
             try {
                 if (store.isExtending.value) {
