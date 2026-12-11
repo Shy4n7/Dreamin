@@ -30,12 +30,61 @@ jobs:
           mkdir -p ~/.gradle
           echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
 
+      # Settings that live only on Shyan's computer, read from repo secrets so the APK built here
+      # talks to the real backend and is signed with the same key as the installed app (a
+      # different key makes Android refuse the update). Nothing here is printed to the log.
+      - name: Release settings from repo secrets
+        env:
+          API_BASE_URL: ${{ secrets.DREAMIN_API_BASE_URL }}
+          AUDD_TOKEN: ${{ secrets.DREAMIN_AUDD_TOKEN }}
+          KEYSTORE_BASE64: ${{ secrets.DREAMIN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DREAMIN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DREAMIN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.DREAMIN_KEY_PASSWORD }}
+        run: |
+          props="$HOME/.gradle/gradle.properties"
+          ready=true
+          if [ -n "$API_BASE_URL" ]; then
+            echo "dreamin.apiBaseUrl=$API_BASE_URL" >> "$props"
+          else
+            echo "::warning::DREAMIN_API_BASE_URL is not set, so this build points at the emulator address."
+            ready=false
+          fi
+          if [ -n "$AUDD_TOKEN" ]; then
+            echo "dreamin.auddToken=$AUDD_TOKEN" >> "$props"
+          fi
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            keystore="$RUNNER_TEMP/dreamin-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$keystore"
+            {
+              echo "dreamin.signing.storeFile=$keystore"
+              echo "dreamin.signing.storePassword=$STORE_PASSWORD"
+              echo "dreamin.signing.keyAlias=$KEY_ALIAS"
+              echo "dreamin.signing.keyPassword=$KEY_PASSWORD"
+            } >> "$props"
+          else
+            echo "::warning::Signing secrets are not all set, so this build is signed with a throwaway key and won't install over the app."
+            ready=false
+          fi
+          echo "RELEASE_APK_READY=$ready" >> "$GITHUB_ENV"
+
       - name: Compile and run unit tests
         run: bash ./gradlew compileDebugKotlin testDebugUnitTest --stacktrace
 
       # The release build is the one installed on phones, so make sure R8 can still shrink it.
       - name: Build release (R8)
         run: bash ./gradlew assembleRelease --stacktrace
+
+      # Only keep the APK when it has the real backend address and signing key, so a build that
+      # can't replace the installed app never gets passed around.
+      - name: Upload release APK
+        if: env.RELEASE_APK_READY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dreamin-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       # Room writes the database schema to app/schemas during the build. Print anything that is
       # new or changed so a schema change is visible in the log and can be committed.
