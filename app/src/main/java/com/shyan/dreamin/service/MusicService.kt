@@ -20,14 +20,19 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.MediaItem
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import coil.ImageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -93,8 +98,9 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
     }
 }
 
-class MusicService : MediaSessionService() {
-    private var mediaSession: MediaSession? = null
+class MusicService : MediaLibraryService() {
+    private var mediaSession: MediaLibrarySession? = null
+    private var carLibrary: CarLibrary? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var sleepTimer: SleepTimerController? = null
     private var isShuffleOn: Boolean = false
@@ -205,12 +211,14 @@ class MusicService : MediaSessionService() {
         val downloadRepo = DownloadRepository(applicationContext, AppDatabase.getInstance(applicationContext).downloadDao())
         val resolver = StreamResolver(downloadRepo, NetworkService.api)
         streamResolver = resolver
+        val catalog = CatalogRepository(NetworkService.api)
+        carLibrary = CarLibrary(applicationContext, catalog, downloadRepo)
         queueController = QueueController(
             context = applicationContext,
             player = player,
             scope = serviceScope,
             streamResolver = resolver,
-            catalog = CatalogRepository(NetworkService.api),
+            catalog = catalog,
             downloadRepo = downloadRepo
         ).also { it.start() }
         sleepTimer = SleepTimerController(
@@ -271,12 +279,13 @@ class MusicService : MediaSessionService() {
             }
         }
 
-        val sessionCallback = object : MediaSession.Callback {
+        val sessionCallback = object : MediaLibrarySession.Callback {
             override fun onConnect(
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
-                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                // Library commands let car screens (Android Auto) browse and search the library.
+                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                     .add(SessionCommand(CUSTOM_COMMAND_FAVORITE, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_SHUFFLE, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_SET_SLEEP_TIMER, Bundle.EMPTY))
@@ -318,6 +327,113 @@ class MusicService : MediaSessionService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = resumePlayback()
+
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val library = carLibrary
+                    ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                val rootParams = LibraryParams.Builder().setExtras(library.rootExtras()).build()
+                return Futures.immediateFuture(LibraryResult.ofItem(library.root(), rootParams))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
+                val items = it.children(parentId)
+                if (items == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                else LibraryResult.ofItemList(ImmutableList.copyOf(CarMediaIds.page(items, page, pageSize)), params)
+            }
+
+            override fun onGetItem(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                mediaId: String
+            ): ListenableFuture<LibraryResult<MediaItem>> = libraryFuture<MediaItem> {
+                val item = it.item(mediaId)
+                if (item == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                else LibraryResult.ofItem(item, null)
+            }
+
+            override fun onSearch(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<Void>> {
+                val library = carLibrary
+                    ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+                serviceScope.launch {
+                    val count = runCatching { library.search(query).size }
+                        .onFailure { e -> android.util.Log.w("MusicService", "Car search failed: ${e.message}") }
+                        .getOrDefault(0)
+                    session.notifySearchResultChanged(browser, query, count, params)
+                }
+                return Futures.immediateFuture(LibraryResult.ofVoid())
+            }
+
+            override fun onGetSearchResult(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryFuture<ImmutableList<MediaItem>> {
+                val items = it.search(query)
+                LibraryResult.ofItemList(ImmutableList.copyOf(CarMediaIds.page(items, page, pageSize)), params)
+            }
+
+            override fun onSetMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>,
+                startIndex: Int,
+                startPositionMs: Long
+            ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                // The app itself sends songs it has already resolved to a stream: play them as sent.
+                if (mediaItems.all { it.localConfiguration != null }) {
+                    return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+                }
+                val picked = mediaItems.getOrNull(startIndex.coerceAtLeast(0)) ?: mediaItems.firstOrNull()
+                    ?: return Futures.immediateFailedFuture(IllegalArgumentException("Nothing to play"))
+                return playFromCar(picked, startPositionMs)
+            }
+
+            override fun onAddMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>
+            ): ListenableFuture<MutableList<MediaItem>> {
+                if (mediaItems.all { it.localConfiguration != null }) {
+                    return Futures.immediateFuture(mediaItems)
+                }
+                // A car or watch adding a song to the queue: put it next in the app's queue.
+                val future = SettableFuture.create<MutableList<MediaItem>>()
+                serviceScope.launch {
+                    try {
+                        val library = carLibrary
+                        mediaItems.filter { it.localConfiguration == null }.forEach { item ->
+                            val song = library?.selectionFor(item.mediaId)?.start ?: return@forEach
+                            PlaybackQueueStore.update { QueueTransitions.playAfterCurrent(it, song) }
+                        }
+                        future.set(mediaItems.filter { it.localConfiguration != null }.toMutableList())
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        future.cancel(false)
+                        throw e
+                    } catch (e: Exception) {
+                        future.setException(e)
+                    }
+                }
+                return future
+            }
         }
 
         val sessionActivity = PendingIntent.getActivity(
@@ -325,8 +441,7 @@ class MusicService : MediaSessionService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        mediaSession = MediaSession.Builder(this, forwardingPlayer)
-            .setCallback(sessionCallback)
+        mediaSession = MediaLibrarySession.Builder(this, forwardingPlayer, sessionCallback)
             .setBitmapLoader(CoilBitmapLoader(this))
             .setSessionActivity(sessionActivity)
             .build()
@@ -354,6 +469,83 @@ class MusicService : MediaSessionService() {
         } catch (e: Exception) {
             android.util.Log.w("MusicService", "Suppressed foreground start notification exception in background: ${e.message}")
         }
+    }
+
+    /** Runs a library lookup off the binder call and hands its answer back as a future. */
+    private fun <T> libraryFuture(
+        block: suspend (CarLibrary) -> LibraryResult<T>
+    ): ListenableFuture<LibraryResult<T>> {
+        val library = carLibrary
+            ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+        val future = SettableFuture.create<LibraryResult<T>>()
+        serviceScope.launch {
+            try {
+                future.set(block(library))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                future.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicService", "Car library request failed: ${e.message}")
+                future.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO))
+            }
+        }
+        return future
+    }
+
+    /**
+     * A car screen or voice request picked [item]. Queue the list it came from, the way tapping a
+     * song in the app does, and start the picked song.
+     */
+    private fun playFromCar(
+        item: MediaItem,
+        startPositionMs: Long
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        serviceScope.launch {
+            try {
+                val library = carLibrary
+                val resolver = streamResolver
+                if (library == null || resolver == null) {
+                    future.setException(IllegalStateException("Player is not ready"))
+                    return@launch
+                }
+                val voiceQuery = item.requestMetadata.searchQuery
+                val selection = if (item.mediaId.isBlank() || voiceQuery != null) {
+                    library.selectionForVoice(voiceQuery)
+                } else {
+                    library.selectionFor(item.mediaId)
+                }
+                if (selection == null) {
+                    future.setException(IllegalArgumentException("Nothing found to play"))
+                    return@launch
+                }
+                val song = selection.start
+                PlaybackQueueStore.clearHalt()
+                PlaybackQueueStore.update {
+                    QueueTransitions.replaceQueue(it, selection.songs, selection.fixedList, song)
+                }
+                val url = resolver.resolve(song)
+                if (PlaybackQueueStore.state.value.currentSong?.id != song.id) {
+                    future.setException(IllegalStateException("Queue changed while starting"))
+                    return@launch
+                }
+                val position = if (startPositionMs == C.TIME_UNSET) 0L else startPositionMs.coerceAtLeast(0L)
+                future.set(
+                    MediaSession.MediaItemsWithStartPosition(
+                        listOf(MediaItemFactory.build(song, url)),
+                        0,
+                        position
+                    )
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                future.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicService", "Car playback failed: ${e.message}")
+                future.setException(e)
+            }
+        }
+        return future
     }
 
     private fun resumePlayback(): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
@@ -505,6 +697,7 @@ class MusicService : MediaSessionService() {
         sleepTimer = null
         queueController?.release()
         queueController = null
+        carLibrary = null
         serviceScope.cancel()
         try {
             if (wifiLock?.isHeld == true) {
