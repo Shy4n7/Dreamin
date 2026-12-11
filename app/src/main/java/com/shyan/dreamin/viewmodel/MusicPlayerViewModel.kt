@@ -1192,6 +1192,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         _progress.value = PlaybackProgress(pos, duration)
     }
 
+    /**
+     * True while a skip is loading the next song: the queue already shows it, but the player
+     * still holds the old one, paused so it isn't heard. Shown as loading, not paused.
+     */
+    private fun isSwitchingSong(c: MediaController?): Boolean {
+        val loadedId = c?.currentMediaItem?.mediaId ?: return false
+        val queuedId = PlaybackQueueStore.state.value.currentSong?.id ?: return false
+        return loadedId != queuedId
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY && listenSong == null) {
@@ -1202,7 +1212,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val playWhenReady = c?.playWhenReady == true
             val playbackState = when {
                 state == Player.STATE_BUFFERING -> PlaybackState.Loading
-                state == Player.STATE_READY -> if (playWhenReady || isPlaying) PlaybackState.Playing else PlaybackState.Paused
+                state == Player.STATE_READY -> when {
+                    playWhenReady || isPlaying -> PlaybackState.Playing
+                    isSwitchingSong(c) -> PlaybackState.Loading
+                    else -> PlaybackState.Paused
+                }
                 state == Player.STATE_ENDED -> {
                     finishListen()
                     if (QueueTransitions.onAutoEnd(PlaybackQueueStore.state.value) == com.shyan.dreamin.data.queue.AutoEndAction.Stop) PlaybackState.Paused
@@ -1238,6 +1252,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         isPlaying -> PlaybackState.Playing
                         pState == Player.STATE_BUFFERING -> PlaybackState.Loading
                         playWhenReady -> PlaybackState.Playing
+                        isSwitchingSong(c) -> PlaybackState.Loading
                         else -> PlaybackState.Paused
                     }
                 )
