@@ -472,11 +472,11 @@ class MusicService : MediaLibraryService() {
     }
 
     /** Runs a library lookup off the binder call and hands its answer back as a future. */
-    private fun <T> libraryFuture(
+    private fun <T : Any> libraryFuture(
         block: suspend (CarLibrary) -> LibraryResult<T>
     ): ListenableFuture<LibraryResult<T>> {
         val library = carLibrary
-            ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN))
+            ?: return Futures.immediateFuture(LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_UNKNOWN))
         val future = SettableFuture.create<LibraryResult<T>>()
         serviceScope.launch {
             try {
@@ -486,7 +486,7 @@ class MusicService : MediaLibraryService() {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("MusicService", "Car library request failed: ${e.message}")
-                future.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_IO))
+                future.set(LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_IO))
             }
         }
         return future
