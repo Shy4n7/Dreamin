@@ -49,6 +49,27 @@ object SpotifyImportService {
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
+    private val PLAYLIST_ID_IN_TEXT = Regex("playlist[/:][a-zA-Z0-9]{22}")
+    private val OTHER_SPOTIFY_KIND = Regex("""spotify(?:\.com/(?:intl-[a-z-]+/)?|:)(album|track|artist|show|episode)[/:]""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Checks pasted text before any network call. Returns null when it can be imported (a playlist
+     * link, or a spotify.link / spoti.fi short link that only resolves online), otherwise a short
+     * message saying what's wrong.
+     */
+    fun linkProblem(input: String): String? {
+        val text = input.trim()
+        if (text.isEmpty()) return "Paste a Spotify playlist link"
+        if (PLAYLIST_ID_IN_TEXT.containsMatchIn(text)) return null
+        if (text.contains("spotify.link", ignoreCase = true) || text.contains("spoti.fi", ignoreCase = true)) return null
+        OTHER_SPOTIFY_KIND.find(text)?.let { m ->
+            val kind = m.groupValues[1].lowercase()
+            val article = if (kind == "album" || kind == "artist" || kind == "episode") "an" else "a"
+            return "That's $article $kind link. Paste a playlist link instead."
+        }
+        return "That isn't a Spotify playlist link"
+    }
+
     /**
      * Extracts the 22-character Spotify Playlist ID from any Spotify URL.
      * Supports open.spotify.com, spotify.link redirects, intl prefixes, and query parameters.

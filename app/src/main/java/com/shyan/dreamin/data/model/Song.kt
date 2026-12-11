@@ -244,6 +244,7 @@ data class PlayerUiState(
     val detectedYouTubeClipboardUrl: String? = null,
     val detectedYouTubeTrack: Song? = null,
     val isSyncingSpotifyPlaylist: Boolean = false,
+    val spotifySyncResult: SpotifySyncResult? = null,
     val spotifySyncAlerts: List<SpotifySyncAlert> = emptyList(),
     /** Null = JioSaavn (default). "youtube" = currently streaming via YouTube InnerTube fallback. */
     val currentSongStreamSource: String? = null,
@@ -302,3 +303,10 @@ sealed class SpotifyImportState {
     data class Error(val message: String) : SpotifyImportState()
 }
 
+/** How the last "Sync with Spotify" went. [id] changes on every sync, so the same outcome twice still shows. */
+data class SpotifySyncResult(
+    val id: Long,
+    val playlistId: Long,
+    val added: Int,
+    val failed: Boolean
+)

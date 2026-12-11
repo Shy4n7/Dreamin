@@ -486,6 +486,7 @@ private fun MainAppScaffold(
                             onUpdateSongArtwork = { song, poster -> vm.updateSongArtworkAcrossApp(song.id, poster) },
                             onSyncSpotify = { vm.syncSpotifyPlaylist(openPlaylist.id) },
                             isSyncingSpotify = state.isSyncingSpotifyPlaylist,
+                            spotifySyncResult = state.spotifySyncResult,
                             quickPickSongs = remember(state.favorites, state.trendingCharts, state.recentlyPlayed) {
                                 (state.favorites + state.trendingCharts + state.recentlyPlayed).distinctBy { it.id }
                             },

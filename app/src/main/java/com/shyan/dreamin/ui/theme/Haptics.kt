@@ -32,6 +32,12 @@ class DreaminHaptics(private val view: View) {
 
     fun longPress() = perform(HapticFeedbackConstants.LONG_PRESS)
 
+    /** A short "no" for an input that was refused. Falls back to a plain tick before Android 11. */
+    fun reject() = perform(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT
+        else HapticFeedbackConstants.CONTEXT_CLICK
+    )
+
     private fun perform(constant: Int) {
         view.performHapticFeedback(constant)
     }

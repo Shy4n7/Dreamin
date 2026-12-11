@@ -759,15 +759,18 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         dismissedSyncAlertPlaylists.remove(playlistId)
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSyncingSpotifyPlaylist = true) }
+            // Reported back to the playlist page so the sync button can say how it went.
+            var added = 0
+            var failed = false
             try {
                 val spotifyId = playlistRepo.getSpotifyPlaylistId(playlistId)
                 if (spotifyId.isNullOrBlank()) {
-                    _uiState.update { it.copy(isSyncingSpotifyPlaylist = false) }
+                    failed = true
                     return@launch
                 }
                 val details = com.shyan.dreamin.data.service.SpotifyImportService.fetchPlaylistDetails(spotifyId, getApplication())
                 if (details == null || details.tracks.isEmpty()) {
-                    _uiState.update { it.copy(isSyncingSpotifyPlaylist = false) }
+                    failed = true
                     return@launch
                 }
                 val existingSongs = playlistRepo.getSongs(playlistId)
@@ -796,6 +799,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     }
                     if (newlyMatched.isNotEmpty()) {
                         playlistRepo.addSongs(playlistId, newlyMatched, startPosition = playlistRepo.nextPosition(playlistId))
+                        added = newlyMatched.size
                         val updatedAll = existingSongs + newlyMatched
                         if (_uiState.value.openPlaylistId == playlistId) {
                             _uiState.update { it.copy(openPlaylistSongs = updatedAll) }
@@ -806,9 +810,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     state.copy(spotifySyncAlerts = state.spotifySyncAlerts.filterNot { it.playlistId == playlistId })
                 }
             } catch (e: Exception) {
+                failed = true
                 android.util.Log.w("MusicVM", "syncSpotifyPlaylist failed: ${e.message}")
             } finally {
-                _uiState.update { it.copy(isSyncingSpotifyPlaylist = false) }
+                val result = SpotifySyncResult(
+                    id = System.nanoTime(),
+                    playlistId = playlistId,
+                    added = added,
+                    failed = failed
+                )
+                _uiState.update { it.copy(isSyncingSpotifyPlaylist = false, spotifySyncResult = result) }
             }
         }
     }
