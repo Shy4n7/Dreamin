@@ -29,14 +29,6 @@ Every major streaming app makes the same tradeoffs: ads between songs, discovery
 - **Playlists, favorites, sleep timer and weekly listening stats**
 - **Themes:** Sonic Nocturne, Blue Hour, Rose Dusk and Forest Night
 
-## Design
-
-UI explorations that guided the Now Playing and Search screens (HTML mockups in [`docs/designs`](docs/designs)):
-
-| Now Playing (Oceanic Glass) | Now Playing (variant) | Search (bento grid) |
-|---|---|---|
-| <img src="docs/designs/now_playing_oceanic_glass_1/screen.png" width="240"> | <img src="docs/designs/now_playing_oceanic_glass_2/screen.png" width="240"> | <img src="docs/designs/search_bento_grid/screen.png" width="240"> |
-
 ## Install
 
 Download the latest signed APK from [Releases](https://github.com/Shy4n7/Dreamin/releases/latest) and open it on your phone (Android 8.0 or newer). You may need to allow installs from unknown sources.
