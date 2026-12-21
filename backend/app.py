@@ -36,7 +36,8 @@ DATA_DIR.mkdir(exist_ok=True)
 PLAY_HISTORY_FILE = DATA_DIR / "play_history.json"
 USERS_FILE        = DATA_DIR / "users.json"
 
-ADMIN_TOKEN = os.environ.get("DREAMIN_ADMIN_TOKEN", "shyan-admin-2025")
+# No default on purpose: the admin page stays closed until this is set
+ADMIN_TOKEN = os.environ.get("DREAMIN_ADMIN_TOKEN", "")
 
 # ── In-memory caches ────────────────────────────────────────────────────────
 
@@ -567,7 +568,7 @@ async def register(req: RegisterRequest):
 
 @app.get("/admin/users", response_class=HTMLResponse)
 async def admin_users(token: str = Query(...)):
-    if token != ADMIN_TOKEN:
+    if not ADMIN_TOKEN or token != ADMIN_TOKEN:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))

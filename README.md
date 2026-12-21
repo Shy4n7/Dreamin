@@ -105,8 +105,11 @@ For the local admin analytics dashboard:
 ```bash
 cd backend
 pip install -r requirements.txt
+export DREAMIN_ADMIN_TOKEN="choose-a-long-random-value"   # PowerShell: $env:DREAMIN_ADMIN_TOKEN = "..."
 python app.py
 ```
+
+The admin page stays closed (403) until `DREAMIN_ADMIN_TOKEN` is set.
 
 ## API reference (optional backend)
 
@@ -146,6 +149,13 @@ Bump the number in `release/VERSION` and merge to `main`. The Release APK workfl
 - Social listening: share what you are playing with friends
 - Smarter recommendations: move beyond history toward taste modeling
 - iOS support
+
+## What I learned
+
+- Keep all player state in one flow, so the app, lock screen and car screen never disagree.
+- Playback has to survive slow networks and the app being closed, so it runs in its own service with a cache.
+- Queue logic is easy to break without noticing. Unit tests catch dropped or repeated songs.
+- Default secrets in code are public secrets.
 
 ## License
 
