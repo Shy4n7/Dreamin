@@ -246,25 +246,70 @@ data class PlayerUiState(
     val isSyncingSpotifyPlaylist: Boolean = false,
     val spotifySyncResult: SpotifySyncResult? = null,
     val spotifySyncAlerts: List<SpotifySyncAlert> = emptyList(),
-    /** Null = JioSaavn (default). "youtube" = currently streaming via YouTube InnerTube fallback. */
+    /** "youtube" while the current song streams from YouTube, otherwise null. See [currentAudioFormat] for the real source. */
     val currentSongStreamSource: String? = null,
     val currentAudioFormat: AudioFormatInfo? = null
 )
 
 @Immutable
 data class AudioFormatInfo(
-    val codec: String = "AAC",
-    val bitrateKbps: Int = 320,
-    val sampleRateHz: Int = 44100,
-    val channelCount: Int = 2,
+    // Blank or 0 means not known yet. Never fill in a likely value: this is shown as fact.
+    val codec: String = "",
+    val bitrateKbps: Int = 0,
+    val sampleRateHz: Int = 0,
+    val channelCount: Int = 0,
     val isLossless: Boolean = false,
-    val source: String = "JioSaavn 320k"
+    val source: String = StreamSource.UNKNOWN.label
 ) {
     val displayQualityBadge: String get() = when {
         isLossless && sampleRateHz > 48000 -> "Hi-Res 24-bit"
         isLossless -> "Lossless FLAC"
-        codec.contains("opus", ignoreCase = true) || source.contains("youtube", ignoreCase = true) -> "${if (bitrateKbps in 1..999) bitrateKbps else 160}k Opus"
-        else -> "${if (bitrateKbps in 1..999) bitrateKbps else 320}k $codec"
+        bitrateKbps > 0 -> "${bitrateKbps}k $codec".trim()
+        else -> codec
+    }
+
+    val codecLabel: String get() = codec.ifBlank { UNKNOWN }
+    val bitrateLabel: String get() = if (bitrateKbps > 0) "$bitrateKbps kbps" else UNKNOWN
+    val sampleRateLabel: String get() = if (sampleRateHz > 0) "${sampleRateHz / 1000f} kHz" else UNKNOWN
+    val channelsLabel: String get() = when {
+        channelCount <= 0 -> UNKNOWN
+        channelCount == 1 -> "Mono"
+        channelCount == 2 -> "Stereo"
+        else -> "$channelCount channels"
+    }
+
+    companion object {
+        private const val UNKNOWN = "Unknown"
+
+        /**
+         * What is playing, from the opened file when the player has read it ([mimeType] and the rest)
+         * and from the link otherwise. The file's own average bitrate wins over the link's.
+         */
+        fun of(
+            stream: StreamInfo?,
+            mimeType: String? = null,
+            averageBitrateBps: Int = 0,
+            sampleRateHz: Int = 0,
+            channelCount: Int = 0
+        ): AudioFormatInfo {
+            val mime = mimeType.orEmpty().lowercase()
+            val isLossless = mime.contains("flac") || mime.contains("alac")
+            return AudioFormatInfo(
+                codec = when {
+                    mime.contains("mp4a") || mime.contains("aac") -> "AAC"
+                    mime.contains("opus") -> "Opus"
+                    mime.contains("alac") -> "ALAC"
+                    mime.contains("flac") -> "FLAC"
+                    mime.contains("mpeg") || mime.contains("mp3") -> "MP3"
+                    else -> mime.substringAfter("audio/", "").uppercase()
+                },
+                bitrateKbps = if (averageBitrateBps > 0) Math.round(averageBitrateBps / 1000f) else stream?.bitrateKbps ?: 0,
+                sampleRateHz = sampleRateHz.coerceAtLeast(0),
+                channelCount = channelCount.coerceAtLeast(0),
+                isLossless = isLossless,
+                source = (stream?.source ?: StreamSource.UNKNOWN).label
+            )
+        }
     }
 }
 

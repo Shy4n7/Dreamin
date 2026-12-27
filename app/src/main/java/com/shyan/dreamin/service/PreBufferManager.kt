@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheWriter
+import com.shyan.dreamin.data.service.JioSaavnStreams
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,9 @@ import kotlinx.coroutines.runInterruptible
  * starting a pre-buffer cancels every other one. On a metered network nothing is
  * pre-buffered unless the listener turned on [preBufferOnMetered], so by default mobile
  * data is only spent on songs that actually play.
+ *
+ * It is also the first to find out that the next song's file is missing, while there is still time
+ * to pick another one before the current song ends.
  */
 @OptIn(UnstableApi::class)
 object PreBufferManager {
@@ -59,7 +63,8 @@ object PreBufferManager {
         context: Context,
         songId: String,
         streamUrl: String,
-        scope: CoroutineScope
+        scope: CoroutineScope,
+        onFileMissing: () -> Unit = {}
     ) {
         if (streamUrl.isBlank() || streamUrl.startsWith("file://") || streamUrl.startsWith("/")) return
         synchronized(jobs) {
@@ -94,6 +99,7 @@ object PreBufferManager {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.d("PreBufferManager", "Pre-buffer skipped for $songId: ${e.message}")
+                if (e.httpStatus() in JioSaavnStreams.MISSING_FILE_STATUSES) onFileMissing()
             } finally {
                 synchronized(jobs) {
                     if (jobs[songId] === coroutineContext[Job]) jobs.remove(songId)

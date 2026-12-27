@@ -34,6 +34,78 @@ object CatalogMatch {
         return if (best.confidence == IntelliMatchEngine.MatchConfidence.LOW) null else best.song
     }
 
+    /**
+     * The candidate that can stand in for [song] when its own ID gives no stream, or null when none
+     * is clearly the same recording. Stricter than [pick], because the result plays under the
+     * name of [song]: a remix, another language's version or a very different length is refused.
+     */
+    fun pickSameRecording(song: Song, candidates: List<Song>): Song? {
+        val wantedLanguage = languageTag(song.title) ?: song.language.lowercase().trim()
+        val possible = candidates.filter { candidate ->
+            val tag = languageTag(candidate.title)
+            val isSameLanguage = when {
+                tag != null -> tag == wantedLanguage
+                languageTag(song.title) != null -> candidate.language.lowercase().trim() == wantedLanguage
+                else -> true
+            }
+            val gapMs = lengthGapMs(song, candidate)
+            isSameLanguage && versionWords(candidate.title) == versionWords(song.title) &&
+                (gapMs == null || gapMs <= SAME_RECORDING_GAP_MS) &&
+                isSameTitle(song.title, candidate.title, isSameLength = gapMs != null && gapMs <= SAME_LENGTH_GAP_MS)
+        }
+        pick(song.title, song.artist, possible, song.duration, wantedLanguage.ifBlank { ORIGINAL_LANGUAGE })
+            ?.let { return it }
+        // Film songs are credited to the composer in one catalog and the singer in another. The same
+        // title at practically the same length is still the same song.
+        return possible.firstOrNull { candidate ->
+            lengthGapMs(song, candidate).let { it != null && it <= SAME_LENGTH_GAP_MS }
+        }
+    }
+
+    /**
+     * Whether two titles name the same song, allowing for spelling ("Kuthu", "Koothu") and a subtitle
+     * after a dash. [pick] alone is looser: a shared artist can carry a quite different title. A title
+     * that only starts the same counts when the songs are also the same length.
+     */
+    private fun isSameTitle(a: String, b: String, isSameLength: Boolean): Boolean {
+        if (a.filter { it.isDigit() } != b.filter { it.isDigit() }) return false
+        val keysA = titleKeys(a)
+        val keysB = titleKeys(b)
+        // A title in Tamil or another script can't be compared with one in English letters.
+        if (keysA.isEmpty() || keysB.isEmpty()) return isSameLength
+        return keysA.any { x ->
+            keysB.any { y ->
+                x == y || IntelliMatchEngine.jaroWinkler(x, y) >= SAME_TITLE_SIMILARITY ||
+                    (isSameLength && (x.startsWith(y) || y.startsWith(x)))
+            }
+        }
+    }
+
+    private fun titleKeys(title: String): Set<String> {
+        val (base, full) = IntelliMatchEngine.decomposeTitle(title)
+        return setOf(base, full).map { IntelliMatchEngine.normalizePhonetics(it) }.filter { it.isNotBlank() }.toSet()
+    }
+
+    private const val SAME_TITLE_SIMILARITY = 0.92
+    private const val SAME_RECORDING_GAP_MS = 35_000L
+    private const val SAME_LENGTH_GAP_MS = 3_000L
+
+    private val LANGUAGE_TAG = Regex(
+        """(?i)[(\[\-]\s*(tamil|telugu|hindi|malayalam|kannada|punjabi|bengali|marathi|bhojpuri|english)\b"""
+    )
+    private val VERSION_WORDS = Regex(
+        """(?i)\b(remix|slowed|reverb|lofi|lo-fi|8d|sped up|karaoke|instrumental|cover|unplugged|reprise|live|mashup|acoustic)\b"""
+    )
+
+    private fun languageTag(title: String): String? = LANGUAGE_TAG.find(title)?.groupValues?.get(1)?.lowercase()
+
+    private fun versionWords(title: String): Set<String> =
+        VERSION_WORDS.findAll(title).map { it.value.lowercase().replace("-", "") }.toSet()
+
+    /** How far apart two songs are in length, or null when either length is unknown. */
+    private fun lengthGapMs(a: Song, b: Song): Long? =
+        if (a.duration > 0L && b.duration > 0L) kotlin.math.abs(a.duration - b.duration) else null
+
     // Words an album title adds around the movie name, normalized the same way as the names.
     private val ALBUM_EXTRA_WORDS: Set<String> by lazy {
         listOf(

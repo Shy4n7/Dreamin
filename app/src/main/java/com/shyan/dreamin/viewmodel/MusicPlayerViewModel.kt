@@ -76,8 +76,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val MESSAGE_BUFFER = 4
         const val REPLAY_START_WINDOW_MS = 1_000L
         const val REPLAY_MIN_PLAYED_MS = 3_000L
-        val YOUTUBE_FORMAT = AudioFormatInfo(codec = "Opus", bitrateKbps = 160, sampleRateHz = 48000, isLossless = false, source = "YouTube Music (160k Opus)")
-        val JIOSAAVN_FORMAT = AudioFormatInfo(codec = "AAC", bitrateKbps = 320, sampleRateHz = 44100, isLossless = false, source = "JioSaavn (320k AAC)")
     }
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -1190,6 +1188,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val duration = c.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
         _uiState.update { it.copy(currentSong = song, playbackState = playbackState) }
         _progress.value = PlaybackProgress(pos, duration)
+        publishStreamSource(song.id)
     }
 
     /**
@@ -1260,54 +1259,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         override fun onTracksChanged(tracks: Tracks) {
-            for (group in tracks.groups) {
-                if (group.type == C.TRACK_TYPE_AUDIO && group.isSelected) {
-                    for (i in 0 until group.length) {
-                        if (group.isTrackSelected(i)) {
-                            val format = group.getTrackFormat(i)
-                            val mime = format.sampleMimeType ?: ""
-                            val bitrateBps = if (format.bitrate > 0) format.bitrate else (format.averageBitrate.takeIf { it > 0 } ?: 0)
-                            val bitrateKbps = if (bitrateBps > 0) bitrateBps / 1000 else 0
-                            val sampleRate = if (format.sampleRate > 0) format.sampleRate else 44100
-                            val channels = if (format.channelCount > 0) format.channelCount else 2
-                            val isLossless = mime.contains("flac", ignoreCase = true) || mime.contains("alac", ignoreCase = true)
-                            val isOpus = mime.contains("opus", ignoreCase = true)
-                            val codecName = when {
-                                mime.contains("mp4a", ignoreCase = true) || mime.contains("aac", ignoreCase = true) -> "AAC"
-                                isOpus -> "Opus"
-                                isLossless -> "FLAC"
-                                mime.contains("mpeg", ignoreCase = true) || mime.contains("mp3", ignoreCase = true) -> "MP3"
-                                else -> mime.substringAfter("audio/").uppercase().ifBlank { "AAC" }
-                            }
-                            val state = _uiState.value
-                            val isYt = state.currentSong?.id?.startsWith("yt_") == true || state.currentSongStreamSource == "youtube"
-                            val displayBitrate = when {
-                                bitrateKbps in 1..999 -> bitrateKbps
-                                isOpus || isYt -> 160
-                                else -> 320
-                            }
-                            val source = when {
-                                isYt -> "YouTube Music ($displayBitrate k Opus)"
-                                isLossless -> "Local Lossless FLAC"
-                                else -> "JioSaavn ($displayBitrate k AAC)"
-                            }
-                            _uiState.update { s ->
-                                s.copy(
-                                    currentAudioFormat = AudioFormatInfo(
-                                        codec = codecName,
-                                        bitrateKbps = displayBitrate,
-                                        sampleRateHz = sampleRate,
-                                        channelCount = channels,
-                                        isLossless = isLossless,
-                                        source = source
-                                    )
-                                )
-                            }
-                            break
-                        }
-                    }
-                }
-            }
+            _uiState.value.currentSong?.let { publishStreamSource(it.id) }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -1378,15 +1330,32 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         if (durationMs > 0L) listenDurationMs = durationMs
     }
 
+    /** Shows where [songId] really streams from and what the player found in the file. */
     private fun publishStreamSource(songId: String) {
-        val isYt = com.shyan.dreamin.service.StreamResolver.isYoutubeStream(songId)
+        val stream = com.shyan.dreamin.service.StreamResolver.streamInfo(songId)
+        val track = controller?.takeIf { it.currentMediaItem?.mediaId == songId }?.currentTracks?.playingAudioFormat()
+        val format = AudioFormatInfo.of(
+            stream = stream,
+            mimeType = track?.sampleMimeType,
+            averageBitrateBps = track?.averageBitrate ?: 0,
+            sampleRateHz = track?.sampleRate ?: 0,
+            channelCount = track?.channelCount ?: 0
+        )
         _uiState.update {
             if (it.currentSong?.id != songId) it
             else it.copy(
-                currentSongStreamSource = if (isYt) "youtube" else null,
-                currentAudioFormat = if (isYt) YOUTUBE_FORMAT else JIOSAAVN_FORMAT
+                currentSongStreamSource = if (stream?.source == StreamSource.YOUTUBE) "youtube" else null,
+                currentAudioFormat = format
             )
         }
+    }
+
+    private fun Tracks.playingAudioFormat(): androidx.media3.common.Format? {
+        for (group in groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (i in 0 until group.length) if (group.isTrackSelected(i)) return group.getTrackFormat(i)
+        }
+        return null
     }
 
     private val backgroundSyncDispatcher = Dispatchers.IO.limitedParallelism(2)
@@ -1801,8 +1770,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val (cleanTitle, cleanArtist) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.cleanTrackMetadata(song.title, song.artist)
             val cleanSong = song.copy(title = cleanTitle, artist = cleanArtist)
             try {
-                val streamUrl = resolveStreamUrl(cleanSong)
-                val result = downloadRepo.downloadSong(cleanSong, streamUrl)
+                // Looked up under the original title, which still says which version it is.
+                val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url) }
                 if (result.isFailure) {
                     android.util.Log.e("MusicVM", "Download failed for ${song.title}")
                 }
