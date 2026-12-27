@@ -5,6 +5,7 @@ import com.shyan.dreamin.data.local.DownloadRepository
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.network.MusicApi
 import com.shyan.dreamin.data.network.NetworkService
+import com.shyan.dreamin.data.recommendation.CatalogMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -20,10 +21,9 @@ import javax.crypto.spec.SecretKeySpec
  * Provides a unified, high-reliability stream resolution pipeline for any song request across Dreamin:
  * 1. Offline / Smart-Prefetch Local Storage (0ms offline playback).
  * 2. In-Memory LRU Stream Cache (0ms instant return).
- * 3. Direct JioSaavn PID Lookup with Cloudflare CDN 320kbps Auth Token Signing.
- * 4. Native 0ms DES-ECB Decryption Fallback.
- * 5. Resilient Multi-Query Search Fallback with CDN Token Signing.
- * 6. Cloud Backend Server Fallback.
+ * 3. Direct JioSaavn PID Lookup: 320 kbps, or 160 when the song has no working 320 file.
+ * 4. Multi-Query Search Fallback, only for a result that really is the same song.
+ * 5. Cloud Backend Server Fallback.
  */
 object AudioStreamResolver {
 
@@ -97,12 +97,24 @@ object AudioStreamResolver {
     /**
      * Clears in-memory stream cache.
      */
-    fun clearCache(): Unit = synchronized(streamUrlCache) {
-        streamUrlCache.clear()
+    fun clearCache() {
+        synchronized(streamUrlCache) { streamUrlCache.clear() }
+        JioSaavnStreams.clearBroken()
     }
 
     /**
-     * Resolves a guaranteed, playable 320kbps audio stream URL for any [Song].
+     * Gives up on [url] for [songId], so the next [resolveStreamUrl] returns a lower bitrate or none.
+     * Returns true when another version is worth trying (see [JioSaavnStreams.markBroken]).
+     */
+    fun giveUpOnFile(songId: String, url: String): Boolean {
+        val isNews = JioSaavnStreams.markBroken(songId, url)
+        if (isNews) removeCachedStreamUrl(songId)
+        return isNews
+    }
+
+    /**
+     * Resolves the best JioSaavn (or, for `yt_` songs, YouTube) stream URL for any [Song].
+     * Throws [IllegalStateException] when there is none, so the caller can try YouTube.
      */
     suspend fun resolveStreamUrl(
         song: Song,
@@ -166,43 +178,29 @@ object AudioStreamResolver {
                     val songObj = details.optJSONObject(songId)
                         ?: if (details.length() == 1) details.optJSONObject(details.keys().next()) else null
 
-                    val encUrl = songObj?.optString("encrypted_media_url", "")
-                        ?: songObj?.optJSONObject("more_info")?.optString("encrypted_media_url", "") ?: ""
-
-                    if (encUrl.isNotBlank()) {
-                        val directDecrypted = decryptJioSaavnMediaUrl(encUrl)
-                        if (!directDecrypted.isNullOrBlank()) {
-                            Log.d(TAG, "Successfully resolved direct stream for $songId via DES: $directDecrypted")
-                            putCachedStreamUrl(songId, directDecrypted)
-                            return@withContext directDecrypted
+                    if (songObj != null) {
+                        val stream = streamFor(songId, songObj)
+                        if (stream.url != null) {
+                            Log.d(TAG, "Resolved direct stream for $songId: ${stream.url}")
+                            putCachedStreamUrl(songId, stream.url)
+                            return@withContext stream.url
                         }
-                        val streamAuth = fetchStreamAuthUrl(encUrl)
-                        if (!streamAuth.isNullOrBlank()) {
-                            Log.d(TAG, "Successfully resolved stream for $songId via auth token: $streamAuth")
-                            putCachedStreamUrl(songId, streamAuth)
-                            return@withContext streamAuth
-                        }
-                    }
-
-                    // Fallback to media_preview_url upgraded to high-quality
-                    val previewUrl = songObj?.optString("media_preview_url", "")
-                        ?: songObj?.optJSONObject("more_info")?.optString("media_preview_url", "") ?: ""
-                    if (previewUrl.isNotBlank() && previewUrl.startsWith("http")) {
-                        val upgraded = previewUrl.replace("preview.saavncdn.com", "aac.saavncdn.com")
-                            .replace("_96_p.mp4", "_320.mp4")
-                        Log.d(TAG, "Resolved stream for $songId via upgraded preview URL: $upgraded")
-                        putCachedStreamUrl(songId, upgraded)
-                        return@withContext upgraded
+                        // JioSaavn has the song but none of its files play. Searching would only
+                        // find the same files again, so let the caller move on to YouTube.
+                        if (stream.allBroken) throw noPlayableFile(song)
                     }
                 } else {
                     Log.w(TAG, "Direct PID lookup response for $songId did not start with JSON: ${text1.take(120)}")
                 }
+            } catch (e: NoPlayableFileException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Direct PID lookup for $songId on $detailsUrl failed: ${e.message}")
             }
         }
 
         // 4. Multi-Query Search Fallback with CDN Token Signing
+        var hasOnlyOtherSongs = false
         try {
             val queries = mutableListOf(
                 "${song.displayTitle} ${song.artist}".trim(),
@@ -226,44 +224,35 @@ object AudioStreamResolver {
                     val searchResp = JSONObject(textSearch)
                     val results = searchResp.optJSONArray("results")
                     if (results != null && results.length() > 0) {
-                        for (i in 0 until results.length()) {
-                            val match = results.getJSONObject(i)
-                            val encUrl = match.optString("encrypted_media_url", "")
-                                .ifBlank { match.optJSONObject("more_info")?.optString("encrypted_media_url", "") ?: "" }
-                            if (encUrl.isNotBlank()) {
-                                val directDecrypted = decryptJioSaavnMediaUrl(encUrl)
-                                if (!directDecrypted.isNullOrBlank()) {
-                                    Log.d(TAG, "Search fallback resolved stream for ${song.title} via DES: $directDecrypted")
-                                    putCachedStreamUrl(songId, directDecrypted)
-                                    return@withContext directDecrypted
-                                }
-                                val streamAuth = fetchStreamAuthUrl(encUrl)
-                                if (!streamAuth.isNullOrBlank()) {
-                                    Log.d(TAG, "Search fallback resolved stream for ${song.title} via auth token: $streamAuth")
-                                    putCachedStreamUrl(songId, streamAuth)
-                                    return@withContext streamAuth
-                                }
+                        // The top hit is often another song that shares a word, so only a result
+                        // that really is this song may play under its name.
+                        val hits = (0 until results.length()).mapNotNull { results.optJSONObject(it) }
+                        val match = hits.firstOrNull { it.optString("id") == songId }
+                            ?: CatalogMatch.pickSameRecording(song, hits.map { searchHitToSong(it) })
+                                ?.let { picked -> hits.firstOrNull { it.optString("id") == picked.id } }
+                        if (match != null) {
+                            val stream = streamFor(songId, match)
+                            if (stream.url != null) {
+                                Log.d(TAG, "Search fallback resolved stream for ${song.title}: ${stream.url}")
+                                putCachedStreamUrl(songId, stream.url)
+                                return@withContext stream.url
                             }
-
-                            val previewUrl = match.optString("media_preview_url", "")
-                                .ifBlank { match.optJSONObject("more_info")?.optString("media_preview_url", "") ?: "" }
-                            if (previewUrl.isNotBlank() && previewUrl.startsWith("http")) {
-                                val upgraded = previewUrl.replace("preview.saavncdn.com", "aac.saavncdn.com")
-                                    .replace("_96_p.mp4", "_320.mp4")
-                                Log.d(TAG, "Search fallback resolved stream for ${song.title} via upgraded preview: $upgraded")
-                                putCachedStreamUrl(songId, upgraded)
-                                return@withContext upgraded
-                            }
+                            if (stream.allBroken) throw noPlayableFile(song)
+                        } else {
+                            hasOnlyOtherSongs = true
                         }
                     }
                 }
             }
+        } catch (e: NoPlayableFileException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Search fallback stream resolution failed for ${song.title}: ${e.message}")
         }
 
-        // 5. Backend Server Resolution Fallback
-        if (apiService != null) {
+        // 5. Backend Server Resolution Fallback. Skipped when the search answered without this song:
+        // the server runs the same search and would hand back its first result, whatever it is.
+        if (apiService != null && !hasOnlyOtherSongs) {
             try {
                 val playResp = apiService.recordPlay(id = songId, artist = song.artist, title = song.title)
                 val streamUrl = playResp.streamUrl
@@ -280,15 +269,80 @@ object AudioStreamResolver {
         throw IllegalStateException("Unable to resolve audio stream for song '${song.title}' ($songId) after all JioSaavn fallbacks")
     }
 
+    /** JioSaavn knows the song, but every file it has for it failed. */
+    private class NoPlayableFileException(message: String) : IllegalStateException(message)
+
+    private fun noPlayableFile(song: Song) =
+        NoPlayableFileException("No playable JioSaavn file for '${song.title}' (${song.id})")
+
+    /** [url] is the best file that hasn't failed. [allBroken] means there were files, but all failed. */
+    private class FoundStream(val url: String?, val allBroken: Boolean)
+
     /**
-     * Requests the signed 320kbps Cloudflare CDN streaming URL from JioSaavn.
+     * The best stream JioSaavn has for the song in [json]: 320 kbps unless JioSaavn says there is
+     * none or it already failed, then 160. No extra request is made to check that a file exists,
+     * since that would delay every song; a missing file is noticed when it fails to load.
      */
-    private fun fetchStreamAuthUrl(encUrl: String): String? {
+    private fun streamFor(songId: String, json: JSONObject): FoundStream {
+        val bitrates = JioSaavnStreams.bitratesFor(JioSaavnStreams.has320(json))
+        var foundAny = false
+        fun firstWorking(urlAt: (Int) -> String?): String? {
+            for (kbps in bitrates) {
+                val url = urlAt(kbps)?.takeIf { it.isNotBlank() } ?: continue
+                foundAny = true
+                if (!JioSaavnStreams.isBroken(songId, url)) return url
+            }
+            return null
+        }
+
+        val encUrl = JioSaavnStreams.field(json, "encrypted_media_url")
+        if (encUrl.isNotBlank()) {
+            val url = firstWorking { decryptJioSaavnMediaUrl(encUrl, it) }
+                ?: if (foundAny) null else firstWorking { fetchStreamAuthUrl(encUrl, it) }
+            if (url != null) return FoundStream(url, allBroken = false)
+        }
+        if (!foundAny) {
+            // The preview is a 96 kbps clip; the same file name without "_p" is the whole song.
+            val preview = JioSaavnStreams.field(json, "media_preview_url")
+            if (preview.startsWith("http")) {
+                val full = preview.replace("preview.saavncdn.com", "aac.saavncdn.com")
+                val url = firstWorking { JioSaavnStreams.atBitrate(full, it) }
+                if (url != null) return FoundStream(url, allBroken = false)
+            }
+        }
+        return FoundStream(null, allBroken = foundAny)
+    }
+
+    private fun searchHitToSong(json: JSONObject): Song {
+        val more = json.optJSONObject("more_info")
+        val artists = more?.optJSONObject("artistMap")?.optJSONArray("primary_artists")
+        val artist = if (artists != null && artists.length() > 0) {
+            (0 until artists.length()).joinToString(", ") { artists.optJSONObject(it)?.optString("name").orEmpty() }
+        } else {
+            listOf("primary_artists", "singers", "music").map { JioSaavnStreams.field(json, it) }
+                .firstOrNull { it.isNotBlank() } ?: json.optString("subtitle", "")
+        }
+        return Song(
+            id = json.optString("id", ""),
+            title = unescapeHtml(json.optString("title", "").ifBlank { json.optString("song", "") }),
+            artist = unescapeHtml(artist),
+            duration = (JioSaavnStreams.field(json, "duration").toLongOrNull() ?: 0L) * 1000L,
+            language = JioSaavnStreams.field(json, "language")
+        )
+    }
+
+    private fun unescapeHtml(text: String): String = text.replace("&quot;", "\"")
+        .replace("&#039;", "'").replace("&#39;", "'").replace("&amp;", "&")
+
+    /**
+     * Requests a signed CDN streaming URL at [kbps] from JioSaavn.
+     */
+    private fun fetchStreamAuthUrl(encUrl: String, kbps: Int): String? {
         val trimmed = encUrl.trim()
         if (trimmed.isBlank()) return null
         return try {
             val enc = URLEncoder.encode(trimmed, "UTF-8")
-            val authUrl = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url=$enc&bitrate=320&api_version=4&_format=json&ctx=android&_marker=0"
+            val authUrl = "https://www.jiosaavn.com/api.php?__call=song.generateAuthToken&url=$enc&bitrate=$kbps&api_version=4&_format=json&ctx=android&_marker=0"
             val req = Request.Builder()
                 .url(authUrl)
                 .header("User-Agent", USER_AGENT_MOBILE)
@@ -312,9 +366,10 @@ object AudioStreamResolver {
     }
 
     /**
-     * Native 0ms DES-ECB Decryption helper using the JioSaavn key.
+     * Native 0ms DES-ECB Decryption helper using the JioSaavn key. The link comes back pointing at
+     * the [kbps] version, which may not exist for every song (see [JioSaavnStreams]).
      */
-    fun decryptJioSaavnMediaUrl(encryptedUrl: String): String? {
+    fun decryptJioSaavnMediaUrl(encryptedUrl: String, kbps: Int = 320): String? {
         val trimmed = encryptedUrl.trim()
         if (trimmed.isBlank()) return null
         return try {
@@ -349,7 +404,7 @@ object AudioStreamResolver {
             val decryptedBytes = cipher.doFinal(decodedBytes)
             val directUrl = String(decryptedBytes, Charsets.UTF_8).trim()
             if (directUrl.startsWith("http://") || directUrl.startsWith("https://")) {
-                directUrl.replace("_96.mp4", "_320.mp4").replace("_160.mp4", "_320.mp4")
+                JioSaavnStreams.atBitrate(directUrl, kbps)
             } else null
         } catch (e: Exception) {
             Log.w(TAG, "decryptJioSaavnMediaUrl failed: ${e.message}")

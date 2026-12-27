@@ -5,6 +5,7 @@ import android.content.Context
 import com.shyan.dreamin.data.local.dao.DownloadDao
 import com.shyan.dreamin.data.local.entity.DownloadedSongEntity
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.service.JioSaavnStreams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -15,6 +16,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+
+/** The link answered, but not with a song: the file isn't there, or it isn't audio. */
+class UnusableFileException(message: String) : java.io.IOException(message)
 
 class DownloadRepository(
     private val context: Context,
@@ -199,7 +203,7 @@ class DownloadRepository(
                         var serverSentWholeFile = false
                         com.shyan.dreamin.data.network.NetworkService.mediaHttpClient.newCall(rangeReq).execute().use { resp ->
                             if (!resp.isSuccessful) {
-                                throw java.io.IOException("Chunk download failed with HTTP ${resp.code}")
+                                throw httpError(resp.code, "Chunk download failed with HTTP ${resp.code}")
                             }
                             rejectNonAudio(resp.header("Content-Type"))
                             val body = resp.body ?: throw java.io.IOException("Empty chunk response body")
@@ -239,7 +243,7 @@ class DownloadRepository(
                     .url(streamUrl)
                     .build()
                 com.shyan.dreamin.data.network.NetworkService.mediaHttpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) throw java.io.IOException("Download HTTP error: ${resp.code}")
+                    if (!resp.isSuccessful) throw httpError(resp.code, "Download HTTP error: ${resp.code}")
                     rejectNonAudio(resp.header("Content-Type"))
 
                     val body = resp.body ?: throw java.io.IOException("Empty download response body")
@@ -267,10 +271,10 @@ class DownloadRepository(
             }
 
             if (tempFile.length() < MIN_AUDIO_BYTES) {
-                throw java.io.IOException("Downloaded file too small / corrupt")
+                throw UnusableFileException("Downloaded file too small / corrupt")
             }
             if (looksLikeText(tempFile)) {
-                throw java.io.IOException("Server sent a web page instead of audio")
+                throw UnusableFileException("Server sent a web page instead of audio")
             }
 
             moveIntoPlace(tempFile, targetFile)
@@ -309,10 +313,14 @@ class DownloadRepository(
         }
     }
 
+    private fun httpError(code: Int, message: String): java.io.IOException =
+        if (code in JioSaavnStreams.MISSING_FILE_STATUSES) UnusableFileException(message)
+        else java.io.IOException(message)
+
     private fun rejectNonAudio(contentType: String?) {
         val type = contentType?.lowercase() ?: return
         if (type.startsWith("text/") || type.contains("html") || type.contains("json") || type.contains("xml")) {
-            throw java.io.IOException("Server sent $contentType instead of audio")
+            throw UnusableFileException("Server sent $contentType instead of audio")
         }
     }
 

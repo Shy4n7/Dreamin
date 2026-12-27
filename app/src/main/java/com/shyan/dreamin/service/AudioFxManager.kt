@@ -22,10 +22,11 @@ data class EqualizerBand(
 )
 
 data class EqualizerUiState(
-    val isEnabled: Boolean = true,
+    // Off, and at zero, until the listener chooses otherwise: songs play as they were recorded.
+    val isEnabled: Boolean = false,
     val selectedPresetName: String = "Studio Flat",
-    val bassBoostStrength: Int = 40,      // 0 - 100%
-    val virtualizerStrength: Int = 30,    // 0 - 100%
+    val bassBoostStrength: Int = 0,       // 0 - 100%
+    val virtualizerStrength: Int = 0,     // 0 - 100%
     val isLoudnessNormalizationEnabled: Boolean = false,
     val loudnessGainMb: Int = 200,        // 0 - 1000 mB
     val bands: List<EqualizerBand> = emptyList(),
@@ -53,6 +54,9 @@ object AudioFxManager {
 
     private const val CUSTOM_PRESET = "Custom"
     private const val AUTO_EQ_PREFIX = "AutoEq: "
+
+    /** Set once the settings saved by a build that had effects on by default were looked at. */
+    private const val KEY_EFFECTS_OFF_BY_DEFAULT = "effects_off_by_default"
 
     fun init(context: Context) {
         if (prefs == null) {
@@ -107,7 +111,7 @@ object AudioFxManager {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 loudnessEnhancer = LoudnessEnhancer(sessionId).apply {
-                    val active = _uiState.value.isEnabled && _uiState.value.isLoudnessNormalizationEnabled
+                    val active = _uiState.value.isLoudnessNormalizationEnabled
                     enabled = active
                     if (active) {
                         setTargetGain(_uiState.value.loudnessGainMb)
@@ -152,7 +156,7 @@ object AudioFxManager {
             equalizer?.enabled = enabled
             bassBoost?.enabled = enabled
             virtualizer?.enabled = enabled
-            loudnessEnhancer?.enabled = enabled
+            // Loudness normalization has its own switch, in the stream details, and is left alone.
             saveSettings()
         } catch (e: Exception) { e.logIgnored("AudioFxManager") }
     }
@@ -194,7 +198,7 @@ object AudioFxManager {
         _uiState.value = _uiState.value.copy(isLoudnessNormalizationEnabled = enabled)
         try {
             loudnessEnhancer?.apply {
-                this.enabled = _uiState.value.isEnabled && enabled
+                this.enabled = enabled
                 if (enabled) {
                     setTargetGain(_uiState.value.loudnessGainMb)
                 }
@@ -207,7 +211,7 @@ object AudioFxManager {
         val clamped = gainMb.coerceIn(0, 1000)
         _uiState.value = _uiState.value.copy(loudnessGainMb = clamped)
         try {
-            if (_uiState.value.isLoudnessNormalizationEnabled && _uiState.value.isEnabled) {
+            if (_uiState.value.isLoudnessNormalizationEnabled) {
                 loudnessEnhancer?.setTargetGain(clamped)
             }
             saveSettings()
@@ -298,7 +302,7 @@ object AudioFxManager {
         "Rock" -> 45
         "Vocal Clarity" -> 15
         "Acoustic" -> 30
-        else -> 40
+        else -> 0 // Studio Flat
     }
 
     private fun saveSettings() {
@@ -321,14 +325,26 @@ object AudioFxManager {
         userPresetName = if (saved.startsWith(AUTO_EQ_PREFIX)) "Studio Flat" else saved
         customBandGains = p.getString("custom_bands", "").orEmpty()
             .split(",").mapNotNull { it.trim().toIntOrNull() }
+        val defaults = EqualizerUiState()
+        val stored = SavedEffects(
+            isEnabled = p.getBoolean("enabled", defaults.isEnabled),
+            bassBoost = p.getInt("bass", defaults.bassBoostStrength),
+            virtualizer = p.getInt("virt", defaults.virtualizerStrength)
+        )
+        val isFromOlderBuild = !p.getBoolean(KEY_EFFECTS_OFF_BY_DEFAULT, false)
+        val effects = if (isFromOlderBuild) withoutOldDefaults(stored, userPresetName) else stored
         _uiState.value = _uiState.value.copy(
-            isEnabled = p.getBoolean("enabled", true),
+            isEnabled = effects.isEnabled,
             selectedPresetName = userPresetName,
-            bassBoostStrength = p.getInt("bass", 40),
-            virtualizerStrength = p.getInt("virt", 30),
+            bassBoostStrength = effects.bassBoost,
+            virtualizerStrength = effects.virtualizer,
             isLoudnessNormalizationEnabled = p.getBoolean("loudness_norm_enabled", false),
             loudnessGainMb = p.getInt("loudness_gain", 200)
         )
+        if (isFromOlderBuild) {
+            p.edit().putBoolean(KEY_EFFECTS_OFF_BY_DEFAULT, true).apply()
+            if (effects != stored) saveSettings()
+        }
     }
 
     fun release() {
@@ -343,4 +359,20 @@ object AudioFxManager {
         virtualizer = null
         loudnessEnhancer = null
     }
+}
+
+internal data class SavedEffects(val isEnabled: Boolean, val bassBoost: Int, val virtualizer: Int)
+
+/**
+ * [saved] without the levels older builds started with (bass boost 40, virtualizer 30). Those builds
+ * stored every value as soon as any sound setting changed, so a stored 40 or 30 is nearly always
+ * one nobody chose. Any other level, and the bass that came with a chosen preset, stays. The master
+ * switch goes off only when nothing the listener picked is left to hear.
+ */
+internal fun withoutOldDefaults(saved: SavedEffects, presetName: String): SavedEffects {
+    val hasNoBassOfItsOwn = presetName == "Studio Flat" || presetName == "Custom"
+    val bass = if (hasNoBassOfItsOwn && saved.bassBoost == 40) 0 else saved.bassBoost
+    val virtualizer = if (saved.virtualizer == 30) 0 else saved.virtualizer
+    val isAnythingLeft = presetName != "Studio Flat" || bass > 0 || virtualizer > 0
+    return SavedEffects(saved.isEnabled && isAnythingLeft, bass, virtualizer)
 }

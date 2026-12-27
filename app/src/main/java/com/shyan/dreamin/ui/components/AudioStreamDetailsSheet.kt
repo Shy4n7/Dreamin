@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.shyan.dreamin.data.model.AudioFormatInfo
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.service.AudioFxManager
@@ -61,9 +62,9 @@ fun AudioStreamDetailsSheet(
     val preBufferOnMetered by com.shyan.dreamin.service.PreBufferManager.preBufferOnMetered.collectAsStateWithLifecycle()
     val sheetShape = DreaminShapes.sheet
 
-    val fmt = state.currentAudioFormat
+    val fmt = state.currentAudioFormat ?: AudioFormatInfo()
     val isYt = state.currentSongStreamSource == "youtube" || song?.id?.startsWith("yt_") == true
-    val isLossless = fmt?.isLossless == true
+    val isLossless = fmt.isLossless
     val primaryAccent = when {
         isLossless -> colors.success
         isYt -> colors.error
@@ -133,7 +134,7 @@ fun AudioStreamDetailsSheet(
                         color = Color.White
                     )
                     Text(
-                        text = if (isYt) "YouTube Music InnerTube Source" else "JioSaavn 320kbps Master Stream",
+                        text = listOf(fmt.source, fmt.displayQualityBadge).filter { it.isNotBlank() }.joinToString(", "),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -207,27 +208,27 @@ fun AudioStreamDetailsSheet(
                 StreamSpecRow(
                     icon = Icons.Outlined.HighQuality,
                     label = "Codec",
-                    value = fmt?.codec ?: if (isYt) "Opus (libopus)" else "AAC-LC (mp4a)"
+                    value = fmt.codecLabel
                 )
                 StreamSpecRow(
                     icon = Icons.Outlined.Speed,
                     label = "Bitrate",
-                    value = if (fmt != null && fmt.bitrateKbps > 0) "${fmt.bitrateKbps} kbps" else if (isYt) "160 kbps (High Quality)" else "320 kbps (Studio)"
+                    value = fmt.bitrateLabel
                 )
                 StreamSpecRow(
                     icon = Icons.Outlined.GraphicEq,
                     label = "Sample rate",
-                    value = "${(fmt?.sampleRateHz ?: if (isYt) 48000 else 44100) / 1000f} kHz"
+                    value = fmt.sampleRateLabel
                 )
                 StreamSpecRow(
                     icon = Icons.Outlined.SurroundSound,
                     label = "Channels",
-                    value = if ((fmt?.channelCount ?: 2) > 1) "Stereo 2.0" else "Mono 1.0"
+                    value = fmt.channelsLabel
                 )
                 StreamSpecRow(
                     icon = Icons.Outlined.Info,
                     label = "Source",
-                    value = if (isYt) "YouTube Music InnerTube" else "JioSaavn Cloud CDN"
+                    value = fmt.source
                 )
             }
 

@@ -2,6 +2,7 @@ package com.shyan.dreamin.data.service
 
 import android.util.Log
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.recommendation.CatalogMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -106,6 +107,9 @@ object YtMusicFallbackResolver {
         return null
     }
 
+    /**
+     * The video that really is [song], or null. See [CatalogMatch.pickSameRecording].
+     */
     private fun parseSearchVideoId(json: JSONObject, song: Song): String? {
         return try {
             val tabs = json
@@ -119,6 +123,7 @@ object YtMusicFallbackResolver {
                 ?.optJSONObject("sectionListRenderer")
                 ?.optJSONArray("contents") ?: return null
 
+            val candidates = mutableListOf<Song>()
             for (i in 0 until sectionContents.length()) {
                 val shelf = sectionContents.getJSONObject(i)
                     .optJSONObject("musicShelfRenderer") ?: continue
@@ -139,19 +144,29 @@ object YtMusicFallbackResolver {
                         ?.optString("videoId")
                         .takeIf { !it.isNullOrBlank() } ?: continue
 
-                    // Duration check: accept if within +-35 seconds
-                    val durationSec = extractDurationSec(item)
-                    if (song.duration <= 0L || durationSec <= 0L ||
-                        kotlin.math.abs(durationSec * 1000L - song.duration) <= 35_000L) {
-                        return videoId
-                    }
+                    candidates.add(
+                        Song(
+                            id = videoId,
+                            title = flexColumnText(item, 0),
+                            artist = flexColumnText(item, 1),
+                            duration = extractDurationSec(item) * 1000L
+                        )
+                    )
                 }
             }
-            null
+            CatalogMatch.pickSameRecording(song, candidates)?.id
         } catch (e: Exception) {
             Log.d(TAG, "parseSearchVideoId error: ${e.message}")
             null
         }
+    }
+
+    /** The text of a result row's column: 0 is the title, 1 is "artist • album • length". */
+    private fun flexColumnText(item: JSONObject, index: Int): String {
+        val runs = item.optJSONArray("flexColumns")?.optJSONObject(index)
+            ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+            ?.optJSONObject("text")?.optJSONArray("runs") ?: return ""
+        return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
     }
 
     private fun extractDurationSec(item: JSONObject): Long {

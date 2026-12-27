@@ -116,15 +116,23 @@ class QueueController(
         android.util.Log.e(TAG, "Playback error: ${error.message}", error)
         val current = store.state.value.currentSong ?: return
         if (player.currentMediaItem?.mediaId != current.id) return
-        AudioStreamResolver.removeCachedStreamUrl(current.id)
+        val currentUrl = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+        val failedUrl = error.failedUrl() ?: currentUrl
         val failedAtMs = player.currentPosition.coerceAtLeast(0L)
+        if (failedUrl != currentUrl && recoverFromUpcomingFailure(error, failedUrl, failedAtMs)) return
+        AudioStreamResolver.removeCachedStreamUrl(current.id)
+        val isSecondFailure = retriedSongId == current.id && failedAtMs < retriedAtMs + RETRY_PROGRESS_MS
+        // The file itself is the problem (often a 320 kbps version that doesn't exist): the lookup
+        // below then returns 160 kbps, and after that YouTube, each with its own retry.
+        val hasOtherFile = shouldGiveUpOnFile(error.errorCode, error.httpStatus(), failedUrl, isSecondFailure) &&
+            AudioStreamResolver.giveUpOnFile(current.id, failedUrl)
         // A second failure close to where the retry started means this song really can't play.
         // A failure much later in the song (another network drop) gets its own retry.
-        if (retriedSongId == current.id && failedAtMs < retriedAtMs + RETRY_PROGRESS_MS) {
+        if (isSecondFailure && !hasOtherFile) {
             skipUnplayable(current)
             return
         }
-        retriedSongId = current.id
+        retriedSongId = if (hasOtherFile) null else current.id
         retriedAtMs = failedAtMs
         advanceJob?.cancel()
         advanceJob = scope.launch {
@@ -144,6 +152,36 @@ class QueueController(
                 skipUnplayable(current)
             }
         }
+    }
+
+    /**
+     * Near the end of a song the player opens the next one, and if that fails it stops while the
+     * current song still has a moment to play. Finish the current song from where it stopped and look
+     * the next one up again, instead of blaming the song that was playing fine.
+     */
+    private fun recoverFromUpcomingFailure(error: PlaybackException, failedUrl: String, positionMs: Long): Boolean {
+        val currentItem = player.currentMediaItem ?: return false
+        val nextIndex = player.currentMediaItemIndex + 1
+        if (nextIndex >= player.mediaItemCount) return false
+        val next = player.getMediaItemAt(nextIndex)
+        if (next.localConfiguration?.uri?.toString() != failedUrl) return false
+        if (shouldGiveUpOnFile(error.errorCode, error.httpStatus(), failedUrl, alreadyRetried = false)) {
+            AudioStreamResolver.giveUpOnFile(next.mediaId, failedUrl)
+        }
+        AudioStreamResolver.removeCachedStreamUrl(next.mediaId)
+        advanceJob?.cancel()
+        isRetryReload = true
+        player.setMediaItem(currentItem, positionMs)
+        player.prepare()
+        return true
+    }
+
+    /** The next song's file isn't there. Swap it for another version before its turn comes. */
+    private fun replaceMissingUpcoming(song: Song, url: String) {
+        if (!AudioStreamResolver.giveUpOnFile(song.id, url)) return
+        if (preloadedIdAfterCurrent() != song.id) return
+        clearItemsAfterCurrent()
+        syncPreload(delayMs = 0L)
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -316,7 +354,9 @@ class QueueController(
                 if (preloadedIdAfterCurrent() == next.id) return@launch
                 clearItemsAfterCurrent()
                 player.addMediaItem(MediaItemFactory.build(next, url))
-                PreBufferManager.preBufferUpcomingStream(context, next.id, url, scope)
+                PreBufferManager.preBufferUpcomingStream(context, next.id, url, scope) {
+                    scope.launch { replaceMissingUpcoming(next, url) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
