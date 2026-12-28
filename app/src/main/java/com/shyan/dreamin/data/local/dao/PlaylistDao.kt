@@ -47,6 +47,10 @@ interface PlaylistDao {
     """)
     fun observePlaylists(): Flow<List<PlaylistWithCount>>
 
+    /** The newest first, as in the app. */
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getPlaylists(): List<PlaylistEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSong(song: PlaylistSongEntity)
 

@@ -17,6 +17,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.shyan.dreamin.data.local.AppDatabase
+import com.shyan.dreamin.data.local.BackupException
+import com.shyan.dreamin.data.local.BackupProblem
+import com.shyan.dreamin.data.local.BackupRepository
 import com.shyan.dreamin.data.local.DownloadRepository
 import com.shyan.dreamin.data.local.FavoritesRepository
 import com.shyan.dreamin.data.local.PlayHistoryRepository
@@ -30,6 +33,7 @@ import com.shyan.dreamin.data.queue.PlaybackQueueStore
 import com.shyan.dreamin.data.queue.QueueTransitions
 import com.shyan.dreamin.data.queue.toQueueSnapshot
 import com.shyan.dreamin.data.queue.withQueue
+import com.shyan.dreamin.data.service.UpdateCheck
 import com.shyan.dreamin.service.MediaItemFactory
 import kotlinx.coroutines.flow.updateAndGet
 import com.shyan.dreamin.service.MusicService
@@ -88,6 +92,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val NIGHTS_KEPT_MS = 5_000L
         const val REMOVED_SETTLE_MS = 600L
         const val OWN_SONGS_LISTED = 100
+        /** Leaves the start of the app to the songs and covers. */
+        const val UPDATE_CHECK_DELAY_MS = 6_000L
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -132,6 +138,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** Downloads that were just removed. Their files stay until it is too late for Undo. */
     private val removedDownloads = MutableStateFlow<Set<String>>(emptySet())
     private val importMatchDao = db.importMatchDao()
+    private val backupRepo = BackupRepository(getApplication(), db)
 
     private var isListenerAttached = false
     private var currentPlayJob: Job? = null
@@ -1368,7 +1375,57 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         if (_uiState.value.trendingCharts.isEmpty() && !_uiState.value.isLoadingChart) {
             loadChart()
         }
+        lookForUpdate()
     }
+
+    fun saveBackup(file: android.net.Uri) {
+        viewModelScope.launch {
+            val text = try {
+                backupRepo.saveTo(file).let { savedToFileText(it.playlists.size, it.favourites.size) }
+            } catch (e: Exception) {
+                e.logIgnored("Backup")
+                "Couldn't save the backup. Try another place."
+            }
+            notify(text)
+        }
+    }
+
+    fun restoreBackup(file: android.net.Uri) {
+        viewModelScope.launch {
+            val text = try {
+                backupRepo.restoreFrom(file).let { restoredText(it.playlists, it.songsInOtherPlaylists, it.favourites) }
+            } catch (e: BackupException) {
+                when (e.problem) {
+                    BackupProblem.NotABackup -> "This file isn't a Dreamin backup"
+                    BackupProblem.FromNewerApp -> "This backup is from a newer Dreamin. Update the app first."
+                }
+            } catch (e: Exception) {
+                e.logIgnored("Backup")
+                "Couldn't read the backup. Nothing was changed."
+            }
+            notify(text)
+        }
+    }
+
+    private var updateJob: Job? = null
+
+    /** Runs each time the app comes to the front, asks GitHub once a day at most, and stays silent when it can't. */
+    private fun lookForUpdate() {
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch(Dispatchers.IO) {
+            val last = userPrefs.lastUpdateCheck()
+            showUpdate(last.newestVersion)
+            val now = System.currentTimeMillis()
+            if (!UpdateCheck.isDue(last.checkedAt, now)) return@launch
+            delay(UPDATE_CHECK_DELAY_MS)
+            if (getApplication<Application>().isOffline()) return@launch
+            val newest = UpdateCheck.newestVersion() ?: return@launch
+            userPrefs.saveUpdateCheck(com.shyan.dreamin.data.local.UserPreferencesDataStore.LastUpdateCheck(newest, now))
+            showUpdate(newest)
+        }
+    }
+
+    private fun showUpdate(newest: String) = _uiState.update { it.copy(updateVersion = UpdateCheck.updateFor(newest)) }
 
     private fun applyPlayerModes(c: MediaController) {
         c.shuffleModeEnabled = false

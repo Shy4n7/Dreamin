@@ -1030,7 +1030,7 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
             Text("Tips & tricks", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 InfoFeatureRow(Icons.Outlined.SwipeRight, "Swipe right on a song", "Adds it to the end of your queue")
                 InfoFeatureRow(Icons.Outlined.TouchApp, "Long-press a song", "Quickly add it to a playlist")
                 InfoFeatureRow(Icons.Outlined.Person, "Long-press your name", "Change what the app calls you")
@@ -1038,6 +1038,8 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
                 InfoFeatureRow(Icons.Outlined.Timer, "Sleep timer", "In Now Playing — auto-pauses after set time")
                 InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
                 InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close now playing", "Tap the arrow at the top to go back")
+                HorizontalDivider(color = colors.outlineVariant)
+                BackupRow(onDone = onDismiss)
             }
         },
         confirmButton = {
@@ -1058,6 +1060,24 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
             }
         }
     )
+}
+
+/** Saves playlists and favourites to a file, or adds them back from one. */
+@Composable
+private fun BackupRow(onDone: () -> Unit) {
+    val colors = LocalDreaminColors.current
+    val backup = com.shyan.dreamin.ui.components.LocalBackupActions.current
+    Column {
+        InfoFeatureRow(Icons.Outlined.Save, "Backup", "Playlists and favourites in a file, for a new phone or a reinstall")
+        Row(modifier = Modifier.padding(start = 18.dp)) {
+            TextButton(onClick = { onDone(); backup.save() }) {
+                Text("Save to a file", color = colors.primary, fontWeight = FontWeight.SemiBold)
+            }
+            TextButton(onClick = { onDone(); backup.restore() }) {
+                Text("Restore", color = colors.primary, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 @Composable
