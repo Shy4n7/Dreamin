@@ -47,7 +47,6 @@ private const val MESH_FOLDED_PX = 400f
 @Stable
 class LitHeader {
     private var hiddenByPage: () -> Float by mutableStateOf({ 0f })
-    private var scrolledByPage: () -> Boolean by mutableStateOf({ false })
     private var hiddenBefore by mutableFloatStateOf(0f)
     private val change = Animatable(1f)
 
@@ -58,13 +57,10 @@ class LitHeader {
             return if (change.value == 1f) now else hiddenBefore + (now - hiddenBefore) * change.value
         }
 
-    val isScrolling: Boolean get() = scrolledByPage()
-
     /** Follows another page from now on. Its light fades over from what was on screen. */
-    internal suspend fun follow(isScrolling: () -> Boolean, hidden: () -> Float) {
+    internal suspend fun follow(hidden: () -> Float) {
         hiddenBefore = this.hidden
         change.snapTo(0f)
-        scrolledByPage = isScrolling
         hiddenByPage = hidden
         change.animateTo(1f, tween(DreaminMotion.DurationMedium, easing = FastOutSlowInEasing))
     }
@@ -72,11 +68,10 @@ class LitHeader {
 
 /** Gives the light behind the header to this page while it [isShown]. */
 @Composable
-internal fun LitHeaderPage(header: LitHeader, isShown: Boolean, isScrolling: () -> Boolean, hidden: () -> Float) {
-    val currentScrolling by rememberUpdatedState(isScrolling)
+internal fun LitHeaderPage(header: LitHeader, isShown: Boolean, hidden: () -> Float) {
     val currentHidden by rememberUpdatedState(hidden)
     LaunchedEffect(header, isShown) {
-        if (isShown) header.follow({ currentScrolling() }, { currentHidden() })
+        if (isShown) header.follow { currentHidden() }
     }
 }
 
@@ -85,18 +80,11 @@ internal fun LazyListState.headerFold(): Float =
     if (firstVisibleItemIndex == 0) (firstVisibleItemScrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) else 1f
 
 /**
- * The app's light behind the [header] of Home and Library. It fades out as the header folds away and
- * rests while the page scrolls. A faint, still glow keeps the header from being plain black then.
+ * The app's light behind the [header] of Home and Library. It fades out as the header folds away, and
+ * rests once it has gone. A faint, still glow keeps the header from being plain black then.
  */
 @Composable
 internal fun HeaderLight(light: AppLight, glowColor: Color, header: LitHeader, modifier: Modifier = Modifier) {
-    LaunchedEffect(light, header) {
-        try {
-            snapshotFlow { header.isScrolling }.collect(light::hold)
-        } finally {
-            light.hold(false)
-        }
-    }
     LaunchedEffect(light, header) {
         try {
             snapshotFlow { header.hidden == 1f }.collect { light.isHomeCovered = it }
