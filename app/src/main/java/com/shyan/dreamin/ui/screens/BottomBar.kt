@@ -55,14 +55,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,9 +123,9 @@ private val RING_WIDTH = 2.dp
 private val COVER_SIZE = 37.dp
 
 private val SKIP_DISTANCE = 56.dp
-private val SKIP_VELOCITY = 900.dp
+/** Lower than on the big cover, because a flick on this small pill is short. */
+private val SKIP_VELOCITY = 450.dp
 private val SKIP_TRAVEL = 140.dp
-private val SOFT_EDGE = 14.dp
 /** How long a swiped song waits to the side for the next one before it comes back. */
 private const val SKIP_SONG_WAIT_MS = 400L
 
@@ -369,7 +367,7 @@ private fun SongPill(
                         CustomAccessibilityAction("Previous song") { onPrevious(); true }
                     )
                 }
-                .softEndWhile { deck.dragOffset != 0f || deck.slide != null },
+                .clipToBounds(),
             contentAlignment = Alignment.CenterStart
         ) {
             SkipHint(deck, SkipDirection.PREVIOUS, skipDistancePx, Modifier.align(Alignment.CenterStart).padding(start = 14.dp))
@@ -503,23 +501,6 @@ private fun PlayPauseButton(playbackState: PlaybackState, onPlayPause: () -> Uni
         }
     }
 }
-
-/** Lets the content fade out before its end while [isMoving], so nothing is cut off at the play button. */
-private fun Modifier.softEndWhile(isMoving: () -> Boolean): Modifier = this
-    .graphicsLayer {
-        val moving = isMoving()
-        clip = moving
-        compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-    }
-    .drawWithContent {
-        drawContent()
-        if (isMoving()) {
-            drawRect(
-                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - SOFT_EDGE.toPx(), endX = size.width),
-                blendMode = BlendMode.DstIn
-            )
-        }
-    }
 
 /**
  * The same colour, light enough to be seen on the dark bar. Some covers are nearly black. It is made as
