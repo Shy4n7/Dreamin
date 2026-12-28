@@ -1,1 +1,8 @@
 {"src": "test", "w": 1798500683536, "ev": "test-started"}
+{"src": "test", "w": 1798500722384, "ev": "open-page"}
+{"src": "test", "w": 1798500734167, "ev": "shot-safari"}
+{"src": "test", "w": 1798500747949, "ev": "shot-menu0"}
+{"src": "page", "r": 1798500754873, "w": 1798500753880, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "test", "w": 1798500756235, "ev": "shot-menu1"}
+{"src": "page", "r": 1798500756401, "w": 1798500756350, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798500764385, "ev": "shot-share"}
