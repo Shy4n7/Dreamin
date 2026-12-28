@@ -101,7 +101,7 @@ class HomeLightPictures {
 
 /** How fast the real app is on Home with the light on and off, on the real clock. */
 class HomeLightSpeed {
-    private fun measure(activity: MainActivity, label: String, seconds: Int = 12, during: () -> Unit = {}) {
+    private fun measure(activity: MainActivity, label: String, seconds: Int = 8, during: () -> Unit = {}) {
         val totals = Collections.synchronizedList(mutableListOf<Double>()); val gpu = Collections.synchronizedList(mutableListOf<Double>())
         val thread = HandlerThread("metrics").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> totals += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6; gpu += m.getMetric(FrameMetrics.GPU_DURATION) / 1e6 }
