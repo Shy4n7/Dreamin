@@ -225,7 +225,7 @@ object TestReadout {
                     total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
                 }
                 val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
-                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TEST 7 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TEST 8 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
                     "$memoryLine\n${screen(activity)}\n" +

@@ -578,4 +578,64 @@ class GlassLightDeviceTest {
     }
 
     private fun com.shyan.dreamin.viewmodel.MusicPlayerViewModel.progressFlowMs() = progressFlow.value.currentPositionMs / 1000
+
+    @Test
+    fun o_network() {
+        val ctx = ins.targetContext
+        val intent = android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        fun sh(c: String) = String(android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(c)).readBytes()).trim()
+        fun log(m: String) = Log.i("GLASS", "NET $m")
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        fun net() = cm.getNetworkCapabilities(cm.activeNetwork)?.let { (if (it.hasTransport(0)) "mobile" else "wifi") + (if (cm.isActiveNetworkMetered) " metered" else " free") } ?: "none"
+        fun go(wifi: Boolean, data: Boolean) { sh("svc wifi ${if (wifi) "enable" else "disable"}"); sh("svc data ${if (data) "enable" else "disable"}"); for (i in 0 until 40) { Thread.sleep(500); if (if (wifi) net().startsWith("wifi") else if (data) net().startsWith("mobile") else net() == "none") break }; Thread.sleep(2000); log("now on ${net()}") }
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 90) { songs = vm.uiState.value.trendingCharts; if (songs.size > 9) break; Thread.sleep(1000) }
+        log("${songs.size} songs, on ${net()}, preload on mobile data ${com.shyan.dreamin.service.PreBufferManager.preBufferOnMetered.value}")
+        ins.runOnMainSync { vm.downloadSong(songs[3]); vm.downloadSong(songs[6]) }
+        for (i in 0 until 90) { if (vm.uiState.value.downloadedSongs.size == 2) break; Thread.sleep(1000) }
+        log("downloaded ${vm.uiState.value.downloadedSongs.map { it.title }}, known versions ${ctx.getSharedPreferences("dreamin_download_versions", 0).all.values}")
+        val twin = songs[3].copy(id = "TwinId01")
+        val queue = songs.take(9) + twin
+        log("same song under another id: downloaded ${vm.uiState.value.downloads.contains(twin)}, other songs ${songs.filterIndexed { i, _ -> i != 3 && i != 6 }.count { vm.uiState.value.downloads.contains(it) }} wrongly")
+        val saved = setOf(songs[3].id, songs[6].id, twin.id)
+        fun from(id: String): String { val u = com.shyan.dreamin.data.service.AudioStreamResolver.getCachedStreamUrl(id) ?: return "no link"; return if (u.startsWith("/")) "phone" else "stream" }
+        fun held(song: Song): String {
+            val u = com.shyan.dreamin.data.service.AudioStreamResolver.getCachedStreamUrl(song.id) ?: return "-"
+            if (u.startsWith("/")) return "phone"
+            val key = com.shyan.dreamin.service.MediaCacheKeys.forStream(song.id, u) ?: return "?"
+            return "${com.shyan.dreamin.service.ExoPlayerCacheManager.getSimpleCache(ctx).getCachedBytes(key, 0, 50_000_000L) / 1024} KB"
+        }
+        fun state() = vm.uiState.value.let { "${it.currentQueueIndex} '${it.currentSong?.title}' ${from(it.currentSong?.id ?: "")} ${it.playbackState.javaClass.simpleName} at ${vm.progressFlow.value.currentPositionMs / 1000} s, queue ${it.queue.size}" }
+        fun waitPlaying(not: String?): Long { val t = android.os.SystemClock.uptimeMillis(); while (android.os.SystemClock.uptimeMillis() - t < 20_000) { val s = vm.uiState.value; if (s.currentSong?.id != not && s.playbackState == PlaybackState.Playing && vm.progressFlow.value.currentPositionMs > 0) break; Thread.sleep(10) }; return android.os.SystemClock.uptimeMillis() - t }
+        fun next(label: String) { val was = vm.uiState.value.currentSong?.id; ins.runOnMainSync { vm.playNext() }; val ms = waitPlaying(was); log("$label: next plays after $ms ms: ${state()}") }
+        fun end(label: String) { val was = vm.uiState.value.currentSong?.id; ins.runOnMainSync { vm.seekTo((vm.uiState.value.currentSong?.duration ?: 200_000L) - 3_000L) }; Thread.sleep(3_000); val ms = waitPlaying(was); Thread.sleep(1500); log("$label: song ends, next after ${3000 + ms} ms: ${state()}") }
+        fun play(i: Int) { ins.runOnMainSync { vm.playSongFromList(queue[i], queue) }; waitPlaying(null); Thread.sleep(3000) }
+
+        for (kind in listOf("mobile", "wifi")) {
+            com.shyan.dreamin.data.service.AudioStreamResolver.clearCache()
+            go(kind == "wifi", true)
+            val rx = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+            play(0); log("$kind: playing ${state()}")
+            for (i in 0 until 4) { Thread.sleep(6_000); log("$kind ${(i + 1) * 6} s: ahead ${queue.subList(1, 6).map { held(it) }}, playing song ${held(queue[0])}, received ${(android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid()) - rx) / 1024} KB") }
+            repeat(3) { next(kind); Thread.sleep(600) }
+            Thread.sleep(12_000); log("$kind after skips: ahead ${queue.subList(4, 9).map { held(it) }}, ${state()}")
+            if (kind == "mobile") ctx.cacheDir.resolve("media3_audio_cache").let { log("audio cache ${it.walk().filter { f -> f.isFile }.sumOf { f -> f.length() } / 1024} KB") }
+        }
+        com.shyan.dreamin.data.service.AudioStreamResolver.clearCache()
+        play(0); Thread.sleep(8_000)
+        go(false, false); log("offline: ${state()}")
+        end("offline"); end("offline"); end("offline")
+        ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3000); log("offline previous: ${state()}")
+        ins.runOnMainSync { vm.playSongFromList(queue[7], queue) }; Thread.sleep(8000); log("offline tap on a song that isn't downloaded: ${state()} ${(vm.uiState.value.playbackState as? PlaybackState.Error)?.message}")
+        go(false, true); play(5); Thread.sleep(6_000)
+        end("back on mobile data"); next("back on mobile data")
+        val file = ctx.filesDir.resolve("downloads").listFiles()?.firstOrNull { it.name.startsWith(songs[6].id) }
+        log("removed the file of song 6: ${file?.delete()}")
+        play(5); Thread.sleep(5_000); next("file missing"); log("downloads left ${vm.uiState.value.downloadedSongs.size}")
+        go(true, true); mem("network end")
+        activity.finish()
+    }
 }

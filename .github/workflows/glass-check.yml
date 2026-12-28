@@ -33,16 +33,16 @@ jobs:
       - name: Compare with the published v1.5
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Dreamin-test-7.apk
+          cp app/build/outputs/apk/release/app-release.apk Dreamin-test-8.apk
           gh release download v1.5 -p '*.apk' -O v1.5.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          for a in v1.5.apk Dreamin-test-7.apk; do
+          for a in v1.5.apk Dreamin-test-8.apk; do
             echo "## $a $(sha256sum $a | cut -c1-64) $(stat -c %s $a)"
             $BT/aapt2 dump badging $a | grep ^package | sed 's/^/## /'
             $BT/apksigner verify --print-certs $a | grep 'SHA-256' | sed 's/^/## /'
           done
           c() { $BT/apksigner verify --print-certs $1 | grep 'certificate SHA-256'; }
-          test "$(c v1.5.apk)" = "$(c Dreamin-test-7.apk)" && echo "## SAME KEY"
+          test "$(c v1.5.apk)" = "$(c Dreamin-test-8.apk)" && echo "## SAME KEY"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -54,7 +54,7 @@ jobs:
           script: bash ./upgrade.sh
       - id: up
         uses: actions/upload-artifact@v7
-        with: { path: Dreamin-test-7.apk, archive: false, retention-days: 7, if-no-files-found: error }
+        with: { path: Dreamin-test-8.apk, archive: false, retention-days: 7, if-no-files-found: error }
       - run: 'echo "## LINK ${{ steps.up.outputs.artifact-url }}"'
   device:
     if: "contains(github.event.head_commit.message, '[device]')"
@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [background, background2] }
+      matrix: { ref: [net, net2] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
