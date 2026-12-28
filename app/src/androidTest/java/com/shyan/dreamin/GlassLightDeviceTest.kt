@@ -176,4 +176,46 @@ class GlassLightDeviceTest {
         Log.i("GLASS", "playback at the end ${vm.uiState.value.playbackState::class.simpleName}")
         activity.finish()
     }
+
+    private fun mem(label: String) {
+        val rt = Runtime.getRuntime()
+        val status = java.io.File("/proc/self/status").readLines().filter { it.startsWith("VmRSS") || it.startsWith("VmSize") || it.startsWith("Threads") }.joinToString(" ") { it.replace(Regex("\\s+"), "") }
+        val maps = java.io.File("/proc/self/maps").readLines()
+        val kinds = maps.groupingBy { it.split(Regex("\\s+"), 6).getOrElse(5) { "none" }.replace(Regex("[0-9]+"), "#").takeLast(40) }.eachCount().entries.sortedByDescending { it.value }.take(7).joinToString { "${it.key}=${it.value}" }
+        val fds = java.io.File("/proc/self/fd").list()?.size
+        Log.i("GLASS", "MEM $label native ${android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000} java ${(rt.totalMemory() - rt.freeMemory()) / 1_000_000} $status fds $fds maps ${maps.size} | $kinds")
+    }
+
+    private fun watch(label: String, seconds: Int, every: Int = 15, tick: (Int) -> Unit = {}) {
+        for (t in 0 until seconds step every) { tick(t / every); Thread.sleep(every * 1000L); mem("$label ${t + every}s") }
+    }
+
+    @Test
+    fun d_memory() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        mem("start")
+        ins.runOnMainSync { vm.playSongFromList(songs.first(), songs) }
+        watch("home", 45)
+        val at = roots().firstNotNullOfOrNull { find(it, "Skip to next track") }
+        Log.i("GLASS", "mini player at $at")
+        if (at == null) { shot("stuck"); return }
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((action, dt) in listOf(0 to 0L, 1 to 60L)) {
+            val e = android.view.MotionEvent.obtain(now, now + dt, action, at.left / 3f, at.exactCenterY(), 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+            ins.uiAutomation.injectInputEvent(e, true)
+        }
+        watch("light on, one song", 90)
+        watch("light on, skipping", 120, 12) { ins.runOnMainSync { vm.playSongFromList(songs[it % songs.size], songs) } }
+        ins.runOnMainSync { vm.toggleLightBackground() }
+        watch("light off, one song", 60)
+        watch("light off, skipping", 96, 12) { ins.runOnMainSync { vm.playSongFromList(songs[(it + 7) % songs.size], songs) } }
+        Runtime.getRuntime().gc(); Thread.sleep(3000); mem("after gc")
+        Log.i("GLASS", "threads " + Thread.getAllStackTraces().keys.groupingBy { it.name.replace(Regex("[0-9]+"), "#") }.eachCount().entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}=${it.value}" })
+        activity.finish()
+    }
 }
