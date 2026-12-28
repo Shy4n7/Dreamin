@@ -69,6 +69,25 @@ class BarSpeed {
         activity.finish()
     }
 
+    /** What the light costs with the header in view and on Now Playing, playing and paused. */
+    @org.junit.Test
+    fun pausecost() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[2], songs) }; Thread.sleep(12_000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        repeat(3) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .35f, d); for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.35f + .02f * i), d); Thread.sleep(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .75f, d); Thread.sleep(2500) }
+        Thread.sleep(3000); measure(activity, "Home with header, playing", 8)
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(6000); measure(activity, "Home with header, paused", 8)
+        val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .45f, h * .945f, d); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .45f, h * .945f, d); Thread.sleep(6000)
+        measure(activity, "Now Playing, paused", 8)
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(5000); measure(activity, "Now Playing, playing", 8)
+        activity.finish()
+    }
+
     private fun shot(name: String) {
         val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
         b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
