@@ -26,6 +26,7 @@
     <application
         android:name=".DreaminApplication"
         android:allowBackup="true"
+        android:appCategory="audio"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
