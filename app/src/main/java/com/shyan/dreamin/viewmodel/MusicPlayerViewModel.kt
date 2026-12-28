@@ -173,17 +173,20 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val name = userPrefs.userName.first()
             val session = userPrefs.lastSession.first()
             val searches = userPrefs.recentSearches.first()
+            val lightBackground = userPrefs.lightBackground.first()
             _uiState.update {
                 it.copy(
                     userName = name,
                     lastSession = session,
-                    recentSearches = searches
+                    recentSearches = searches,
+                    lightBackgroundEnabled = lightBackground
                 )
             }
             // Continue collecting for changes
             launch { userPrefs.userName.distinctUntilChanged().collect { n -> _uiState.update { it.copy(userName = n) } } }
             launch { userPrefs.lastSession.distinctUntilChanged().collect { s -> if (_uiState.value.currentSong == null) _uiState.update { it.copy(lastSession = s) } } }
             launch { userPrefs.recentSearches.distinctUntilChanged().collect { r -> _uiState.update { it.copy(recentSearches = r) } } }
+            launch { userPrefs.lightBackground.distinctUntilChanged().collect { on -> _uiState.update { it.copy(lightBackgroundEnabled = on) } } }
         }
 
         viewModelScope.launch {
@@ -225,6 +228,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             launch { loadPlaylists() }
             launch { loadDownloads() }
         }
+    }
+
+    /** Switches Now Playing between the glass light background and the colour mesh. */
+    fun toggleLightBackground() {
+        val enabled = !_uiState.value.lightBackgroundEnabled
+        viewModelScope.launch { userPrefs.saveLightBackground(enabled) }
     }
 
     fun saveUserName(name: String) {

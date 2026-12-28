@@ -1,0 +1,54 @@
+#version 300 es
+// Every grid point is one light ray. It leaves the glass, bends by the slope of the surface and
+// lands on the screen. Lengths are in screen widths, with the origin at the top left.
+precision highp float;
+layout(location = 0) in vec2 aGrid;
+uniform float uAspect;   // screen height / width
+uniform float uTime;
+uniform float uBend;     // how strongly this colour channel bends
+uniform float uTilt;     // sideways push while the cover is dragged
+uniform vec2 uCoverCenter;
+uniform float uCoverSize;
+uniform vec4 uGlass;     // this song's glass
+uniform sampler2D uCoverA;
+uniform sampler2D uCoverB;
+uniform float uCoverMix;
+out vec2 vOrigin;
+out vec3 vColor;
+
+float surfaceHeight(vec2 p) {
+    vec2 q = p - uCoverCenter;
+    float t = uTime * 0.085;
+    float r = length(q) + 0.12;
+    float angle = atan(q.x, q.y);
+    vec2 w = p + 0.16 * vec2(sin(p.y * 2.3 + t * 1.3 + uGlass.x), cos(p.x * 2.7 - t + uGlass.y));
+    float h = 0.052 * sin(dot(w, vec2(3.1, 2.0)) + uGlass.x + t * 1.7);
+    h += 0.040 * sin(dot(w, vec2(-2.4, 3.6)) + uGlass.y - t * 1.4);
+    h += 0.017 * sin(dot(w, vec2(6.8, -3.1)) + uGlass.z + t * 2.1);
+    h += 0.011 * sin(dot(w, vec2(2.7, 8.3)) + uGlass.w - t * 1.9);
+    h += 0.0042 * sin(dot(w, vec2(-13.0, 7.0)) + uGlass.x * 2.0 + t * 2.6);
+    // Faint ribs running outward, like the wall of a tumbler.
+    h += 0.0065 * r * sin(angle * (7.0 + 2.0 * sin(uGlass.z)) + uGlass.w + sin(r * 3.0 + t) * 1.2)
+        * smoothstep(0.0, 0.5, r);
+    return h;
+}
+
+void main() {
+    vec2 p = vec2(mix(-0.45, 1.45, aGrid.x), mix(-0.45, uAspect + 0.45, aGrid.y));
+    float e = 0.004;
+    vec2 slope = vec2(
+        surfaceHeight(p + vec2(e, 0.0)) - surfaceHeight(p - vec2(e, 0.0)),
+        surfaceHeight(p + vec2(0.0, e)) - surfaceHeight(p - vec2(0.0, e))
+    ) / (2.0 * e);
+    vec2 q = p - uCoverCenter;
+    float r = length(q);
+    float travel = mix(0.55, 1.35, smoothstep(0.1, 1.25, r));
+    vec2 landed = p - slope * uBend * travel + vec2(uTilt * (0.10 + 0.16 * r), 0.0);
+
+    vec2 uv = clamp(q / uCoverSize + 0.5, 0.04, 0.96);
+    vec3 cover = mix(textureLod(uCoverA, uv, 5.0).rgb, textureLod(uCoverB, uv, 5.0).rgb, uCoverMix);
+    float peak = max(cover.r, max(cover.g, cover.b));
+    vOrigin = p;
+    vColor = mix(cover, cover / max(peak, 0.05), 0.75) * (1.15 * exp(-r * r * 1.15) + 0.16);
+    gl_Position = vec4(landed.x * 2.0 - 1.0, 1.0 - landed.y / uAspect * 2.0, 0.0, 1.0);
+}
