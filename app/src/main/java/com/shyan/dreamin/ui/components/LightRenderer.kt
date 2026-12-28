@@ -475,7 +475,8 @@ class LightRenderer(
             scheduleDraw()
             return
         }
-        if (stillFrames < SETTLE_FRAMES) {
+        // A picture that only waits for a moment, while Home scrolls, is smooth enough as it is.
+        if (stillFrames < SETTLE_FRAMES && frame.softness < 1f) {
             handler.postDelayed(settleTask, if (stillFrames == 0) SETTLE_DELAY_MS else pace.waitMs(SystemClock.uptimeMillis()))
         }
     }
@@ -498,7 +499,8 @@ class LightRenderer(
         target.texture.setDefaultBufferSize(target.size.width, target.size.height)
         drawScreen(frame)
         val isFinished = waitForGpu()
-        pace.frameDrawn(startMs, SystemClock.uptimeMillis())
+        val shortestFrameMs = if (frame.place == LightPlace.Home && frame.grown == 0f) HOME_FRAME_MS else FRAME_MS
+        pace.frameDrawn(startMs, SystemClock.uptimeMillis(), shortestFrameMs)
         if (!isFinished) return false
         if (!EGL14.eglSwapBuffers(display, target.surface)) {
             val error = EGL14.eglGetError()
@@ -709,25 +711,27 @@ internal fun nudge(index: Int, base: Int): Float {
     return result - 0.5f
 }
 
+private const val FRAME_MS = 15L
+private const val HOME_FRAME_MS = 31L
+
 /**
  * Decides when the light may draw again. It never goes past 60 frames a second, which is plenty for
- * slow light, and after each frame it rests for as long as that frame took, so at least half of the
+ * slow light, or 30 on Home, where it is faint, and after each frame it rests for as long as that frame took, so at least half of the
  * graphics chip is free for the app however slow the phone is.
  */
 internal class LightPace {
     @Volatile
     private var nextStartMs = 0L
 
-    fun frameDrawn(startMs: Long, endMs: Long) {
+    fun frameDrawn(startMs: Long, endMs: Long, minFrameMs: Long = FRAME_MS) {
         val rest = ((endMs - startMs) * REST_PER_FRAME).toLong().coerceIn(0L, MAX_REST_MS)
-        nextStartMs = maxOf(startMs + MIN_FRAME_MS, endMs + rest)
+        nextStartMs = maxOf(startMs + minFrameMs, endMs + rest)
     }
 
     /** How long to wait from [nowMs] before starting the next frame. */
     fun waitMs(nowMs: Long): Long = (nextStartMs - nowMs).coerceIn(0L, MAX_REST_MS)
 
     private companion object {
-        const val MIN_FRAME_MS = 15L
         const val REST_PER_FRAME = 1f
         // Still moves after a single very slow frame, such as the first one.
         const val MAX_REST_MS = 100L

@@ -235,7 +235,7 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (light != null) {
-            HomeLight(light, dominantColor, bottomPadding)
+            HomeLight(light, dominantColor, bottomPadding, listState)
         } else {
         // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
         FluidMeshGradientBackground(
@@ -2032,7 +2032,14 @@ fun HomeFeedOnlyContent(
  * out behind the cards. A faint, still glow keeps the header from being plain black.
  */
 @Composable
-private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx.compose.ui.unit.Dp) {
+private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx.compose.ui.unit.Dp, listState: LazyListState) {
+    LaunchedEffect(light, listState) {
+        try {
+            snapshotFlow { listState.isScrollInProgress }.collect(light::hold)
+        } finally {
+            light.hold(false)
+        }
+    }
     val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
     LightView(light, LightPlace.Home, riseFrom = bottomPadding - MINI_PLAYER_HALF)
     Spacer(
