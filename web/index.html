@@ -9,7 +9,7 @@ canvas{width:100%;aspect-ratio:1;border-radius:22px;display:block}h1{font-size:2
 .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{font:600 16px -apple-system;color:#f2f0ea;background:#1d1c29;border:0;border-radius:16px;padding:16px 8px}
 </style>
 <canvas id="c" width="540" height="540"></canvas><h1 id="t">Nothing playing</h1><div id="s">ready</div>
-<div class="g"><button id="plain">Play plain</button><button id="fx">Play effects</button><button id="save">Save songs</button><button id="off">Play saved</button><button id="idle">Timer only</button><button id="stop">Stop all</button></div>
+<div class="g"><button id="plain">Play plain</button><button id="fx">Play effects</button><button id="save">Save songs</button><button id="off">Play saved</button><button id="swap">Play swap</button><button id="idle">Timer only</button><button id="stop">Stop all</button></div>
 <script>
 const N=['one','two','three','four'],$=i=>document.getElementById(i);let mode='none',i=0,q=[],au,ctx,an,buf,timer,last=0,frames=0;
 const standalone=!!navigator.standalone;
@@ -26,9 +26,10 @@ function halt(){if(au){au.pause();au.removeAttribute('src');au.load();au=null}if
 async function start(m){halt();mode=m;i=0;timer=setInterval(()=>{log('tick',{level:level()});$('s').textContent=mode+' · '+(au?au.currentTime.toFixed(0)+' s':'')+' · '+fps+' fps'},1000);
  if(m==='idle'){log('start');return}au=new Audio();au.preload='auto';
  for(const ev of['pause','stalled','error','waiting'])au.addEventListener(ev,()=>log('audio-'+ev));au.addEventListener('ended',()=>{log('ended');next()});
- if(m==='fx'){ctx=new(window.AudioContext||webkitAudioContext)();ctx.onstatechange=()=>log('ctx-state');const s=ctx.createMediaElementSource(au),b=ctx.createBiquadFilter();b.type='lowshelf';b.frequency.value=150;b.gain.value=6;an=ctx.createAnalyser();buf=new Float32Array(an.fftSize);s.connect(b);b.connect(an);an.connect(ctx.destination);ctx.resume()}
+ if(m==='fx'||m==='swap'){ctx=new(window.AudioContext||webkitAudioContext)();ctx.onstatechange=()=>{log('ctx-state');if(ctx&&ctx.state==='interrupted')hand()};const s=ctx.createMediaElementSource(au),b=ctx.createBiquadFilter();b.type='lowshelf';b.frequency.value=150;b.gain.value=6;an=ctx.createAnalyser();buf=new Float32Array(an.fftSize);s.connect(b);b.connect(an);an.connect(ctx.destination);ctx.resume()}
  try{if(m==='saved'){au.src=await url(N[0])}else au.src='/'+N[0]+'.m4a?m='+m+'&t='+Date.now();meta();await au.play();log('start-ok')}catch(e){log('start-FAILED',{err:String(e)})}}
-$('plain').onclick=()=>start('plain');$('fx').onclick=()=>start('fx');$('idle').onclick=()=>start('idle');$('off').onclick=()=>start('saved');$('stop').onclick=()=>{log('stop');halt();$('s').textContent='stopped'};
+$('plain').onclick=()=>start('plain');async function hand(){if(mode!=='swap'||!ctx)return;const o=au,p=new Audio(),c=ctx;ctx=null;an=null;log('swap-begin');p.src=o.currentSrc;for(const ev of['pause','stalled','error','waiting','playing'])p.addEventListener(ev,()=>log('audio-'+ev));p.addEventListener('ended',()=>{log('ended');next()});au=p;try{await p.play();p.currentTime=o.currentTime;o.pause();c.close();log('swap-ok')}catch(e){log('swap-FAILED',{err:String(e)})}}
+$('swap').onclick=()=>start('swap');$('fx').onclick=()=>start('fx');$('idle').onclick=()=>start('idle');$('off').onclick=()=>start('saved');$('stop').onclick=()=>{log('stop');halt();$('s').textContent='stopped'};
 $('save').onclick=async()=>{try{const d=await db();for(const n of N){const b=await(await fetch('/'+n+'.m4a?m=save')).arrayBuffer();await new Promise((o,x)=>{const t=d.transaction('s','readwrite');t.objectStore('s').put(b,n);t.oncomplete=o;t.onerror=()=>x(t.error)})}$('s').textContent='songs saved';log('saved-ok')}catch(e){$('s').textContent='save failed';log('saved-FAILED',{err:String(e)})}};
 document.addEventListener('visibilitychange',()=>log('visibility'));
 // drifting light, drawn with a small shader

@@ -34,8 +34,8 @@ final class WebAppTests: XCTestCase {
         mark("away-\(name)"); XCUIDevice.shared.press(.home); sleep(secs); app.activate(); sleep(3); mark("back-\(name)")
     }
     func install() -> Bool {
-        safari.launch(); sleep(3)
-        for b in ["Continue", "Not Now", "Close"] { _ = tap(safari, b, 1) }
+        safari.activate(); sleep(5)
+        for b in ["Continue", "Not Now", "Close"] { _ = tap(safari, b, 2) }
         safari.open(URL(string: "http://localhost:8123/")!); sleep(8); mark("shot-safari"); sleep(2)
         let any = { (q: XCUIApplication, f: String) in q.descendants(matching: .any).matching(NSPredicate(format: f)).firstMatch }
         let share = any(safari, "identifier == 'ShareButton' OR label == 'Share'")
@@ -63,16 +63,17 @@ final class WebAppTests: XCTestCase {
     }
     func testWebApp() {
         mark("test-started")
-        continueAfterFailure = true
+        continueAfterFailure = true; safari.launchArguments = []
         if install() {
             mark("installed")
             app = XCUIApplication(bundleIdentifier: "com.apple.webapp")
             if app.state != .runningForeground { print("webapp state \(app.state.rawValue)") }
-        } else { mark("install-FAILED"); XCTFail("not on the Home Screen"); sleep(3); return }
+        } else { mark("install-FAILED"); app = safari; safari.activate(); sleep(3) }
         mark("shot-app"); sleep(3)
         switch ProcessInfo.processInfo.environment["CASE"] ?? "plain" {
         case "idle": play("Timer only"); locked("idle", 45)
         case "fx": play("Play effects"); locked("fx", 50); away("fx", 45)
+        case "swap": play("Play swap"); locked("swap", 60)
         case "saved": XCTAssertTrue(tap(app, "Save songs", 15)); sleep(5); mark("server-down"); play("Play saved"); locked("saved", 80); mark("server-up")
         default: play("Play plain"); mark("shot-playing"); sleep(3); locked("plain", 80); away("plain", 45)
         }

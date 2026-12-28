@@ -3,13 +3,21 @@ on: {push: {branches: [tmp/ios-web-check]}}
 permissions: {contents: write}
 jobs:
   sim:
-    strategy: {fail-fast: false, matrix: {os: [macos-26, xcode-27], case: [plain, saved]}}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-26, case: plain}
+          - {os: macos-26, case: swap}
+          - {os: macos-26, case: saved}
+          - {os: macos-26, case: fx}
+          - {os: xcode-27, case: plain}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env: {GH_TOKEN: "${{ github.token }}"}
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: ./run.sh ${{ matrix.os }}-${{ matrix.case }} ${{ matrix.case }}
+      - run: ./run.sh v4-${{ matrix.os }}-${{ matrix.case }} ${{ matrix.case }}
       - if: always()
-        run: ./push.sh ${{ matrix.os }}-${{ matrix.case }}
+        run: ./push.sh v4-${{ matrix.os }}-${{ matrix.case }}
