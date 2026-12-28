@@ -489,3 +489,28 @@ MISSING Play plain
 MARK shot-playing
 MARK lock-plain
     t =   154.63s Pressing lock button
+MARK wake-plain
+    t =   237.09s Pressing Home button
+MARK shot-plain
+    t =   246.26s Waiting 3.0s for Any (First Match) to exist
+    t =   247.36s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   247.37s         Checking existence of `Any (First Match)`
+    t =   247.97s         Capturing element debug description
+    t =   248.35s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   248.36s         Checking existence of `Any (First Match)`
+    t =   248.60s         Capturing element debug description
+    t =   249.28s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   249.28s         Checking existence of `Any (First Match)`
+    t =   249.48s         Capturing element debug description
+    t =   249.49s     Checking existence of `Any (First Match)`
+    t =   249.72s Collecting debug information to assist test failure triage
+    t =   249.72s     Requesting snapshot of accessibility hierarchy for app with pid 1571
+MISSING Next Track
+    t =   250.11s Waiting 1.0s for Any (First Match) to exist
+    t =   251.13s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   251.13s         Checking existence of `Any (First Match)`
+    t =   251.40s         Capturing element debug description
+    t =   251.41s     Checking existence of `Any (First Match)`
+    t =   251.77s Collecting debug information to assist test failure triage
+    t =   251.77s     Requesting snapshot of accessibility hierarchy for app with pid 1571
+MISSING next track
