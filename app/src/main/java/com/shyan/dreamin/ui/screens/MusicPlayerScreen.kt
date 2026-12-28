@@ -379,6 +379,7 @@ private fun MainAppScaffold(
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
                             albums                   = state.searchAlbumResults,
+                            lyricMatch               = state.searchLyricMatch,
                             isSearching              = state.isSearching,
                             isLoadingChart           = state.isLoadingChart,
                             isLoadingMoreSearch      = state.isLoadingMoreSearch,

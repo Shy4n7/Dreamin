@@ -199,6 +199,8 @@ data class PlayerUiState(
     val currentQueueIndex: Int = -1,
     val searchResults: List<Song> = emptyList(),
     val searchAlbumResults: List<AlbumItem> = emptyList(),
+    /** The song that the typed line of lyrics comes from, when the search was one and the match is sure. */
+    val searchLyricMatch: Song? = null,
     val selectedAlbum: AlbumDetail? = null,
     val trendingCharts: List<Song> = emptyList(),
     val recommendations: List<Song> = emptyList(),

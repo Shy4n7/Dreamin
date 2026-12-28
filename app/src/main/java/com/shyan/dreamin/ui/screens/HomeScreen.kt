@@ -129,6 +129,7 @@ fun HomeScreen(
     searchQuery: String,
     searchResults: List<Song>,
     albums: List<AlbumItem> = emptyList(),
+    lyricMatch: Song? = null,
     isSearching: Boolean = false,
     isLoadingChart: Boolean,
     isLoadingMoreSearch: Boolean,
@@ -419,6 +420,7 @@ fun HomeScreen(
                             bottomPadding = bottomPadding,
                             songs = searchResults,
                             albums = albums,
+                            lyricMatch = lyricMatch,
                             currentSong = currentSong,
                             onSongClick = { song ->
                                 keyboard?.hide()
@@ -780,6 +782,7 @@ fun SearchResults(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     songs: List<Song>,
     albums: List<AlbumItem> = emptyList(),
+    lyricMatch: Song? = null,
     currentSong: Song?,
     onSongClick: (Song) -> Unit,
     onAlbumClick: (AlbumItem) -> Unit = {},
@@ -794,11 +797,12 @@ fun SearchResults(
     onApplyDidYouMean: (String) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
-    if (isSearching && songs.isEmpty() && albums.isEmpty()) {
+    val hasNothing = songs.isEmpty() && albums.isEmpty() && lyricMatch == null
+    if (isSearching && hasNothing) {
         ShimmerSearchList()
         return
     }
-    if (songs.isEmpty() && albums.isEmpty()) {
+    if (hasNothing) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -873,10 +877,27 @@ fun SearchResults(
         }
     }
 
+    // The match arrives after the list. A list keeps its first row in place when one is added above,
+    // so bring the new row into view, unless the user has already scrolled down.
+    LaunchedEffect(lyricMatch?.id) {
+        if (lyricMatch != null && listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    }
+    val otherSongs = remember(songs, lyricMatch) { songs.filter { it.id != lyricMatch?.id } }
+
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (lyricMatch != null) {
+            item(key = "lyric_match", contentType = "LyricMatch") {
+                LyricMatchRow(
+                    song = lyricMatch,
+                    isPlaying = currentSong?.id == lyricMatch.id,
+                    onClick = { onSongClick(lyricMatch) },
+                    onAddToQueue = { onAddToQueue(lyricMatch) }
+                )
+            }
+        }
         if (!didYouMeanQuery.isNullOrBlank()) {
             item(key = "did_you_mean_chip", contentType = "SuggestionChip") {
                 Surface(
@@ -991,7 +1012,7 @@ fun SearchResults(
         }
 
         itemsIndexed(
-            items = songs,
+            items = otherSongs,
             key = { idx, song -> "${song.id}_$idx" },
             contentType = { _, _ -> "SongRow" }
         ) { index, song ->

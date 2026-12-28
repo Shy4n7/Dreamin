@@ -85,6 +85,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val NIGHTS_KEPT_MS = 5_000L
+        const val LYRIC_LOOKUP_PAUSE_MS = 400L
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -148,6 +149,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val hasMore: Boolean
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
+    private val lyricLines = com.shyan.dreamin.data.search.LyricLineSearch(catalog)
 
     private fun PlayerUiState.resolvedCurrentIndex(): Int =
         QueueOps.resolveCurrentIndex(queue, currentSong?.id, currentQueueIndex)
@@ -2294,6 +2296,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 searchError = null,
                 didYouMeanQuery = didYouMean,
                 isSearching = trimmed.isNotEmpty(),
+                searchLyricMatch = null,
                 searchResults = if (trimmed.isEmpty()) emptyList() else it.searchResults,
                 searchAlbumResults = if (trimmed.isEmpty()) emptyList() else it.searchAlbumResults
             )
@@ -2311,6 +2314,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         isSearching = false
                     )
                 }
+                searchJob = viewModelScope.launch { showLyricMatch(trimmed, cached.songs) }
                 return
             }
 
@@ -2403,6 +2407,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             isSearching = false
                         )
                     }
+                    showLyricMatch(trimmed, rankedSongs)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -2427,6 +2432,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 )
             }
         }
+    }
+
+    /**
+     * Looks [line] up as a line of lyrics once the normal results are on screen, so they never wait
+     * for it. Part of the search job: the next letter typed cancels it.
+     */
+    private suspend fun showLyricMatch(line: String, results: List<Song>) {
+        delay(LYRIC_LOOKUP_PAUSE_MS)
+        val match = lyricLines.find(line, results) ?: return
+        _uiState.update { if (it.searchQuery.trim() == line) it.copy(searchLyricMatch = match) else it }
     }
 
     fun retrySearch() {
@@ -2476,6 +2491,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 isSearching = false,
                 searchResults = emptyList(),
                 searchAlbumResults = emptyList(),
+                searchLyricMatch = null,
                 didYouMeanQuery = null
             )
         }
