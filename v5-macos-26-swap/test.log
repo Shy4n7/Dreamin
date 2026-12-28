@@ -558,3 +558,7 @@ MARK shot-added
     t =   102.11s         Waiting 3.0s for Icon (First Match) to exist
     t =   103.20s             Checking `Expect predicate `existsNoRetry == 1` for object Icon (First Match)`
     t =   103.20s                 Checking existence of `Icon (First Match)`
+    t =   105.44s                     Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   105.45s                 Capturing element debug description
+    t =   105.45s             Checking existence of `Icon (First Match)`
+    t =   105.45s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
