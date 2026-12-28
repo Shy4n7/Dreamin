@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.MediaItem
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -30,6 +31,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import coil.Coil
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.google.common.collect.ImmutableList
@@ -82,7 +84,8 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
                     .allowHardware(false) // Software bitmap required for RemoteViews/Notification
                     .size(512) // Notification and lock screen art never need the full-size image
                     .allowRgb565(false)
-                    .memoryCacheKey("notification:$uri") // Its own entry, so it can't replace the full cover
+                    // Kept out of the memory cache, where this copy would replace the full cover.
+                    .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
                 val result = (Coil.imageLoader(context).execute(request) as? SuccessResult)?.drawable
                 val bitmap = (result as? BitmapDrawable)?.bitmap
@@ -443,7 +446,7 @@ class MusicService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         mediaSession = MediaLibrarySession.Builder(this, forwardingPlayer, sessionCallback)
-            .setBitmapLoader(CoilBitmapLoader(this))
+            .setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this)))
             .setSessionActivity(sessionActivity)
             .build()
 
