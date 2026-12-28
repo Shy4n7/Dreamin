@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -83,7 +84,8 @@ enum class Screen(val title: String, val icon: ImageVector) {
 fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var currentScreen by remember { mutableStateOf(Screen.Home) }
-    var isNowPlayingOpen by remember { mutableStateOf(false) }
+    // Kept when the phone is turned, so Sleep stays open on a phone that is put down sideways.
+    var isNowPlayingOpen by rememberSaveable { mutableStateOf(false) }
 
     val colors = SonicNocturneColors
     val reducedMotion by com.shyan.dreamin.ui.components.rememberSystemReducedMotion()
@@ -346,7 +348,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = homeAlpha
+                                alpha = tabAlpha(homeAlpha)
                                 translationX = homeParallaxX * size.width
                             }
                             .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
@@ -414,7 +416,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = libraryAlpha
+                                alpha = tabAlpha(libraryAlpha)
                                 translationX = libraryParallaxX * size.width
                             }
                             .zIndex(if (isLibrary && !isPlaylistOpen) 1f else 0f)
@@ -702,3 +704,6 @@ private fun MainAppScaffold(
 private fun MutableTransitionState<Boolean>.fullyShown(): Boolean = isIdle && currentState
 
 private const val ARTIST_SLIDE_DESIGN_PX = 70f
+
+/** Home and Library have the light behind them and no background, so one is gone before the other turns up. */
+private fun tabAlpha(shown: Float): Float = (shown * 2f - 1f).coerceIn(0f, 1f)

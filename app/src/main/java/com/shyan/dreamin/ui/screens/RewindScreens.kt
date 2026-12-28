@@ -103,7 +103,7 @@ internal fun LastNight(night: Night, rewind: RewindState, onOpen: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(STRIP_SHAPE)
+            .clip(DreaminShapes.small)
             .clickable(onClickLabel = "Open this night", onClick = onOpen)
             .padding(vertical = 6.dp)
     ) {
@@ -142,10 +142,9 @@ internal fun RewindPage(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clip(STRIP_SHAPE)
+                    .clip(DreaminShapes.small)
                     .clickable(onClickLabel = "Open this night") { onOpenNight(night.date) }
-                    .padding(bottom = 10.dp)
+                    .padding(vertical = 10.dp)
             ) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
