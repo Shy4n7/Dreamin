@@ -6,19 +6,19 @@ permissions:
   contents: read
 concurrency:
   group: song-options-check
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { anim: '1', n: 0, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
-          - { anim: '1', n: 1, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
-          - { anim: '1', n: 2, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
-          - { anim: '1', n: 3, gpu: swangle_indirect, tests: 'messageAfterRowPicker' }
+          - { anim: '0', tests: 'theMiniPlayerAndTheQueueHaveTheMenuToo recognizedSongs' }
+          - { anim: '0', tests: 'songsInAPlaylistCanGoToAnother libraryRowsAndCards' }
+          - { anim: '0', tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere aNewPlaylistCanBeMadeFromAnySong aPlaylistPillOffersWhatAPlaylistNeeds' }
+          - { anim: '0', tests: 'searchAlbumsAndArtists' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -37,7 +37,7 @@ jobs:
           } >> ~/.gradle/gradle.properties
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest --stacktrace
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -45,11 +45,10 @@ jobs:
           target: google_apis
           profile: pixel_6
           cores: 3
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: ${{ matrix.anim == '0' }}
           script: bash ./device.sh ${{ matrix.anim }} ${{ matrix.tests }}
   apk:
-    if: contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
