@@ -13,5 +13,11 @@ object LightCount {
     val ms = AtomicLong()
     /** Makes the paused light stand still, for the battery check. */
     var still by mutableStateOf(false)
-    fun add(place: LightPlace, took: Long) { drawn.incrementAndGet(place.ordinal); ms.addAndGet(took) }
+    /** Every shown picture: which view, when, and how far the light had moved. */
+    class Shown(val place: LightPlace, val at: Long, val time: Float)
+    val shown = java.util.concurrent.ConcurrentLinkedQueue<Shown>()
+    fun add(place: LightPlace, took: Long, time: Float) {
+        drawn.incrementAndGet(place.ordinal); ms.addAndGet(took)
+        shown.add(Shown(place, android.os.SystemClock.uptimeMillis(), time)); while (shown.size > 4000) shown.poll()
+    }
 }

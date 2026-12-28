@@ -7,9 +7,7 @@ import com.shyan.dreamin.data.model.Song
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.Runs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -100,7 +98,7 @@ class PlayHistoryRepositoryTest {
 
     @Test
     fun `recordPlay inserts entity with matching songId`() = runTest {
-        coEvery { dao.insert(any()) } just Runs
+        coEvery { dao.insert(any()) } returns 1L
 
         repo.recordPlay(Song(id = "s1", title = "T", artist = "A", artworkUrl = "u"))
 
@@ -112,7 +110,7 @@ class PlayHistoryRepositoryTest {
     @Test
     fun `recordPlay copies all song fields into entity`() = runTest {
         val song = Song(id = "s2", title = "My Song", artist = "My Artist", artworkUrl = "art.jpg", duration = 180_000L)
-        coEvery { dao.insert(any()) } just Runs
+        coEvery { dao.insert(any()) } returns 1L
 
         repo.recordPlay(song)
 

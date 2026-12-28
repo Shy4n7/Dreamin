@@ -44,6 +44,8 @@ class LightFrame(
     val time: Float,
     val softness: Float,
     val dim: Float,
+    /** 1 behind lyrics, where no line of light may outshine the words. */
+    val reading: Float,
     val coverFrom: Bitmap,
     val coverTo: Bitmap,
     val coverMix: Float,
@@ -513,7 +515,7 @@ class LightRenderer(
             check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
             return true
         }
-        com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
+        com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs, frame.time)
         com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
         com.shyan.dreamin.TestReadout.place = frame.place.name
         if (!target.hasFrame) {
@@ -662,6 +664,7 @@ class LightRenderer(
         GLES30.glUniform2f(uniform("screen.uTexel"), 1f / lightWidth, 1f / lightHeight)
         GLES30.glUniform1f(uniform("screen.uSoftness"), frame.softness)
         GLES30.glUniform1f(uniform("screen.uDim"), frame.dim)
+        GLES30.glUniform1f(uniform("screen.uReading"), frame.reading)
         GLES30.glUniform1f(uniform("screen.uAspect"), height.toFloat() / width)
         GLES30.glUniform3fv(uniform("screen.uBackground"), 1, frame.background, 0)
         GLES30.glUniform3fv(uniform("screen.uDominant"), 1, frame.dominant, 0)

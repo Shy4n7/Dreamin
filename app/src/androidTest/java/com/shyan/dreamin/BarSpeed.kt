@@ -116,6 +116,60 @@ class BarSpeed {
         activity.finish()
     }
 
+    /** How long the light behind the header stands still after Now Playing starts to close, on the real clock. */
+    @org.junit.Test
+    fun closing() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[2], songs) }; Thread.sleep(12_000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        fun tap(x: Float, y: Float) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(50); touch(MotionEvent.ACTION_UP, x, y, d) }
+        fun swipe(a: Float, b: Float, steps: Int = 20) {
+            val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * a, d)
+            for (i in 1..steps) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (a + (b - a) * i / steps), d); Thread.sleep(16) }
+            touch(MotionEvent.ACTION_UP, w * .5f, h * b, d)
+        }
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?, label: String): android.graphics.Rect? {
+            if (node == null) return null
+            if (node.contentDescription?.toString() == label || node.text?.toString() == label) return android.graphics.Rect().also { node.getBoundsInScreen(it) }
+            for (i in 0 until node.childCount) find(node.getChild(i), label)?.let { return it }
+            return null
+        }
+        fun press(label: String): Boolean { val r = find(ins.uiAutomation.rootInActiveWindow, label) ?: return false.also { Log.i("GLASS", "$name nothing called $label") }; tap(r.exactCenterX(), r.exactCenterY()); return true }
+        fun report(what: String, from: Long) {
+            val all = LightCount.shown.filter { it.at >= from - 1500 }; val home = all.filter { it.place == com.shyan.dreamin.ui.components.LightPlace.Home && it.at >= from }
+            val end = from + 3000; val seen = home.filter { it.at <= end }; val points = listOf(from) + seen.map { it.at } + end
+            val gaps = points.zipWithNext { a, b -> b - a }; val steps = seen.zipWithNext { a, b -> b.time - a.time }
+            val later = home.filter { it.at > end }.map { it.at }.zipWithNext { a, b -> b - a }
+            Log.i("GLASS", "CLOSE $name | $what | still for ${gaps.max()} ms, from ${points[gaps.indexOf(gaps.max())] - from} ms on | pictures ${seen.size} | biggest step %.3f, usual %.3f | afterwards usual gap ${later.sorted().getOrNull(later.size / 2)} ms, longest ${later.maxOrNull()} ms".format(steps.maxOrNull() ?: 0f, steps.sorted().getOrElse(steps.size / 2) { 0f }))
+        }
+        for (page in listOf("Home", "Library")) {
+            press(page); Thread.sleep(2500)
+            repeat(3) { swipe(.35f, .75f); Thread.sleep(2000) }
+            for (paused in listOf(false, true)) {
+                if ((vm.uiState.value.playbackState::class.simpleName != "Playing") != paused) { ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(4000) }
+                for (way in listOf("Back", "arrow", "swipe")) {
+                    val before = SystemClock.uptimeMillis(); tap(w * .45f, h * .945f); Thread.sleep(5000)
+                    val open = LightCount.shown.filter { it.at > before }
+                    val covered = open.count { it.place == com.shyan.dreamin.ui.components.LightPlace.Home && it.at > before + 3500 }
+                    if (find(ins.uiAutomation.rootInActiveWindow, "Collapse now playing") == null) { Log.i("GLASS", "$name Now Playing did not open"); continue }
+                    val top = find(ins.uiAutomation.rootInActiveWindow, "Collapse now playing")!!.exactCenterY() / h
+                    val from = SystemClock.uptimeMillis()
+                    when (way) { "Back" -> ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); "arrow" -> press("Collapse now playing"); else -> swipe(top, top + .5f, 14) }
+                    Thread.sleep(5500)
+                    val gone = find(ins.uiAutomation.rootInActiveWindow, "Collapse now playing") == null
+                    report("$page, ${if (paused) "paused" else "playing"} (${vm.uiState.value.playbackState::class.simpleName}), $way${if (gone) "" else ", NOT CLOSED"}", from)
+                    if (covered > 0) Log.i("GLASS", "$name $covered pictures for the covered header")
+                    if (!gone) { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(3000) }
+                }
+            }
+        }
+        activity.finish()
+    }
+
     private fun shot(name: String) {
         val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
         b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)

@@ -191,18 +191,17 @@ class ItemMenuTest {
     @Test
     fun libraryRowsAndCards() {
         tapDesc("Library")
-        see(By.text("2 playlists"))
+        see(By.text("2 playlists, 1 favourite, 1 download"))
         dotsOf("Gym").click()
         options("Shuffle", "Rename", "Delete playlist")
         device.pressBack()
 
-        tapText("Favourites")
         dotsOf("Loved Song").click()
         shot("favourites-menu")
         tapText("Remove from favourites")
         assertTrue(device.wait(Until.gone(By.text("Loved Song")), 5_000))
+        see(By.text("No favourites yet"))
 
-        tapText("Downloads")
         dotsOf("Saved Song").click()
         see(By.text("Delete download"))
         tapDesc("Add to Gym")

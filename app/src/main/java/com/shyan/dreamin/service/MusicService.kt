@@ -41,6 +41,8 @@ import com.google.common.util.concurrent.SettableFuture
 import com.shyan.dreamin.MainActivity
 import com.shyan.dreamin.data.local.AppDatabase
 import com.shyan.dreamin.data.local.DownloadRepository
+import com.shyan.dreamin.data.local.PlayDetailsDatabase
+import com.shyan.dreamin.data.local.PlayHistoryRepository
 import com.shyan.dreamin.data.local.UserPreferencesDataStore
 import com.shyan.dreamin.data.queue.PlaybackQueueStore
 import com.shyan.dreamin.data.queue.QueueTransitions
@@ -113,6 +115,7 @@ class MusicService : MediaLibraryService() {
     private var queueController: QueueController? = null
     private var queuePersistence: QueuePersistence? = null
     private var streamResolver: StreamResolver? = null
+    private var playRecorder: PlayRecorder? = null
 
     companion object {
 
@@ -129,6 +132,8 @@ class MusicService : MediaLibraryService() {
         const val CUSTOM_COMMAND_PREVIOUS = "com.shyan.dreamin.COMMAND_PREVIOUS"
         const val EXTRA_SLEEP_TIMER_END_MS = "sleep_timer_end_ms"
         const val EXTRA_SLEEP_TIMER_END_OF_SONG = "sleep_timer_end_of_song"
+        const val EXTRA_SLEEP_TIMER_START_MS = "sleep_timer_start_ms"
+        const val EXTRA_SLEEP_TIMER_DONE_MS = "sleep_timer_done_ms"
     }
 
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
@@ -250,6 +255,17 @@ class MusicService : MediaLibraryService() {
             player = player,
             prefs = UserPreferencesDataStore(applicationContext),
             scope = serviceScope
+        ).also { it.start() }
+
+        playRecorder = PlayRecorder(
+            player = player,
+            queuedSong = { PlaybackQueueStore.state.value.currentSong },
+            log = PlayHistoryRepository(
+                AppDatabase.getInstance(applicationContext).playHistoryDao(),
+                PlayDetailsDatabase.getInstance(applicationContext).dao()
+            ),
+            // Not the scope of the service: the last song is still being saved while the service goes away.
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         ).also { it.start() }
 
         val forwardingPlayer = object : ForwardingPlayer(player) {
@@ -707,6 +723,8 @@ class MusicService : MediaLibraryService() {
         queuePersistence?.saveBlocking()
         queuePersistence?.release()
         queuePersistence = null
+        playRecorder?.release()
+        playRecorder = null
         sleepTimer?.release()
         sleepTimer = null
         queueController?.release()

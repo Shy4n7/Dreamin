@@ -59,6 +59,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.floor
 
 private const val COVER_PX = 128
 private const val MAX_SURFACE_WIDTH = 540
@@ -74,6 +75,11 @@ private const val HOME_LIGHT_PAUSED = 0.4f
 /** How fast the light drifts on pause, compared with a playing song. */
 private const val PAUSED_SPEED = 0.4f
 private const val HOME_WAKE_MS = 1200
+
+/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
+/** Pictures per second on a page where the light is calm. */
+private const val CALM_PICTURES = 24.0
+private const val ABOVE_THE_SCREEN = -0.3f
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
 @Stable
@@ -137,6 +143,12 @@ class AppLight internal constructor(context: Context) {
     /** From 0 to 1, how much Now Playing quiets the light behind lyrics and the queue. */
     internal var dim: () -> Float by mutableStateOf({ 0f })
 
+    /** From 0 to 1, how much the light makes way for the words of the lyrics. */
+    internal var reading: () -> Float by mutableStateOf({ 0f })
+
+    /** From 0 to 1, how far the middle of the glass has left the cover's place, because no cover is there to hide it. */
+    internal var glide: () -> Float by mutableStateOf({ 0f })
+
     private val shown = mutableStateListOf(*Array(LightPlace.entries.size) { false })
 
     /** True once the light has been seen, from when on it is there at once wherever it is shown. */
@@ -157,6 +169,12 @@ class AppLight internal constructor(context: Context) {
 
     /** True while something hides the light on Home completely, so it has no reason to move. */
     var isHomeCovered by mutableStateOf(false)
+
+    /** True while Now Playing shows something that lets none of the light through. */
+    var isNowPlayingCovered by mutableStateOf(false)
+
+    /** True on a page that stays open for long, where the light moves in fewer pictures to spare the battery. */
+    var isCalm by mutableStateOf(false)
     private var heldAt = 0.0
     private var skipped = 0.0
 
@@ -230,9 +248,13 @@ fun rememberAppLight(
         label = "light_behind_header"
     )
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
-    val isSeen = place != null && !(place == LightPlace.Home && light.isHomeCovered)
+    val isSeen = when (place) {
+        LightPlace.Home -> !light.isHomeCovered
+        LightPlace.NowPlaying -> !light.isNowPlayingCovered
+        null -> false
+    }
     light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen && !com.shyan.dreamin.LightCount.still) PAUSED_SPEED else 0f)
-    light.isSlow = !isMoving
+    light.isSlow = !isMoving || light.isCalm
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }
     var isFirstSong by remember { mutableStateOf(true) }
@@ -249,9 +271,10 @@ fun rememberAppLight(
         val anchors = light.anchors
         return LightFrame(
             place = where,
-            time = light.drift.toFloat(),
+            time = light.drift.let { if (light.isCalm) floor(it * CALM_PICTURES) / CALM_PICTURES else it }.toFloat(),
             softness = softness.value,
             dim = if (where == LightPlace.NowPlaying) light.dim().coerceIn(0f, 1f) else 0f,
+            reading = if (where == LightPlace.NowPlaying) light.reading().coerceIn(0f, 1f) else 0f,
             coverFrom = covers.from,
             coverTo = covers.to,
             coverMix = covers.mix.value,
@@ -260,7 +283,7 @@ fun rememberAppLight(
             dominant = dominant.value.toRgb(),
             secondary = secondary.value.toRgb(),
             coverX = anchors.coverX,
-            coverY = anchors.coverY,
+            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide()) else anchors.coverY,
             coverSize = anchors.coverSize,
             headerY = anchors.headerY,
             textY = anchors.textY,
@@ -279,7 +302,7 @@ fun rememberAppLight(
     LaunchedEffect(light, background) {
         snapshotFlow {
             light.redraws
-            currentPlace?.takeUnless { it == LightPlace.Home && light.isHeld }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
+            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
         }.collect { frame -> if (frame != null) light.renderer.submit(frame) }
     }
     // Android drops the picture when the app goes to the background, also that of a paused song.

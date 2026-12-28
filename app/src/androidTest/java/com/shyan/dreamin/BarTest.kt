@@ -122,7 +122,7 @@ class BarPictures {
         for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(1, 5, 9, 12, 16, 22)) shot("o_open_%02d".format(f)) }
         run(2500); Thread.sleep(300)
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(700)
-        for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(4, 10, 17, 28)) shot("q_close_%02d".format(f)) }
+        for (f in 0 until 60) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(3, 7, 11, 15, 20, 26, 32, 40, 48, 56)) shot("q_close_%02d".format(f)) }
     }
 
     @org.junit.Test

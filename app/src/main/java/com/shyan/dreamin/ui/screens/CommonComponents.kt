@@ -99,7 +99,6 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
-import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 
@@ -113,6 +112,12 @@ fun SectionTitle(title: String) {
         color = colors.onSurface,
         modifier = Modifier.padding(vertical = 8.dp)
     )
+}
+
+/** Black or white, whichever can be read on a button in a song's colour. */
+internal fun readableOn(button: Color): Color {
+    val luminance = 0.2126f * button.red + 0.7152f * button.green + 0.0722f * button.blue
+    return if (luminance > 0.45f) Color.Black else Color.White
 }
 
 /**
