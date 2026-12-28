@@ -111,21 +111,38 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
 /** The parts of the Library that also open as a full list. */
-enum class LibraryList { Rewind, Playlists, Favourites, Downloads }
+enum class LibraryList { Rewind, Playlists, Favourites, Downloads, PickFavourites }
 
 /** What the Library shows: its page, a full list, or a night of Rewind on top of either. */
 private data class LibraryPlace(val list: LibraryList?, val night: java.time.LocalDate?) {
-    val depth: Int get() = (if (list != null) 1 else 0) + (if (night != null) 1 else 0)
+    val depth: Int get() = when (list) {
+        null -> 0
+        LibraryList.PickFavourites -> 2
+        else -> 1
+    } + (if (night != null) 1 else 0)
 }
 
 internal val PAGE_PADDING = 16.dp
 /** As high as Home's header, so nothing moves when the pages change. */
-private val HEADER_HEIGHT = 76.dp
+internal val HEADER_HEIGHT = 76.dp
 private val CARD_SIZE = 135.dp
 /** How many cards fit next to each other. With more, a link opens the full list. */
 private const val CARDS_IN_VIEW = 2
 private const val CARDS_ON_PAGE = 10
 private const val DOWNLOADS_ON_PAGE = 5
+
+/** What can be done with favourites and downloads, apart from playing them. */
+@Immutable
+class LibraryActions(
+    val loadOwnSongs: suspend () -> OwnSongs = { OwnSongs() },
+    val toggleFavourite: (Song) -> Unit = {},
+    val loadDownloadOffer: (suspend (Long) -> DownloadOffer)? = null,
+    val download: (songs: List<Song>, onlyOnWifi: Boolean) -> Unit = { _, _ -> },
+    val downloadAll: (List<Song>) -> Unit = {},
+    val downloadPlanNow: () -> Unit = {},
+    val cancelDownloadPlan: () -> Unit = {},
+    val removeDownloads: (List<Song>) -> Unit = {}
+)
 
 /**
  * Everything the person keeps, on one page: playlists, favourites and downloads. [openList] shows one of
@@ -158,7 +175,12 @@ fun LibraryScreen(
     onSyncSpotifyPlaylist: (Long) -> Unit = {},
     onDismissSpotifySyncAlert: (Long) -> Unit = {},
     onUnlinkSpotifyPlaylist: (Long) -> Unit = {},
-    onAddToQueue: (Song) -> Unit = {}
+    onAddToQueue: (Song) -> Unit = {},
+    downloadSizes: Map<String, Long> = emptyMap(),
+    downloadPlan: DownloadPlan? = null,
+    isDownloadingPlan: Boolean = false,
+    actions: LibraryActions = LibraryActions(),
+    onBottomAction: (BottomAction?) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     // Kept here, so the page is where the person left it when they come back from a full list.
@@ -167,6 +189,39 @@ fun LibraryScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     val onNewPlaylist = { showCreateDialog = true }
     val playColor by animateColorAsState(Color(state.dominantColor), DreaminMotion.ambient(), label = "library_play")
+    var isDownloadSheetOpen by remember { mutableStateOf(false) }
+    var favouritesSort by rememberSaveable { mutableStateOf(SongSort.Newest) }
+    var downloadsSort by rememberSaveable { mutableStateOf(SongSort.Newest) }
+    // Picking songs can start on the page and in the full list, and Back leads there again.
+    var pickedFrom by rememberSaveable { mutableStateOf<LibraryList?>(null) }
+    val openPicker = {
+        pickedFrom = openList
+        onOpenList(LibraryList.PickFavourites)
+    }
+    val fullPlaylists = remember(state.playlists) { state.playlists.filter { it.songCount > 0 } }
+    val hasSongs = fullPlaylists.isNotEmpty() || state.recentlyPlayed.isNotEmpty() || state.downloadedSongs.isNotEmpty()
+    val noFavourites: @Composable () -> Unit = {
+        if (!hasSongs) Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song to save it here")
+        else Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song, or pick some now") {
+            HintButton(Icons.Filled.Favorite, "Pick songs", playColor, openPicker)
+        }
+    }
+    val downloadCard: (@Composable () -> Unit)? = when {
+        downloadPlan != null -> {
+            { DownloadPlanCard(downloadPlan, isDownloadingPlan, playColor, actions.downloadPlanNow, actions.cancelDownloadPlan) }
+        }
+        state.downloadedSongs.isNotEmpty() -> null
+        fullPlaylists.isEmpty() || actions.loadDownloadOffer == null -> {
+            { Hint(Icons.Outlined.Download, "No downloads yet", "Tap the download icon on any song to listen without internet") }
+        }
+        else -> {
+            {
+                Hint(Icons.Outlined.Download, "No downloads yet", "Songs you download play without internet") {
+                    HintButton(Icons.Outlined.Download, "Download a playlist", playColor) { isDownloadSheetOpen = true }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         onCheckClipboard()
@@ -223,7 +278,20 @@ fun LibraryScreen(
                     onAddToQueue = onAddToQueue,
                     onSyncSpotifyPlaylist = onSyncSpotifyPlaylist,
                     onDismissSpotifySyncAlert = onDismissSpotifySyncAlert,
-                    onUnlinkSpotifyPlaylist = onUnlinkSpotifyPlaylist
+                    onUnlinkSpotifyPlaylist = onUnlinkSpotifyPlaylist,
+                    noFavourites = noFavourites,
+                    downloadCard = downloadCard
+                )
+                LibraryList.PickFavourites -> PickSongsPage(
+                    favourites = state.favorites,
+                    load = actions.loadOwnSongs,
+                    playColor = playColor,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    isOnTop = isListShown && isOnTop,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenList(pickedFrom) },
+                    onToggle = actions.toggleFavourite
                 )
                 LibraryList.Rewind -> RewindPage(
                     rewind = rewind,
@@ -249,7 +317,10 @@ fun LibraryScreen(
                 LibraryList.Favourites -> SongsPage(
                     title = "FAVOURITES",
                     searchHint = "Search favourites",
-                    line = songCount(state.favorites.size),
+                    line = when (favouritesSort) {
+                        SongSort.Newest -> "${songCount(state.favorites.size)}, newest first"
+                        else -> "${songCount(state.favorites.size)}, by ${favouritesSort.label.lowercase()}"
+                    }.takeIf { state.favorites.isNotEmpty() } ?: songCount(0),
                     songs = state.favorites,
                     currentSong = state.currentSong,
                     playColor = playColor,
@@ -258,14 +329,32 @@ fun LibraryScreen(
                     isOnTop = isListShown && isOnTop,
                     bottomPadding = bottomPadding,
                     onBack = { onOpenList(null) },
-                    onSongClick = { song -> onSongClickInList(song, state.favorites) },
+                    sort = favouritesSort,
+                    sorts = FAVOURITE_SORTS,
+                    onSort = { favouritesSort = it },
+                    onSongClick = onSongClickInList,
                     onPlay = onPlaySongs,
-                    onAddToQueue = onAddToQueue
-                ) { NoFavourites() }
+                    onAddToQueue = onAddToQueue,
+                    actions = {
+                        if (hasSongs) HeaderAction(Icons.Filled.Add, "Pick songs", onClick = openPicker)
+                        if (state.favorites.isNotEmpty()) {
+                            val missing = remember(state.favorites, state.downloads) { state.favorites.filterNot(state.downloads::contains) }
+                            val isOnTheWay = missing.isNotEmpty() && missing.all { it.id in state.downloadingSongIds }
+                            when {
+                                missing.isEmpty() -> HeaderAction(Icons.Outlined.DownloadDone, "All favourites are downloaded", colors.secondary) { actions.downloadAll(state.favorites) }
+                                isOnTheWay -> HeaderAction(Icons.Outlined.Downloading, "Downloading favourites", colors.secondary) {}
+                                else -> HeaderAction(Icons.Outlined.Download, "Download all favourites") { actions.downloadAll(missing) }
+                            }
+                        }
+                    }
+                ) { noFavourites() }
                 LibraryList.Downloads -> SongsPage(
                     title = "DOWNLOADS",
                     searchHint = "Search downloads",
-                    line = if (state.downloadedSongs.isEmpty()) songCount(0) else "${songCount(state.downloadedSongs.size)}, ready offline",
+                    line = if (state.downloadedSongs.isEmpty()) songCount(0) else remember(state.downloadedSongs, downloadSizes) {
+                        val bytes = state.downloadedSongs.sumOf { downloadSizes[it.id] ?: 0L }
+                        songCount(state.downloadedSongs.size) + if (bytes > 0L) ", ${fileSize(bytes)}" else ""
+                    },
                     songs = state.downloadedSongs,
                     currentSong = state.currentSong,
                     playColor = playColor,
@@ -274,10 +363,16 @@ fun LibraryScreen(
                     isOnTop = isListShown && isOnTop,
                     bottomPadding = bottomPadding,
                     onBack = { onOpenList(null) },
-                    onSongClick = { song -> onSongClickInList(song, state.downloadedSongs) },
+                    sort = downloadsSort,
+                    sorts = SongSort.entries,
+                    onSort = { downloadsSort = it },
+                    onSongClick = onSongClickInList,
                     onPlay = onPlaySongs,
-                    onAddToQueue = onAddToQueue
-                ) { NoDownloads() }
+                    onAddToQueue = onAddToQueue,
+                    sizes = downloadSizes,
+                    onRemove = actions.removeDownloads,
+                    onBottomAction = onBottomAction
+                ) { downloadCard?.invoke() }
             }
         }
 
@@ -332,6 +427,17 @@ fun LibraryScreen(
         }
     }
 
+    if (isDownloadSheetOpen && fullPlaylists.isNotEmpty() && actions.loadDownloadOffer != null) {
+        DownloadPlaylistSheet(
+            playlists = fullPlaylists,
+            playlistArtworks = state.playlistArtworks,
+            playColor = playColor,
+            load = actions.loadDownloadOffer,
+            onDownload = actions.download,
+            onClosed = { isDownloadSheetOpen = false }
+        )
+    }
+
     if (showCreateDialog) {
         CreatePlaylistDialog(
             onDismiss = { showCreateDialog = false },
@@ -368,7 +474,9 @@ private fun LibraryPage(
     onAddToQueue: (Song) -> Unit,
     onSyncSpotifyPlaylist: (Long) -> Unit,
     onDismissSpotifySyncAlert: (Long) -> Unit,
-    onUnlinkSpotifyPlaylist: (Long) -> Unit
+    onUnlinkSpotifyPlaylist: (Long) -> Unit,
+    noFavourites: @Composable () -> Unit,
+    downloadCard: (@Composable () -> Unit)?
 ) {
     val playlists = state.playlists
     val favourites = state.favorites
@@ -442,7 +550,7 @@ private fun LibraryPage(
         }
         item(key = "favourites", contentType = "FavouriteCards") {
             if (favourites.isEmpty()) {
-                NoFavourites()
+                noFavourites()
             } else {
                 HorizontalSongCardsRow(
                     songs = favouritesOnPage,
@@ -455,103 +563,10 @@ private fun LibraryPage(
         item(key = "downloads_title", contentType = "SectionHeader") {
             LibrarySection("Downloads", downloads.size, hasMore = downloads.size > 1) { onOpenList(LibraryList.Downloads) }
         }
-        if (downloads.isEmpty()) {
-            item(key = "no_downloads", contentType = "Hint") { NoDownloads() }
-        }
+        if (downloadCard != null) item(key = "download_card", contentType = "Hint") { downloadCard() }
         songRows(downloadsOnPage, state.currentSong, { song -> onSongClickInList(song, downloads) }, onAddToQueue)
 
         item(key = "bottom", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
-    }
-}
-
-/**
- * All songs of one part of the Library, with a search. Shuffle and Play take the songs the search leaves.
- * [empty] stands in for the list while there are no songs.
- */
-@Composable
-private fun SongsPage(
-    title: String,
-    searchHint: String,
-    line: String,
-    songs: List<Song>,
-    currentSong: Song?,
-    playColor: Color,
-    litHeader: LitHeader,
-    isShown: Boolean,
-    isOnTop: Boolean,
-    bottomPadding: androidx.compose.ui.unit.Dp,
-    onBack: () -> Unit,
-    onSongClick: (Song) -> Unit,
-    onPlay: (List<Song>, Boolean) -> Unit,
-    onAddToQueue: (Song) -> Unit,
-    empty: @Composable () -> Unit
-) {
-    val listState = rememberLazyListState()
-    val focus = LocalFocusManager.current
-    var query by rememberSaveable { mutableStateOf("") }
-    val finder = remember(songs) { SongFinder(songs) }
-    val found = remember(finder, query) { finder.find(query) }
-    val isSearching = query.isNotBlank()
-    val isDragged by listState.interactionSource.collectIsDraggedAsState()
-
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
-    BackHandler(enabled = isOnTop && query.isNotEmpty()) {
-        focus.clearFocus()
-        query = ""
-    }
-    // The keyboard covers the lower half of the songs, so it leaves when the list is moved or covered.
-    LaunchedEffect(isDragged, isOnTop) { if (isDragged || !isOnTop) focus.clearFocus() }
-    // The list would stay with the row it showed first, somewhere in the middle of what was found.
-    LaunchedEffect(query) { if (listState.firstVisibleItemIndex > SEARCH_ITEM) listState.scrollToItem(SEARCH_ITEM) }
-
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
-    ) {
-        item(key = "header", contentType = "Header") {
-            PageHeader(title, if (isSearching) "Found ${found.size} of ${songCount(songs.size)}" else line, onBack)
-        }
-        if (songs.isEmpty()) {
-            item(key = "empty", contentType = "Hint") { empty() }
-        } else {
-            stickyHeader(key = "search", contentType = "Search") {
-                SongSearchRow(
-                    query = query,
-                    onQueryChange = { query = it },
-                    hint = searchHint,
-                    playColor = playColor,
-                    canPlay = found.isNotEmpty(),
-                    onPlay = { isShuffled -> onPlay(found, isShuffled) },
-                    modifier = Modifier
-                        .coversRowsWhen(playColor) { listState.firstVisibleItemIndex >= SEARCH_ITEM }
-                        .padding(top = 8.dp, bottom = 10.dp)
-                )
-            }
-            if (found.isEmpty()) {
-                item(key = "nothing_found", contentType = "Hint") { Hint(Icons.Outlined.Search, "No song found", "Try another word from the title or the artist") }
-            }
-        }
-        songRows(found, currentSong, { song -> focus.clearFocus(); onSongClick(song) }, onAddToQueue)
-        item(key = "bottom", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
-    }
-}
-
-/** Where the search is in the list, right below the header. */
-private const val SEARCH_ITEM = 1
-
-private fun androidx.compose.foundation.lazy.LazyListScope.songRows(
-    songs: List<Song>,
-    currentSong: Song?,
-    onSongClick: (Song) -> Unit,
-    onAddToQueue: (Song) -> Unit
-) = items(songs, key = { "song_${it.id}" }, contentType = { "SongRow" }) { song ->
-    Box(Modifier.padding(bottom = 8.dp)) {
-        SongRow(
-            song = song,
-            isPlaying = currentSong?.id == song.id,
-            onClick = { onSongClick(song) },
-            onAddToQueue = { onAddToQueue(song) }
-        )
     }
 }
 
@@ -780,15 +795,11 @@ private fun LibraryCard(
     }
 }
 
-@Composable
-private fun NoFavourites() = Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song to save it here")
+private val FAVOURITE_SORTS = listOf(SongSort.Newest, SongSort.Title, SongSort.Artist)
 
+/** Says how to fill a part of the Library that is still empty, with a [button] that does it. */
 @Composable
-private fun NoDownloads() = Hint(Icons.Outlined.Download, "No downloads yet", "Tap the download icon on any song to listen without internet")
-
-/** Says how to fill a part of the Library that is still empty. */
-@Composable
-internal fun Hint(icon: ImageVector, title: String, text: String) {
+internal fun Hint(icon: ImageVector, title: String, text: String, button: (@Composable () -> Unit)? = null) {
     val colors = LocalDreaminColors.current
     Row(
         modifier = Modifier
@@ -797,7 +808,7 @@ internal fun Hint(icon: ImageVector, title: String, text: String) {
             .clip(DreaminShapes.large)
             .background(colors.surfaceHighest.copy(alpha = 0.35f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = if (button == null) Alignment.CenterVertically else Alignment.Top
     ) {
         Box(Modifier.size(52.dp).clip(DreaminShapes.medium).background(colors.surfaceHighest.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
@@ -806,6 +817,7 @@ internal fun Hint(icon: ImageVector, title: String, text: String) {
             Text(title, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(2.dp))
             Text(text, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (button != null) Box(Modifier.padding(top = 10.dp, bottom = 2.dp)) { button() }
         }
     }
 }

@@ -11,3 +11,7 @@ fun Context.isOffline(): Boolean {
     val abilities = manager.getNetworkCapabilities(network) ?: return true
     return !abilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
+
+/** True on a connection that may cost money, which is mobile data or a phone's hotspot. */
+fun Context.isOnMeteredNetwork(): Boolean =
+    (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered ?: false

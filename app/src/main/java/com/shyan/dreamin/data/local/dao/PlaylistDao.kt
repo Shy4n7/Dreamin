@@ -76,6 +76,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun getSongs(playlistId: Long): List<PlaylistSongEntity>
 
+    @Query("SELECT * FROM playlist_songs ORDER BY playlistId DESC, position ASC")
+    suspend fun getAllSongs(): List<PlaylistSongEntity>
+
     @Query("SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = :songId")
     suspend fun playlistsContaining(songId: String): List<Long>
 

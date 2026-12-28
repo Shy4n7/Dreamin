@@ -8,8 +8,13 @@ class SongFinder(private val songs: List<Song>) {
 
     /** The songs that have every word of [query] somewhere in their title or artist, in the order of the list. */
     fun find(query: String): List<Song> {
-        val words = query.lowercase().split(' ', ',').filter { it.isNotBlank() }
+        val words = wordsOf(query)
         if (words.isEmpty()) return songs
         return songs.filterIndexed { i, _ -> words.all { it in texts[i] } }
+    }
+
+    companion object {
+        /** The words that a song has to have to be found with [query]. */
+        fun wordsOf(query: String): List<String> = query.lowercase().split(' ', ',').filter { it.isNotBlank() }
     }
 }

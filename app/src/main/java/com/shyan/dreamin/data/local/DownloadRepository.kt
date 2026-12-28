@@ -39,6 +39,8 @@ class DownloadRepository(
     private companion object {
         /** Anything smaller than this is not a usable song file. */
         const val MIN_AUDIO_BYTES = 100_000L
+        const val PUBLIC_FOLDER = "Music/Dreamin"
+        val NOT_IN_FILE_NAMES = Regex("""[\\/:*?"<>|]""")
         val songLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
         const val INDEX_WAIT_MS = 2_000L
         const val DETAILS_AT_ONCE = 20
@@ -71,6 +73,14 @@ class DownloadRepository(
         lost.forEach { downloadDao.deleteDownload(it.songId) }
         present.map { it.toSong() }
     }.flowOn(Dispatchers.IO)
+
+    /** How large the file of each download is. */
+    fun observeSizes(): Flow<Map<String, Long>> =
+        downloadDao.getAllDownloads().map { list -> list.associate { it.songId to if (it.fileSizeBytes > 0L) it.fileSizeBytes else File(it.localFilePath).length() } }
+            .flowOn(Dispatchers.IO)
+
+    /** The room that is left for downloads. */
+    fun freeBytes(): Long = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrDefault(Long.MAX_VALUE)
 
     /** What is downloaded, also for songs that carry another id. */
     val index: StateFlow<DownloadIndex?>
@@ -418,12 +428,9 @@ class DownloadRepository(
      */
     fun saveToPublicMusicFolder(song: Song, sourceFile: File): String? {
         try {
-            val cleanTitle = song.displayTitle.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
-            val cleanArtist = song.artist.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
             val isOpus = sourceFile.name.endsWith(".opus") || song.id.startsWith("yt_")
-            val ext = if (isOpus) "opus" else "m4a"
             val mime = if (isOpus) "audio/opus" else "audio/mp4"
-            val fileName = "$cleanTitle - $cleanArtist.$ext"
+            val fileName = publicFileName(song, sourceFile.name)
 
             val contentResolver = context.contentResolver
             val audioCollection = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -438,7 +445,7 @@ class DownloadRepository(
                 put(android.provider.MediaStore.Audio.Media.ARTIST, song.artist)
                 put(android.provider.MediaStore.Audio.Media.MIME_TYPE, mime)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, "Music/Dreamin")
+                    put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, PUBLIC_FOLDER)
                     put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1)
                 }
             }
@@ -486,6 +493,32 @@ class DownloadRepository(
         }
         // Stop the player from reusing the deleted file's path.
         com.shyan.dreamin.data.service.AudioStreamResolver.removeCachedStreamUrl(songId)
+    }
+
+    /** Deletes a download together with the copy that [saveToPublicMusicFolder] made for other players. */
+    suspend fun removeFromPhone(songId: String) = withContext(Dispatchers.IO) {
+        val entity = downloadDao.getDownload(songId)
+        if (entity != null) deletePublicCopy(entity)
+        deleteDownload(songId)
+    }
+
+    private fun deletePublicCopy(entity: DownloadedSongEntity) {
+        // Before Android 10 the copy has no folder of its own, so it can't be told from other music.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        try {
+            val collection = android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            context.contentResolver.delete(
+                collection,
+                "${android.provider.MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} = ?",
+                arrayOf(publicFileName(entity.toSong(), entity.localFilePath), "$PUBLIC_FOLDER/")
+            )
+        } catch (e: Exception) { e.logIgnored("DownloadRepository") }
+    }
+
+    private fun publicFileName(song: Song, path: String): String {
+        val title = song.displayTitle.replace(NOT_IN_FILE_NAMES, "_").trim()
+        val artist = song.artist.replace(NOT_IN_FILE_NAMES, "_").trim()
+        return "$title - $artist.${if (path.endsWith(".opus") || song.id.startsWith("yt_")) "opus" else "m4a"}"
     }
 
     suspend fun updateArtwork(songId: String, artworkUrl: String) = withContext(Dispatchers.IO) {

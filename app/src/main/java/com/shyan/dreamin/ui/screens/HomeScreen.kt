@@ -114,6 +114,34 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 
 
+/** Shuffles the person's own songs. Holding it plays one of the charts' songs, and so does a tap while there are none of their own. */
+@Composable
+private fun ShuffleButton(hasOwnSongs: Boolean, hasCharts: Boolean, onShuffle: () -> Unit, onRandomChartSong: () -> Unit, modifier: Modifier) {
+    val colors = LocalDreaminColors.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
+    val playRandom = "Play a random trending song"
+    Surface(modifier = modifier, shape = DreaminShapes.medium, color = colors.primary, contentColor = colors.background, shadowElevation = 6.dp) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .combinedClickable(
+                    role = androidx.compose.ui.semantics.Role.Button,
+                    onLongClickLabel = if (hasOwnSongs && hasCharts) playRandom else null,
+                    onLongClick = if (hasOwnSongs && hasCharts) {
+                        {
+                            haptic.longPress()
+                            onRandomChartSong()
+                        }
+                    } else null,
+                    onClick = if (hasOwnSongs) onShuffle else onRandomChartSong
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Shuffle, contentDescription = if (hasOwnSongs) "Shuffle my songs" else playRandom, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
 @Composable
 fun HomeScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
@@ -142,6 +170,8 @@ fun HomeScreen(
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     onAlbumClick: (AlbumItem) -> Unit = {},
     onShuffleFab: () -> Unit = {},
+    hasOwnSongs: Boolean = false,
+    onRandomChartSong: () -> Unit = {},
     onAddToQueue: (Song) -> Unit,
     onSearchChange: (String) -> Unit,
     onClearSearch: () -> Unit,
@@ -491,22 +521,16 @@ fun HomeScreen(
             }
         }
 
-        if (trendingCharts.isNotEmpty() && !isSearchActive) {
-            FloatingActionButton(
-                onClick = onShuffleFab,
+        if ((hasOwnSongs || trendingCharts.isNotEmpty()) && !isSearchActive) {
+            ShuffleButton(
+                hasOwnSongs = hasOwnSongs,
+                hasCharts = trendingCharts.isNotEmpty(),
+                onShuffle = onShuffleFab,
+                onRandomChartSong = onRandomChartSong,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = bottomPadding + 16.dp),
-                containerColor = colors.primary,
-                contentColor = colors.background,
-                shape = DreaminShapes.medium
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Shuffle,
-                    contentDescription = "Play random",
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+                    .padding(end = 16.dp, bottom = bottomPadding + 16.dp)
+            )
         }
     }
 

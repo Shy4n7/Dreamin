@@ -113,6 +113,10 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     suspend fun getSongs(playlistId: Long): List<Song> =
         dao.getSongs(playlistId).map { it.toSong() }
 
+    /** The songs of all playlists, by the id of their playlist. */
+    suspend fun getAllSongs(): Map<Long, List<Song>> =
+        dao.getAllSongs().groupBy({ it.playlistId }) { it.toSong() }
+
     suspend fun updateSongArtwork(songId: String, artworkUrl: String) =
         dao.updateSongArtwork(songId, artworkUrl)
 
