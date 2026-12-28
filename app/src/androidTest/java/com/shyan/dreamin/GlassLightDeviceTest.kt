@@ -553,7 +553,9 @@ class GlassLightDeviceTest {
             Log.i("GLASS", "BG $name: processor %.1f%%, light ${light / seconds} fps, app ${app / seconds} fps, song '$from' then '${vm.uiState.value.currentSong?.title}', ${vm.uiState.value.playbackState.javaClass.simpleName} at ${vm.progressFlowMs()} s, memory ${info.totalPss / 1024} MB, covers held ${(cache?.size ?: 0) / 1_000_000} of ${(cache?.maxSize ?: 0) / 1_000_000} MB".format((android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / s))
         }
         fun nearEnd() = ins.runOnMainSync { vm.seekTo(((vm.uiState.value.currentSong?.duration ?: 200_000L) - 4_000L).coerceAtLeast(0)) }
-        phase("on screen", 15)
+        phase("on screen, light still", 10)
+        sh("settings put global animator_duration_scale 1")
+        phase("on screen", 8)
         phase("home button", 15) { sh("input keyevent 3") }
         phase("home, next song", 15) { nearEnd() }
         phase("screen off", 15) { sh("input keyevent 223") }
@@ -564,6 +566,7 @@ class GlassLightDeviceTest {
         Log.i("GLASS", "BG importance: " + sh("dumpsys activity oom").lines().filter { it.contains("com.shyan.dreamin") }.joinToString { it.trim() }.take(300))
         phase("long wait asleep", 60)
         sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
+        sh("settings put global animator_duration_scale 0")
         phase("back on screen", 12) { sh("input keyevent 224"); sh("input keyevent 82"); sh("am start -n com.shyan.dreamin/.MainActivity") }
         TestReadout.onLight = null
         shot("background")
