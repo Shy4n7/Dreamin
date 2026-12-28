@@ -39,6 +39,7 @@ import kotlin.math.sign
 private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val MIN_FRAME_SECONDS = 0.001
 private const val MAX_FRAME_SECONDS = 0.05
+private const val SLOW_TICK_MS = 40L
 private const val IDLE_POLL_MS = 200L
 private const val STOPPED_SPEED = 0.001f
 private const val RUBBER_BAND_RESISTANCE = 0.35f
@@ -77,8 +78,9 @@ fun rememberSystemReducedMotion(): State<Boolean> {
 }
 
 /**
- * A pause-aware time source for playback driven motion. Time only advances while music plays and
- * the host screen is visible, and it is kept in double precision so long sessions stay smooth.
+ * A pause-aware time source for playback driven motion. Time only advances while music plays (or, with
+ * a rest speed, more slowly on pause) and the host screen is visible, and it is kept in double precision
+ * so long sessions stay smooth.
  */
 @Stable
 class PlaybackClock internal constructor(
@@ -97,12 +99,16 @@ class PlaybackClock internal constructor(
     fun phase(periodSeconds: Float): Float = (TWO_PI * cycle(periodSeconds)).toFloat()
 }
 
+/**
+ * Runs at full speed while [isPlaying] and eases to [restSpeed] otherwise, which is a stop unless you
+ * give one. At rest speed it ticks only [SLOW_TICK_MS] apart, to be kind to the battery.
+ */
 @Composable
-fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200): PlaybackClock {
-    val running = isPlaying && LocalAmbientMotionEnabled.current
-    val playing by rememberUpdatedState(running)
+fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200, restSpeed: Float = 0f): PlaybackClock {
+    val target = if (!LocalAmbientMotionEnabled.current) 0f else if (isPlaying) 1f else restSpeed
+    val currentTarget by rememberUpdatedState(target)
     val speed = animateFloatAsState(
-        targetValue = if (running) 1f else 0f,
+        targetValue = target,
         animationSpec = tween(durationMillis = rampMillis, easing = FastOutSlowInEasing),
         label = "playback_clock_speed"
     )
@@ -110,7 +116,7 @@ fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200): PlaybackC
     LaunchedEffect(Unit) {
         var lastFrameNanos = 0L
         while (true) {
-            if (!playing && speed.value <= STOPPED_SPEED) {
+            if (currentTarget <= STOPPED_SPEED && speed.value <= STOPPED_SPEED) {
                 delay(IDLE_POLL_MS)
                 lastFrameNanos = 0L
                 continue
@@ -122,6 +128,7 @@ fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200): PlaybackC
                 }
                 lastFrameNanos = frameNanos
             }
+            if (speed.value < 1f && speed.value == currentTarget) delay(SLOW_TICK_MS)
         }
     }
     return remember(elapsed, speed) { PlaybackClock(elapsed, speed) }

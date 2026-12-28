@@ -71,6 +71,8 @@ private const val SMALLEST_MOVE = 0.03f
 /** Where the light on Home comes from, in screen widths from the top. */
 private const val HOME_SOURCE_Y = 0.16f
 private const val HOME_LIGHT_PAUSED = 0.4f
+/** How fast the light drifts on pause, compared with a playing song. */
+private const val PAUSED_SPEED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
@@ -116,7 +118,7 @@ private class LightCovers(val from: Bitmap, val to: Bitmap) {
 
 /**
  * The app's light: light falling through glass (caustics), in the colours of the playing song's cover.
- * On Home it fills the waves behind the header, and on Now Playing it fills the screen from the cover. It is one light with one glass, one drift and one
+ * On Home it is behind the header, and on Now Playing it fills the screen from the cover. It is one light with one glass, one drift and one
  * renderer, so opening Now Playing only lets it grow. The lines stay where they are.
  *
  * Create it with [rememberAppLight] and show it with [LightView].
@@ -158,6 +160,9 @@ class AppLight internal constructor(context: Context) {
     private var heldAt = 0.0
     private var skipped = 0.0
 
+    /** True on pause, when the light needs no high refresh rate. */
+    internal var isSlow by mutableStateOf(false)
+
     /** Goes up when the picture has to be drawn again although nothing in it has changed. */
     internal var redraws by mutableIntStateOf(0)
 
@@ -181,8 +186,8 @@ class AppLight internal constructor(context: Context) {
 /**
  * The app's light, or null while it is switched off ([isEnabled]).
  *
- * It drifts while music plays, and on pause it slows down, sharpens into a still picture and stops
- * drawing. A new song only brings new colours, which blend in slowly. The shapes keep drifting as if
+ * It drifts while music plays, and on pause it sharpens and drifts on more slowly. It stops drawing when
+ * nobody can see it, and stands still where animations are switched off. A new song only brings new colours, which blend in slowly. The shapes keep drifting as if
  * nothing had happened, so [isMoving] has to stay true while the next song loads.
  *
  * Only [place] is drawn. Null means that nobody can see the light, and it rests. [isHomeInView] tells
@@ -218,14 +223,16 @@ fun rememberAppLight(
         animationSpec = tween(if (isMoving) SOFTEN_MS else SHARPEN_MS, easing = FastOutSlowInEasing),
         label = "light_softness"
     )
-    // Without a song there is still a little light behind the header, which stands still.
+    // Without a song there is still a little light behind the header, as on pause.
     val headerLight = animateFloatAsState(
         targetValue = if (isMoving) 1f else HOME_LIGHT_PAUSED,
         animationSpec = tween(HOME_WAKE_MS, easing = FastOutSlowInEasing),
         label = "light_behind_header"
     )
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
-    light.clock = rememberPlaybackClock(isMoving && place != null && !(place == LightPlace.Home && light.isHomeCovered))
+    val isSeen = place != null && !(place == LightPlace.Home && light.isHomeCovered)
+    light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen) PAUSED_SPEED else 0f)
+    light.isSlow = !isMoving
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }
     var isFirstSong by remember { mutableStateOf(true) }
@@ -261,12 +268,13 @@ fun rememberAppLight(
             sourceY = lerp(HOME_SOURCE_Y, anchors.coverY, grownNow),
             grown = grownNow,
             headerLight = headerLight.value,
-            headerEnd = light.headerEnd
+            headerEnd = light.headerEnd,
+            speed = light.clock.intensity
         )
     }
 
-    // Sends a new frame only when something it depends on has changed. Once the song is paused and
-    // the light has settled, nothing changes and nothing is drawn.
+    // Sends a new frame only when something it depends on has changed. Once nobody can see the light,
+    // its clock stops, nothing changes and nothing is drawn.
     val currentPlace by rememberUpdatedState(place)
     LaunchedEffect(light, background) {
         snapshotFlow {
@@ -306,7 +314,10 @@ fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier)
                     .fillMaxWidth()
                     .fillMaxHeight(share.coerceAtMost(1f))
                     .graphicsLayer { alpha = shownAlpha.value },
-                update = { it.post(it::requestHighestFrameRate) }
+                update = { view ->
+                    val needsHighRate = !light.isSlow
+                    view.post { view.requestHighestFrameRate(needsHighRate) }
+                }
             )
         }
     }
