@@ -36,3 +36,9 @@ fun shuffleOwnSongs(downloads: List<Song>, others: List<Song>, isOffline: Boolea
     val (here, away) = songs.partition { it.id in offlineIds }
     return here.shuffled(random) + away.shuffled(random)
 }
+
+/** These songs in the order of [ids]. A song that is not in it comes after them, where it was. */
+fun List<Song>.inOrderOf(ids: List<String>): List<Song> {
+    val places = HashMap<String, Int>(ids.size * 2).also { map -> ids.forEachIndexed { i, id -> map[id] = i } }
+    return sortedBy { places[it.id] ?: Int.MAX_VALUE }
+}
