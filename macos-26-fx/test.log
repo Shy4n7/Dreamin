@@ -549,3 +549,14 @@ Touch /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
     cd /Users/runner/work/Dreamin/Dreamin/ui
     /usr/bin/touch -c /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
 
+2026-12-28 23:05:58.870902+0000 Tests-Runner[7146:27243] [Default] Running tests...
+2026-12-28 23:05:58.993202+0000 Tests-Runner[7146:27809] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-28 23:05:59.036734+0000 Tests-Runner[7146:27807] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[7146]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108278310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10833c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:06:08.960.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:06:08.963.
+Test Suite 'WebAppTests' started at 2026-12-28 23:06:08.964.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.00s Start Test at 2026-12-28 23:06:08.968
+    t =     2.00s Set Up
