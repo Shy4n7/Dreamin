@@ -956,3 +956,11 @@ MARK shot-app
     t =   137.86s     Wait for com.apple.webapp to idle
     t =   137.87s     Find the "Play effects" Button
     t =   137.92s     Check for interrupting elements affecting "Play effects" Button
+    t =   152.30s     Synthesize event
+    t =   182.40s         Failed: Timed out while synthesizing event.
+    t =   182.40s         Requesting snapshot of accessibility hierarchy for app with pid 18933
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:21: error: -[Tests.WebAppTests testWebApp] : Failed to tap "Play effects" Button: Timed out while synthesizing event.
+    t =   184.04s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' failed (188.502 seconds).
+Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 3 of 3).
+    t =     0.00s Start Test at 2026-12-28 23:43:57.292
