@@ -1,0 +1,64 @@
+package com.shyan.dreamin
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.*
+import com.shyan.dreamin.data.local.AppDatabase
+import com.shyan.dreamin.data.model.SpotifyImportState
+import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+/** The first opening in the real app, with real playlists. Each test is its own start of the app. */
+class FirstOpeningReal {
+    private val ins = InstrumentationRegistry.getInstrumentation(); private val device = UiDevice.getInstance(ins); private val context get() = ins.targetContext
+    private fun log(s: String) = Log.i("GLASS", s)
+    private fun shot(name: String, width: Int = 540) {
+        val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
+        Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), width, width * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 86, out)
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(12) }
+    }
+    private fun has(what: BySelector, wait: Long = 20_000) = device.wait(Until.hasObject(what), wait) == true
+    private fun tap(what: BySelector, wait: Long = 20_000) { val o = device.wait(Until.findObject(what), wait); if (o == null) { log("NOT FOUND $what"); shot("missing"); fail("$what") }; o!!.click(); Thread.sleep(1200) }
+    private fun open(): MusicPlayerViewModel { val a = ins.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity; return ViewModelProvider(a)[MusicPlayerViewModel::class.java] }
+    private fun copy(text: String) { ins.runOnMainSync { (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("x", text)) }; Thread.sleep(500) }
+    private fun playlists() = runBlocking { AppDatabase.getInstance(context).playlistDao().let { d -> d.getPlaylists().map { it.name to d.getSongs(it.id).size } } }
+
+    @Test fun a_wrongLinks() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); shot("r1_first"); assertFalse("asked for notifications too early", has(By.textContains("send you notifications"), 2500))
+        copy(""); tap(By.text("Paste it")); log("empty: ${vm.uiState.value.bringProblem}")
+        copy("milk, bread"); tap(By.text("Paste it")); log("other text: ${vm.uiState.value.bringProblem}")
+        copy("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"); tap(By.text("Paste it")); log("album: ${vm.uiState.value.bringProblem}"); shot("r2_album")
+        copy("https://open.spotify.com/playlist/0000000000000000000000"); tap(By.text("Paste it")); assertTrue(has(By.textContains("public"), 30_000)); log("no such playlist: ${vm.uiState.value.bringProblem}")
+        device.executeShellCommand("cmd connectivity airplane-mode enable"); Thread.sleep(4000); copy(LONG); tap(By.text("Paste it")); log("offline: ${vm.uiState.value.bringProblem}"); shot("r3_offline")
+        device.executeShellCommand("cmd connectivity airplane-mode disable"); Thread.sleep(8000)
+        tap(By.text("Start without one")); val asked = has(By.textContains("send you notifications"), 8000); log("notifications asked after it: $asked"); shot("r4_home"); if (asked) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); assertTrue(has(By.text("DREAMIN"))); assertTrue(playlists().isEmpty())
+    }
+    @Test fun b_notAgain() { open(); assertTrue(has(By.text("DREAMIN"))); assertFalse(has(By.text("Bring your music"), 3000)); log("not shown again") }
+    /** The test ends in the middle, which closes the app. */
+    @Test fun c_leaveMidway() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); copy("My songs: $LONG"); val t = System.currentTimeMillis(); tap(By.text("Paste it")); shot("s1_reading")
+        while ((vm.uiState.value.bringing as? SpotifyImportState.MatchingTracks)?.let { it.currentTrackIndex * 4 >= it.totalTracks } != true) { check(System.currentTimeMillis() - t < 240_000) { "too slow: ${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
+        log("a quarter after ${System.currentTimeMillis() - t} ms: ${vm.uiState.value.bringing}"); Thread.sleep(800); shot("s2_quarter", 720); assertTrue(playlists().isEmpty())
+    }
+    @Test fun d_carryOn() {
+        val vm = open(); val t = System.currentTimeMillis(); assertTrue("goes on by itself", has(By.text("Go to Home while it works"), 30_000)); shot("t1_again"); tap(By.text("Go to Home while it works")); shot("t2_home_meanwhile", 720); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow")))
+        while (playlists().isEmpty()) { check(System.currentTimeMillis() - t < 400_000) { "too slow" }; Thread.sleep(500) }
+        Thread.sleep(1500); shot("t3_here", 720); log("there after ${System.currentTimeMillis() - t} ms: ${playlists()}"); Thread.sleep(6000); assertEquals(1, playlists().size); shot("t4_home", 720); assertTrue(vm.uiState.value.bringing is SpotifyImportState.Idle); assertTrue(vm.uiState.value.spotifyImportState is SpotifyImportState.Idle)
+        tap(By.desc("Library")); Thread.sleep(2500); shot("t5_library"); log("offered again: ${vm.uiState.value.detectedSpotifyClipboardUrl}")
+    }
+    @Test fun e_onlyOnce() { open(); assertTrue(has(By.text("DREAMIN"))); Thread.sleep(8000); assertEquals(1, playlists().size); log("still ${playlists()}") }
+    /** Waits on the page until the playlist is there. */
+    @Test fun f_stay() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); copy(SHORT); val t = System.currentTimeMillis(); tap(By.text("Paste it"))
+        while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 300_000) { "${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
+        Thread.sleep(1500); shot("u1_done", 720); log("done after ${System.currentTimeMillis() - t} ms: ${playlists()}"); tap(By.text("Go to Home")); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); Thread.sleep(3000); shot("u2_home", 720)
+    }
+    private companion object { const val LONG = "https://open.spotify.com/playlist/37i9dQZF1DX0XUfTFmNBRM?si=1"; const val SHORT = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" }
+}
