@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Only the test readout differs from the fix branch
         run: git diff --stat origin/fix/glass-light-lag HEAD -- app release gradle build.gradle.kts settings.gradle.kts gradle.properties
+      - if: startsWith(matrix.ref, 'halfold')
+        run: sed -i '/setDefaultBufferSize(width, height)/d' app/src/main/java/com/shyan/dreamin/ui/components/LightRenderer.kt
       - name: Same signing as the Release APK workflow
         run: |
           mkdir -p ~/.gradle
@@ -62,7 +64,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [net, net2, net3, net4, net5, net6] }
+      matrix: { ref: [halfold, halfold2, half, half2, button, button2] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

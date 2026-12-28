@@ -1067,7 +1067,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun download(source: SongSource) {
         viewModelScope.launch {
+<<<<<<< HEAD
             val songs = songsOrNotify(source)?.distinctBy { it.id }?.filterNot(_uiState.value.downloads::contains) ?: return@launch
+=======
+            val songs = songsOrNotify(source)?.distinctBy { it.id }?.filterNot { _uiState.value.downloads.contains(it) } ?: return@launch
+>>>>>>> origin/feat/song-options
             when {
                 songs.isEmpty() -> notify("Already downloaded")
                 source is SongSource.One -> notify("Downloading ${source.song.displayTitle}")

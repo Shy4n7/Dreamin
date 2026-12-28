@@ -647,4 +647,63 @@ class GlassLightDeviceTest {
         go(true, true); mem("network end")
         activity.finish()
     }
+
+    /** Mean brightness of 4 by 8 blocks, top to bottom, with the cover and buttons in it. */
+    private fun lightMap(label: String) {
+        val b = ins.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        val rows = (0 until 8).joinToString(" / ") { y -> (0 until 4).joinToString(" ") { x ->
+            var sum = 0L; var n = 0
+            for (py in b.height * y / 8 until b.height * (y + 1) / 8 step 6) for (px in b.width * x / 4 until b.width * (x + 1) / 4 step 6) { val c = b.getPixel(px, py); sum += android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c); n += 3 }
+            "%3d".format(sum / n) } }
+        Log.i("GLASS", "LIGHT $label ${b.width}x${b.height}: $rows"); shot(label)
+    }
+
+    /** Leaves the app and comes back, in every way that takes the drawing surface or its layer away. */
+    @Test
+    fun p_comeback() {
+        val activity = start()
+        val long = Song(id = "long", title = "Aeroplane (From \"Think Indie\") The Longest Title In The Whole Queue", artist = "BK Harinarayanan, Sai Prakash, Srinidhi, Someone Else", duration = 240_000L)
+        ins.runOnMainSync { ui = state(0, light = true).copy(currentSong = long) }
+        fun sh(c: String) = ins.uiAutomation.executeShellCommand(c).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
+        fun away(ms: Long, meanwhile: () -> Unit = {}) { sh("input keyevent 3"); Thread.sleep(ms / 2); ins.runOnMainSync(meanwhile); Thread.sleep(ms / 2); sh("am start -n com.shyan.dreamin/.MainActivity --activity-reorder-to-front"); Thread.sleep(5_000) }
+        Thread.sleep(9_000); lightMap("1start")
+        away(3_000); lightMap("2back")
+        ins.runOnMainSync { ui = ui.copy(playbackState = PlaybackState.Paused, downloadingSongIds = setOf("long")) }; Thread.sleep(4_000)
+        away(3_000); lightMap("3paused")
+        away(20_000) { ui = state(1, light = true) }; lightMap("4newsong")
+        sh("input keyevent 223"); Thread.sleep(15_000); sh("input keyevent 224"); sh("wm dismiss-keyguard"); Thread.sleep(5_000); lightMap("5screenoff")
+        away(6_000) { sh("am send-trim-memory com.shyan.dreamin COMPLETE") }; lightMap("6trim")
+        ins.runOnMainSync { open = false }; Thread.sleep(3_000); ins.runOnMainSync { open = true }; Thread.sleep(6_000); lightMap("7reopened")
+        away(60_000); lightMap("8minute")
+        activity.finish()
+    }
+
+    /** The download button in the real app. */
+    @Test
+    fun q_button() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test"); if (vm.uiState.value.lightBackgroundEnabled) vm.toggleLightBackground() }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 3) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[0], songs) }
+        Thread.sleep(9_000)
+        fun tap(x: Float, y: Float) { val now = android.os.SystemClock.uptimeMillis(); for ((a, dt) in listOf(0 to 0L, 1 to 60L)) ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, a, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true) }
+        val mini = roots().firstNotNullOfOrNull { find(it, "Skip to next track") } ?: run { shot("stuck"); return }
+        tap(mini.left / 3f, mini.exactCenterY()); Thread.sleep(5_000)
+        fun names() = roots().flatMap { r -> val out = mutableListOf<String>(); fun walk(n: android.view.accessibility.AccessibilityNodeInfo?) { n ?: return; n.contentDescription?.let { if (it.startsWith("Download")) out += it.toString() }; n.text?.let { if (it.contains("ownload")) out += "text:" + it }; for (i in 0 until n.childCount) walk(n.getChild(i)) }; walk(r); out }
+        fun say(l: String) = Log.i("GLASS", "BUTTON $l: ${vm.uiState.value.currentSong?.title} shows ${names()}, downloads ${vm.uiState.value.downloadedSongs.size}, busy ${vm.uiState.value.downloadingSongIds.size}")
+        say("before"); shot("b1")
+        val at = roots().firstNotNullOfOrNull { find(it, "Download") } ?: return
+        Log.i("GLASS", "BUTTON at $at")
+        tap(at.exactCenterX(), at.exactCenterY()); tap(at.exactCenterX(), at.exactCenterY())
+        for (i in 0 until 5) { Thread.sleep(150); say("tapped twice, ${(i + 1) * 150} ms") }
+        for (i in 0 until 60) { if (vm.uiState.value.downloads.contains(songs[0])) break; Thread.sleep(500) }
+        Thread.sleep(800); say("done"); shot("b2")
+        tap(at.exactCenterX(), at.exactCenterY()); Thread.sleep(700); say("tapped again"); shot("b3")
+        Thread.sleep(3_000); ins.runOnMainSync { vm.playNext() }; Thread.sleep(3_000); say("next song")
+        ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3_000); if (vm.uiState.value.currentSong?.id != songs[0].id) { ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3_000) }; say("back")
+        activity.finish()
+    }
 }
