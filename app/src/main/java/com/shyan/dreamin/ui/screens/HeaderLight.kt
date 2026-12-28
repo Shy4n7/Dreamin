@@ -6,9 +6,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
@@ -33,6 +36,7 @@ import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
+/** How far the glow reaches from the top edge of the screen. */
 private val GLOW_HEIGHT = 240.dp
 private const val GLOW = 0.14f
 /** How far a list moves until the header above it has folded away. */
@@ -154,4 +158,19 @@ private fun HeaderGlow(color: Color) {
             .height(GLOW_HEIGHT)
             .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.copy(alpha = GLOW), Color.Transparent))) }
     )
+}
+
+/**
+ * Hides the rows that pass below a bar pinned to the top of a list, once [isPinned]. By then the light has
+ * faded, so this paints what is left there, the background with the glow, and no edge of the bar shows.
+ */
+@Composable
+internal fun Modifier.coversRowsWhen(glowColor: Color, isPinned: () -> Boolean): Modifier {
+    val background = LocalDreaminColors.current.background
+    val top = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    return drawBehind {
+        if (!isPinned()) return@drawBehind
+        drawRect(background)
+        drawRect(Brush.verticalGradient(listOf(glowColor.copy(alpha = GLOW), Color.Transparent), startY = -top, endY = GLOW_HEIGHT.toPx() - top))
+    }
 }

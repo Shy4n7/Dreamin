@@ -219,7 +219,8 @@ private fun MainAppScaffold(
             if (idx > 0) onScreenChange(navScreens[idx - 1])
         }
     }
-    BackHandler(enabled = (openLibraryList != null || openNight != null) && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+    val isLibraryOnTop = currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null
+    BackHandler(enabled = (openLibraryList != null || openNight != null) && isLibraryOnTop) {
         if (openNight != null) openNight = null else openLibraryList = null
     }
     BackHandler(enabled = state.selectedAlbum != null && !isNowPlayingOpen && !isRecognizeMusicOpen) {
@@ -443,6 +444,7 @@ private fun MainAppScaffold(
                             onPlaySongs              = { songs, isShuffled -> vm.play(SongSource.Many(songs), isShuffled) { onOpenNowPlaying() } },
                             litHeader                = litHeader,
                             isShown                  = isLibrary,
+                            isOnTop                  = isLibraryOnTop,
                             state                    = state,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },
                             onPlayPlaylist           = onLibraryPlayPlaylist,
