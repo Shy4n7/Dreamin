@@ -42,9 +42,9 @@ class LineGlideTest {
     @Test
     fun theNextLineStartsWhereItWasAndArrives() {
         val glide = LinesGlide()
-        glide.sing(3); val before = (4..8).map(glide::placeOf)
+        glide.sing(3); val before = (4..8).map { glide.placeOf(it) }
         assertTrue(glide.sing(4))
-        assertEquals(before, (4..8).map(glide::placeOf))
+        assertEquals(before, (4..8).map { glide.placeOf(it) })
         // The line that is new at the end comes along with the others.
         assertEquals(glide.placeOf(12) + 100f, glide.placeOf(13), 0.01f)
         glide.run(8)
@@ -58,7 +58,7 @@ class LineGlideTest {
     fun fastLinesNeverJump() {
         val glide = LinesGlide(); glide.sing(0)
         for (line in 1..30) {
-            val before = (line..line + 5).associateWith(glide::placeOf)
+            val before = (line..line + 5).associateWith { glide.placeOf(it) }
             glide.sing(line)
             before.forEach { (l, place) -> if (l < line + 9) assertEquals("line $l at $line", place, glide.placeOf(l), 0.01f) }
             glide.run(6)
