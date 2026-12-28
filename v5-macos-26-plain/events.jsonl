@@ -22,3 +22,9 @@
 {"src": "page", "r": 1798500884194, "w": 1798500882710, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798500959828, "ev": "wake-plain"}
 {"src": "test", "w": 1798500965328, "ev": "shot-plain"}
+{"src": "test", "w": 1798500980845, "ev": "shot-plain-after-next"}
+{"src": "test", "w": 1798500984482, "ev": "unlock-plain"}
+{"src": "page", "r": 1798500988635, "w": 1798500986441, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798500992528, "ev": "unlocked-plain"}
+{"src": "test", "w": 1798500992831, "ev": "away-plain"}
+{"src": "page", "r": 1798500996088, "w": 1798500995987, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
