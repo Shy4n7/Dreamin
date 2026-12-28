@@ -129,4 +129,45 @@ class GlassLightDeviceTest {
         Log.i("GLASS", "stress done, light threads alive: $threads, native heap MB: ${android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000}")
         activity.finish()
     }
+
+    private fun find(node: android.view.accessibility.AccessibilityNodeInfo?, text: String): android.graphics.Rect? {
+        node ?: return null
+        if (node.contentDescription?.contains(text) == true) return android.graphics.Rect().also { node.getBoundsInScreen(it) }
+        for (i in 0 until node.childCount) find(node.getChild(i), text)?.let { return it }
+        return null
+    }
+
+    @Test
+    fun c_wholeApp() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        Log.i("GLASS", "songs from the catalogue: ${songs.size}")
+        ins.runOnMainSync { vm.playSong(songs.firstOrNull() ?: Song(id = "x", title = "Song", artist = "Artist", duration = 200_000L)) }
+        Thread.sleep(12_000)
+        var next: android.graphics.Rect? = null
+        for (i in 0 until 10) { next = find(ins.uiAutomation.rootInActiveWindow, "Skip to next track"); if (next != null) break; Thread.sleep(1000) }
+        Log.i("GLASS", "mini player at $next, playback ${vm.uiState.value.playbackState::class.simpleName}")
+        val at = next ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((action, dt) in listOf(0 to 0L, 1 to 60L)) {
+            val e = android.view.MotionEvent.obtain(now, now + dt, action, at.left / 3f, at.exactCenterY(), 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+            ins.uiAutomation.injectInputEvent(e, true)
+        }
+        Thread.sleep(8_000)
+        shot("light")
+        measure(activity, "whole app, light on")
+        ins.runOnMainSync { vm.toggleLightBackground() }
+        Thread.sleep(5_000)
+        shot("mesh")
+        measure(activity, "whole app, light off")
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        Thread.sleep(5_000)
+        shot("home")
+        Log.i("GLASS", "playback at the end ${vm.uiState.value.playbackState::class.simpleName}")
+        activity.finish()
+    }
 }

@@ -58,14 +58,18 @@ jobs:
   device:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { ref: [v1.5, fix] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Only the test readout differs from the fix branch
-        run: git diff --stat origin/fix/glass-light-lag HEAD -- app release gradle build.gradle.kts settings.gradle.kts gradle.properties
+      - if: matrix.ref == 'v1.5'
+        run: |
+          rm -rf app/src/main app/src/test; git checkout v1.5 -- app/src/main app/src/test
       - name: Same signing as the Release APK workflow
         run: |
           mkdir -p ~/.gradle
