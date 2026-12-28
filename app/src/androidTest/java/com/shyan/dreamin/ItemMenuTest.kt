@@ -64,7 +64,12 @@ class ItemMenuTest {
     }
 
     private fun see(what: BySelector, timeoutMs: Long = 15_000): UiObject2 {
-        val found = device.wait(Until.findObject(what), timeoutMs)
+        var found = device.wait(Until.findObject(what), timeoutMs)
+        if (found == null && device.hasObject(By.textEndsWith("isn't responding"))) {
+            // A slow emulator puts the launcher's own warning over the app.
+            device.findObject(By.text("Wait"))?.click()
+            found = device.wait(Until.findObject(what), timeoutMs)
+        }
         if (found == null) shot("missing")
         assertNotNull("should be on screen: $what", found)
         return found
