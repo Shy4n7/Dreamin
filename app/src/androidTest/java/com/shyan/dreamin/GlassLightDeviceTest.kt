@@ -690,6 +690,8 @@ class GlassLightDeviceTest {
         ins.runOnMainSync { vm.playSongFromList(songs[0], songs) }
         Thread.sleep(9_000)
         fun tap(x: Float, y: Float) { val now = android.os.SystemClock.uptimeMillis(); for ((a, dt) in listOf(0 to 0L, 1 to 60L)) ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, a, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true) }
+        fun byText(n: android.view.accessibility.AccessibilityNodeInfo?, t: String): android.graphics.Rect? { n ?: return null; if (n.text?.toString() == t) return android.graphics.Rect().also { n.getBoundsInScreen(it) }; for (i in 0 until n.childCount) byText(n.getChild(i), t)?.let { return it }; return null }
+        roots().firstNotNullOfOrNull { byText(it, "Not now") }?.let { tap(it.exactCenterX(), it.exactCenterY()); Thread.sleep(2_000) }
         val mini = roots().firstNotNullOfOrNull { find(it, "Skip to next track") } ?: run { shot("stuck"); return }
         tap(mini.left / 3f, mini.exactCenterY()); Thread.sleep(5_000)
         fun names() = roots().flatMap { r -> val out = mutableListOf<String>(); fun walk(n: android.view.accessibility.AccessibilityNodeInfo?) { n ?: return; n.contentDescription?.let { if (it.startsWith("Download")) out += it.toString() }; n.text?.let { if (it.contains("ownload")) out += "text:" + it }; for (i in 0 until n.childCount) walk(n.getChild(i)) }; walk(r); out }
@@ -704,6 +706,37 @@ class GlassLightDeviceTest {
         tap(at.exactCenterX(), at.exactCenterY()); Thread.sleep(700); say("tapped again"); shot("b3")
         Thread.sleep(3_000); ins.runOnMainSync { vm.playNext() }; Thread.sleep(3_000); say("next song")
         ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3_000); if (vm.uiState.value.currentSong?.id != songs[0].id) { ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3_000) }; say("back")
+        activity.finish()
+    }
+
+    /** What size of picture the view's surface asks for, before and after the app was away. */
+    @Test
+    fun r_layer() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        lateinit var view: android.view.TextureView
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        ins.runOnMainSync {
+            view = android.view.TextureView(activity)
+            view.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(t: android.graphics.SurfaceTexture, w: Int, h: Int) { calls.incrementAndGet(); t.setDefaultBufferSize(540, 1200) }
+                override fun onSurfaceTextureSizeChanged(t: android.graphics.SurfaceTexture, w: Int, h: Int) { calls.incrementAndGet(); t.setDefaultBufferSize(540, 1200) }
+                override fun onSurfaceTextureDestroyed(t: android.graphics.SurfaceTexture) = true
+                override fun onSurfaceTextureUpdated(t: android.graphics.SurfaceTexture) = Unit
+            }
+            activity.setContentView(view)
+        }
+        Thread.sleep(3_000)
+        fun size(): String { val surface = android.view.Surface(view.surfaceTexture); val c = surface.lockCanvas(null); val r = "${c.width}x${c.height}"; surface.unlockCanvasAndPost(c); surface.release(); return r }
+        fun sh(c: String) = ins.uiAutomation.executeShellCommand(c).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
+        Log.i("GLASS", "LAYER start: view ${view.width}x${view.height}, picture ${size()}, told ${calls.get()} times")
+        for (round in 1..3) {
+            val before = view.surfaceTexture
+            sh("input keyevent 3"); Thread.sleep(4_000); sh("am start -n com.shyan.dreamin/.MainActivity --activity-reorder-to-front"); Thread.sleep(4_000)
+            Log.i("GLASS", "LAYER back $round: view ${view.width}x${view.height}, picture ${size()}, told ${calls.get()} times, same surface ${before === view.surfaceTexture}")
+            view.surfaceTexture!!.setDefaultBufferSize(540, 1200)
+            Log.i("GLASS", "LAYER set again $round: picture ${size()}")
+        }
         activity.finish()
     }
 }

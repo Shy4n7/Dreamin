@@ -64,7 +64,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [halfold, halfold2, half, half2, button, button2] }
+      matrix: { ref: [half-layer, button, button2, net] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
