@@ -1,0 +1,8 @@
+name: Check
+options: {bundleIdPrefix: dev.dreamin.check, deploymentTarget: {iOS: "17.0"}}
+settings: {CODE_SIGNING_ALLOWED: "NO", SWIFT_VERSION: "5.0", GENERATE_INFOPLIST_FILE: "YES"}
+targets:
+  Host: {type: application, platform: iOS, sources: [Host]}
+  Tests: {type: bundle.ui-testing, platform: iOS, sources: [Tests], dependencies: [{target: Host}], settings: {TEST_TARGET_NAME: Host}}
+schemes:
+  Check: {build: {targets: {Host: all, Tests: [test]}}, test: {targets: [Tests]}}
