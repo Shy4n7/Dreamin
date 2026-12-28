@@ -38,6 +38,8 @@ class PlaylistRepository(private val dao: PlaylistDao) {
     suspend fun createPlaylist(name: String, coverUrl: String? = null, spotifyPlaylistId: String? = null): Long =
         dao.insertPlaylist(PlaylistEntity(name = name, coverUrl = coverUrl, spotifyPlaylistId = spotifyPlaylistId))
 
+    suspend fun hasSpotifyPlaylist(spotifyId: String): Boolean = dao.getPlaylists().any { it.spotifyPlaylistId == spotifyId }
+
     suspend fun getSpotifyPlaylistId(playlistId: Long): String? =
         dao.getSpotifyPlaylistId(playlistId)
 
