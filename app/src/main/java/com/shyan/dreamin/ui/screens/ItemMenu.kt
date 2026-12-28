@@ -204,7 +204,7 @@ private fun SongOptionsSheet(
 ) {
     val isPlayingNow = state.currentSong?.id == song.id
     val isFavorite = vm.isFavorite(state.favorites, song)
-    val isDownloaded = state.downloadedSongs.any { it.id == song.id }
+    val isDownloaded = state.downloads.contains(song)
     val isDownloading = song.id in state.downloadingSongIds
     val isAlbumOpen = state.selectedAlbum?.songs?.any { it.id == song.id } == true
     val isArtistOpen = state.selectedArtistProfile?.name == song.artist.substringBefore(",").trim()
