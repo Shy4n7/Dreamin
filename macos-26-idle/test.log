@@ -549,3 +549,5 @@ Touch /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
     cd /Users/runner/work/Dreamin/Dreamin/ui
     /usr/bin/touch -c /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
 
+2026-12-28 23:04:34.598434+0000 Tests-Runner[6013:23779] [Default] Running tests...
+objc[6013]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108164310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1080c8398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
