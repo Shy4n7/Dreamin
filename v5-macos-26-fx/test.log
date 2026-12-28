@@ -964,3 +964,8 @@ MARK shot-app
 Test Case '-[Tests.WebAppTests testWebApp]' failed (188.502 seconds).
 Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 3 of 3).
     t =     0.00s Start Test at 2026-12-28 23:43:57.292
+    t =     3.69s Set Up
+MARK test-started
+    t =     4.02s Open com.apple.mobilesafari
+    t =     4.02s     Launch com.apple.mobilesafari
+    t =     4.02s         Terminate com.apple.mobilesafari:15691

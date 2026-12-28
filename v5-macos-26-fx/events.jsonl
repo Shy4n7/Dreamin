@@ -32,3 +32,4 @@
 {"src": "page", "r": 1798501370885, "w": 1798501370763, "ev": "sw-ok", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798501370938, "ev": "installed"}
 {"src": "test", "w": 1798501370939, "ev": "shot-app"}
+{"src": "test", "w": 1798501441014, "ev": "test-started"}
