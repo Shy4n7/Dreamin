@@ -555,3 +555,46 @@ MARK shot-page0
     t =   215.48s         Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
     t =   215.49s     Synthesize event
     t =   216.00s     Wait for com.apple.springboard to idle
+    t =   217.37s Waiting 3.0s for "DreaminTest" Icon to exist
+    t =   218.40s     Checking `Expect predicate `existsNoRetry == 1` for object "DreaminTest" Icon`
+    t =   218.40s         Checking existence of `"DreaminTest" Icon`
+    t =   218.41s             Requesting snapshot of accessibility hierarchy for app with pid 1445
+    t =   218.51s Find the "DreaminTest" Icon
+    t =   218.51s     Requesting snapshot of accessibility hierarchy for app with pid 1445
+    t =   218.62s Checking existence of `"DreaminTest" Icon`
+    t =   218.62s     Requesting snapshot of accessibility hierarchy for app with pid 1445
+    t =   218.71s Tap "DreaminTest" Icon
+    t =   218.71s     Wait for com.apple.springboard to idle
+    t =   218.73s     Find the "DreaminTest" Icon
+    t =   218.73s         Requesting snapshot of accessibility hierarchy for app with pid 1445
+    t =   218.85s     Check for interrupting elements affecting "DreaminTest" Icon
+    t =   218.89s         Requesting snapshot of accessibility hierarchy for app with pid 1445
+    t =   218.97s         Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
+    t =   218.99s     Synthesize event
+    t =   220.08s     Wait for com.apple.springboard to idle
+MARK shot-home-app
+MARK installed
+MARK shot-app
+    t =   234.36s Waiting 15.0s for Any (First Match) to exist
+    t =   235.36s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   235.37s         Checking existence of `Any (First Match)`
+    t =   236.18s Find the Any (First Match)
+    t =   236.27s Tap "Save songs" Button
+    t =   236.27s     Wait for com.apple.webapp to idle
+    t =   236.27s     Find the "Save songs" Button
+    t =   236.33s     Check for interrupting elements affecting "Save songs" Button
+    t =   236.46s     Synthesize event
+    t =   236.78s     Wait for com.apple.webapp to idle
+MARK server-down
+    t =   242.10s Waiting 15.0s for Any (First Match) to exist
+    t =   243.14s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   243.15s         Checking existence of `Any (First Match)`
+    t =   243.20s Find the Any (First Match)
+    t =   243.26s Tap "Play saved" Button
+    t =   243.26s     Wait for com.apple.webapp to idle
+    t =   243.26s     Find the "Play saved" Button
+    t =   243.30s     Check for interrupting elements affecting "Play saved" Button
+    t =   243.38s     Synthesize event
+    t =   243.68s     Wait for com.apple.webapp to idle
+MARK lock-saved
+    t =   250.15s Pressing lock button
