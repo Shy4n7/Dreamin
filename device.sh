@@ -21,6 +21,7 @@ case $W in
   menu) t ItemMenuTest 1200;;
   headerreal) t BarSpeed#header 400;;
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
+  finder) t FinderReal#finder 900;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
