@@ -109,3 +109,54 @@
 {"src": "page", "r": 1798501288664, "w": 1798501288654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 14.1, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798501290682, "w": 1798501290654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 16.1, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798501292674, "w": 1798501292655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 18.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501294660, "w": 1798501294654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 20.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501296669, "w": 1798501296654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 22.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501299001, "w": 1798501298654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 24.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501300896, "w": 1798501300654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 26.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501302799, "w": 1798501302654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 28.1, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798501304242, "ev": "wake-plain"}
+{"src": "page", "r": 1798501304743, "w": 1798501304567, "ev": "audio-pause", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501304743, "w": 1798501304567, "ev": "ended", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501304743, "w": 1798501304633, "ev": "audio-waiting", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798501304835, "w": 1798501304654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 0, "paused": false, "ctx": null, "level": null}
+{"src": "server", "w": 1798501305771, "ev": "song-request", "path": "/four.m4a?m=plain&t=1798501304568", "range": "bytes=0-1", "down": false}
+{"src": "server", "w": 1798501306112, "ev": "song-request", "path": "/four.m4a?m=plain&t=1798501304568", "range": "bytes=0-665137", "down": false}
+{"src": "page", "r": 1798501306273, "w": 1798501306212, "ev": "next-ok", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798501306683, "w": 1798501306654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 0.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501308984, "w": 1798501308655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 2.4, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798501309655, "ev": "shot-plain"}
+{"src": "page", "r": 1798501310996, "w": 1798501310655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 4.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501312720, "w": 1798501312654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 6.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501314750, "w": 1798501314654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 8.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501316879, "w": 1798501316654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 10.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501319016, "w": 1798501318654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 12.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501320969, "w": 1798501320655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 14.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501322798, "w": 1798501322654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 16.4, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798501323043, "ev": "shot-plain-after-next"}
+{"src": "page", "r": 1798501324673, "w": 1798501324653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 18.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501326708, "w": 1798501326654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 20.4, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798501328750, "ev": "unlock-plain"}
+{"src": "page", "r": 1798501328752, "w": 1798501328655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "four", "pos": 22.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501331092, "w": 1798501329540, "ev": "visibility", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 23.3, "paused": false, "ctx": null}
+{"src": "page", "r": 1798501331109, "w": 1798501329658, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 23.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501331118, "w": 1798501330662, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 24.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501331744, "w": 1798501331667, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 25.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501332697, "w": 1798501332670, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 26.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501333696, "w": 1798501333674, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 27.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501334876, "w": 1798501334679, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 28.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501335734, "w": 1798501335683, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 29.4, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798501335753, "ev": "unlocked-plain"}
+{"src": "test", "w": 1798501336109, "ev": "away-plain"}
+{"src": "page", "r": 1798501336465, "w": 1798501336339, "ev": "audio-pause", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501336532, "w": 1798501336340, "ev": "ended", "mode": "plain", "home": true, "vis": "visible", "song": "four", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501336626, "w": 1798501336364, "ev": "audio-waiting", "mode": "plain", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null}
+{"src": "server", "w": 1798501336637, "ev": "song-request", "path": "/one.m4a?m=plain&t=1798501336340", "range": "bytes=0-1", "down": false}
+{"src": "page", "r": 1798501337910, "w": 1798501336685, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null, "level": null}
+{"src": "server", "w": 1798501338157, "ev": "song-request", "path": "/one.m4a?m=plain&t=1798501336340", "range": "bytes=0-659887", "down": false}
+{"src": "page", "r": 1798501338483, "w": 1798501337690, "ev": "tick", "mode": "plain", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501338495, "w": 1798501338269, "ev": "visibility", "mode": "plain", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501338495, "w": 1798501338270, "ev": "audio-pause", "mode": "plain", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501338495, "w": 1798501338288, "ev": "next-FAILED", "mode": "plain", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "err": "AbortError: The operation was aborted."}
+{"src": "server", "w": 1798501338689, "ev": "song-request", "path": "/one.m4a?m=plain&t=1798501336340", "range": "bytes=335404-659887", "down": false}
+{"src": "page", "r": 1798501338703, "w": 1798501338693, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798501340667, "w": 1798501340653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
