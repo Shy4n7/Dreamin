@@ -83,6 +83,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val REPLAY_MIN_PLAYED_MS = 3_000L
     }
 
+    private val appVisible = MutableStateFlow(true)
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -1398,8 +1399,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private var lastPrefetchedTrackId: String? = null
 
     private var positionPollerJob: Job? = null
-
-    private val appVisible = MutableStateFlow(true)
 
     /** Called from the activity: the progress bar only needs fast updates while it can be seen. */
     fun setAppVisible(visible: Boolean) {
