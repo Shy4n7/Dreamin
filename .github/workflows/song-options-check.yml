@@ -6,7 +6,7 @@ permissions:
   contents: read
 concurrency:
   group: song-options-check
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   check:
     runs-on: ubuntu-latest
