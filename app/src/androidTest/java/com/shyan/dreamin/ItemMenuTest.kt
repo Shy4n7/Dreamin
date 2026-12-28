@@ -282,6 +282,47 @@ class ItemMenuTest {
         assertTrue("id-Heard" in songIds(gym))
     }
 
+    private fun watchMessage(text: String) {
+        val start = System.currentTimeMillis()
+        for (i in 0..7) {
+            val at = System.currentTimeMillis() - start
+            val b = instrumentation.uiAutomation.takeScreenshot()
+            val t2 = System.currentTimeMillis() - start
+            val has = device.hasObject(By.text(text))
+            android.util.Log.i("SHOT", "WATCH $i shot at $at took ${t2 - at} found=$has at ${System.currentTimeMillis() - start} in=${songIds(chill)}")
+            if (b != null) {
+                val small = android.graphics.Bitmap.createScaledBitmap(b.copy(android.graphics.Bitmap.Config.ARGB_8888, false), 270, 600, true)
+                val o = java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+                kept += "w$i" to o
+            }
+            Thread.sleep(150)
+        }
+        kept.forEach { (n, o) -> android.util.Base64.encodeToString(o, android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { k, part -> android.util.Log.i("SHOT", "$n %03d $part".format(k)); Thread.sleep(10) } }
+    }
+    private val kept = mutableListOf<Pair<String, ByteArray>>()
+
+    @Test
+    fun messageAfterRowPicker() {
+        see(By.clazz("android.widget.EditText")).click()
+        see(By.clazz("android.widget.EditText")).text = "Leo"
+        assumeTrue("no catalog", device.wait(Until.hasObject(By.text("Movie albums")), 40_000) == true)
+        device.pressBack().let { Thread.sleep(1_000) }
+        see(By.desc("Add to playlist")).click()
+        see(By.text("New playlist"))
+        Thread.sleep(1500)
+        tapText("Chill")
+        watchMessage("Added to Chill")
+    }
+
+    @Test
+    fun messageAfterChip() {
+        dotsOf("Beta Song").click()
+        val chip = see(By.desc("Add to Chill"))
+        Thread.sleep(1500)
+        chip.click()
+        watchMessage("Added to Chill")
+    }
+
     /** Needs the music catalog, so it is skipped where that can't be reached. */
     @Test
     fun searchAlbumsAndArtists() {

@@ -15,11 +15,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { anim: '1', n: 1, tests: 'searchAlbumsAndArtists' }
-          - { anim: '1', n: 2, tests: 'searchAlbumsAndArtists' }
-          - { anim: '1', n: 3, tests: 'searchAlbumsAndArtists' }
-          - { anim: '1', n: 4, tests: 'searchAlbumsAndArtists' }
-          - { anim: '1', n: 1, tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere songsInAPlaylistCanGoToAnother' }
+          - { anim: '1', n: 0, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
+          - { anim: '1', n: 1, gpu: swiftshader_indirect, tests: 'messageAfterChip messageAfterRowPicker' }
+          - { anim: '1', n: 2, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
+          - { anim: '1', n: 3, gpu: swangle_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
+          - { anim: '1', n: 4, gpu: swangle_indirect, tests: 'messageAfterChip messageAfterRowPicker' }
+          - { anim: '1', n: 5, gpu: guest, tests: 'messageAfterChip messageAfterRowPicker' }
+          - { anim: '0', n: 9, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -46,7 +48,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           cores: 3
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
           disable-animations: ${{ matrix.anim == '0' }}
           script: bash ./device.sh ${{ matrix.anim }} ${{ matrix.tests }}
   apk:
