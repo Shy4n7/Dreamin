@@ -107,6 +107,7 @@ class NewScreens {
         log("holds the screen with a timer: ${holdsScreen()}")
         val a = lights(); Thread.sleep(5000); log("light pictures per second on Sleep ${(lights() - a) / 5}")
         waitUntil(60); shot("s3_resting"); val b = lights(); Thread.sleep(5000); log("light pictures per second resting ${(lights() - b) / 5}")
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(5000); shot("s3_sideways", 1200); ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(4000); shot("s3_upright", 540)
         waitUntil(165); shot("s4_half"); waitUntil(270); shot("s5_nearly")
         waitUntil(306); log("after the timer: ${vm.uiState.value.playbackState::class.simpleName}, done ${vm.uiState.value.sleepTimerDoneMs}, holds ${holdsScreen()}"); shot("s6_stopped")
         val c = lights(); val cpu = android.os.Process.getElapsedCpuTime(); Thread.sleep(20_000); log("light pictures in 20 s after the music ${lights() - c}, cpu ${(android.os.Process.getElapsedCpuTime() - cpu) / 200.0} %")

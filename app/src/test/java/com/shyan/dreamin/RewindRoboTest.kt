@@ -36,7 +36,7 @@ import org.junit.Test
 @org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class, qualifiers = "w432dp-h960dp-400dpi")
 class RewindRoboTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-    private val context: Context get() = rule.activity.applicationContext
+    private val context: Context by lazy { rule.activity.applicationContext }
     private val titles = listOf("Enna Solla" to "Anirudh Ravichander", "Oh Oh" to "Anirudh Ravichander, Dhanush", "Magale" to "Sai Abhyankkar, Harini", "Selfie Pulla" to "Vijay, Anirudh Ravichander", "Jodi Nilave" to "Dhanush, Shweta Mohan",
         "Tak Bak" to "Anirudh Ravichander", "Thozhi" to "Govind Vasantha", "Nee Aaro" to "BK Harinarayanan", "Vellichadare" to "Sushin Shyam", "Amar" to "Hesham Abdul Wahab", "Unakke Nizhalaanen" to "Sushin Shyam, Vijaynarain", "Tu Mil Jaaye (From \"KING\") Extended Sunset Version" to "Shreya Ghoshal")
     private val hues = listOf(0xFF605A9E, 0xFF6E9FC9, 0xFFE09512, 0xFFA8BC20, 0xFF3E9A8E, 0xFFC84B77, 0xFFD6B78A, 0xFF8428D4, 0xFF4F8049, 0xFF2E75B6, 0xFFA82020, 0xFF909098)
@@ -85,7 +85,7 @@ class RewindRoboTest {
     private var night by mutableStateOf<LocalDate?>(null)
     private val clicked = mutableListOf<String>(); private val played = mutableListOf<Pair<Int, Boolean>>()
     private fun start(fontScale: Float = 1f) {
-        val repo = RewindRepository(main.playHistoryDao(), extra.dao())
+        checkNotNull(context); val repo = RewindRepository(main.playHistoryDao(), extra.dao())
         rule.mainClock.autoAdvance = false
         rule.setContent {
             val nights by repo.nights.collectAsState(null); val colors by repo.coverColors.collectAsState(emptyMap())

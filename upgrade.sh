@@ -5,7 +5,7 @@ adb install -g v1.5.apk || exit 1
 adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20
 adb shell am force-stop com.shyan.dreamin
 adb shell "echo keep > $D/files/marker; ls -i $D/databases" | tee before.txt
-adb install -r Dreamin-top-light-4.apk || exit 1
+adb install -r Dreamin-new-screens-1.apk || exit 1
 echo "## marker: $(adb shell cat $D/files/marker)"
 adb shell "ls -i $D/databases" > after.txt; diff before.txt after.txt && echo "## DATA KEPT"
 adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20
