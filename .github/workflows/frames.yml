@@ -28,4 +28,6 @@ jobs:
           s=s.replace('    testImplementation("junit:junit:4.13.2")','    testImplementation("junit:junit:4.13.2")\n    testImplementation("org.robolectric:robolectric:4.14.1")\n    testImplementation("androidx.compose.ui:ui-test-junit4")')
           open(p,'w').write(s)
           P
-      - run: bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' 2>&1 | grep -v "^$" | cut -c1-4000
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' 2>&1 | cut -c1-4000
