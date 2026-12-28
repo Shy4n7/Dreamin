@@ -2,6 +2,7 @@ package com.shyan.dreamin.data.service
 
 import android.util.Log
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.model.creditOf
 import com.shyan.dreamin.data.network.NetworkService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -224,7 +225,7 @@ object YouTubeTrackResolver {
         }
     }
 
-    private fun parseSearchResults(json: JSONObject, out: MutableList<Song>, limit: Int) {
+    internal fun parseSearchResults(json: JSONObject, out: MutableList<Song>, limit: Int) {
         try {
             val tabs = json
                 .optJSONObject("contents")
@@ -304,9 +305,7 @@ object YouTubeTrackResolver {
                                     albumName = runText
                                 }
                             }
-                            if (artistsList.isNotEmpty()) {
-                                artist = artistsList.joinToString(", ")
-                            }
+                            artist = creditOf(artistsList).ifEmpty { artist }
                         }
                     }
 

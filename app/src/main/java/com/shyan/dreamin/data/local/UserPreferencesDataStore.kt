@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.model.withoutSignsAsNames
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,8 @@ class UserPreferencesDataStore(private val context: Context) {
         private val LAST_SONG_ARTIST_KEY = stringPreferencesKey("last_song_artist")
         private val LAST_SONG_ARTWORK_KEY = stringPreferencesKey("last_song_artwork")
         private val LAST_POSITION_KEY = longPreferencesKey("last_position_ms")
+        private val NEWEST_VERSION_KEY = stringPreferencesKey("newest_version")
+        private val UPDATE_CHECKED_AT_KEY = longPreferencesKey("update_checked_at")
         private val CACHED_CHART_KEY = stringPreferencesKey("cached_chart")
         // Shared by every instance (the ViewModel and the service each create one) so they agree on
         // what is on disk and never write the same file at once.
@@ -89,12 +92,26 @@ class UserPreferencesDataStore(private val context: Context) {
         context.dataStore.edit { prefs -> prefs.remove(RECENT_SEARCHES_KEY) }
     }
 
+    /** The newest version the last look for an update found, and when that was. */
+    data class LastUpdateCheck(val newestVersion: String, val checkedAt: Long)
+
+    suspend fun lastUpdateCheck(): LastUpdateCheck = context.dataStore.data.first().let { prefs ->
+        LastUpdateCheck(prefs[NEWEST_VERSION_KEY].orEmpty(), prefs[UPDATE_CHECKED_AT_KEY] ?: 0L)
+    }
+
+    suspend fun saveUpdateCheck(check: LastUpdateCheck) {
+        context.dataStore.edit { prefs ->
+            prefs[NEWEST_VERSION_KEY] = check.newestVersion
+            prefs[UPDATE_CHECKED_AT_KEY] = check.checkedAt
+        }
+    }
+
     data class LastSession(val song: Song, val positionMs: Long)
 
     val lastSession: Flow<LastSession?> = context.dataStore.data.map { prefs ->
         val id = prefs[LAST_SONG_ID_KEY] ?: return@map null
         val title = prefs[LAST_SONG_TITLE_KEY] ?: return@map null
-        val artist = prefs[LAST_SONG_ARTIST_KEY] ?: return@map null
+        val artist = withoutSignsAsNames(prefs[LAST_SONG_ARTIST_KEY] ?: return@map null)
         val artwork = prefs[LAST_SONG_ARTWORK_KEY] ?: ""
         val position = prefs[LAST_POSITION_KEY] ?: 0L
         LastSession(Song(id = id, title = title, artist = artist, artworkUrl = artwork), position)
@@ -173,7 +190,8 @@ class UserPreferencesDataStore(private val context: Context) {
             }
             val queue = json?.let {
                 runCatching {
-                    gson.fromJson(it, SavedQueue::class.java).also { q -> check(q.items.isNotEmpty()) }
+                    val saved = gson.fromJson(it, SavedQueue::class.java).also { q -> check(q.items.isNotEmpty()) }
+                    saved.copy(items = saved.items.map { song -> song.copy(artist = withoutSignsAsNames(song.artist)) })
                 }.getOrNull()
             }
             lastSavedQueue = queue
