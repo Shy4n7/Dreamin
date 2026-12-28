@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +35,8 @@ import com.shyan.dreamin.data.service.UpdateCheck
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 import com.shyan.dreamin.util.logIgnored
+
+private const val MAX_FONT_SCALE = 1.2f
 
 /** Says that [version] is out. Tapping it opens the page to get it from. Shows nothing without a version. */
 @Composable
@@ -63,9 +66,15 @@ fun UpdatePill(version: String?, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(Icons.Filled.ArrowDownward, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+            // The header around it has a fixed height, so the largest text sizes would be cut off.
+            val density = LocalDensity.current
+            val style = MaterialTheme.typography.labelLarge
+            val shrink = minOf(density.fontScale, MAX_FONT_SCALE) / density.fontScale
             Text(
                 "Update to ${shown.orEmpty()}",
-                style = MaterialTheme.typography.labelLarge,
+                style = style,
+                fontSize = style.fontSize * shrink,
+                lineHeight = style.lineHeight * shrink,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1
