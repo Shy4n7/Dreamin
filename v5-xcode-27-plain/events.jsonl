@@ -12,3 +12,5 @@
 {"src": "test", "w": 1798500895446, "ev": "shot-home-app"}
 {"src": "test", "w": 1798500897740, "ev": "installed"}
 {"src": "test", "w": 1798500898103, "ev": "shot-app"}
+{"src": "test", "w": 1798500923314, "ev": "shot-playing"}
+{"src": "test", "w": 1798500926643, "ev": "lock-plain"}

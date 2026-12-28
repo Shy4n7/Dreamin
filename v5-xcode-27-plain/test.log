@@ -472,3 +472,20 @@ MARK shot-app
     t =   141.16s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
     t =   141.16s         Checking existence of `Any (First Match)`
     t =   141.18s         Capturing element debug description
+    t =   142.11s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   142.11s         Checking existence of `Any (First Match)`
+    t =   142.12s         Capturing element debug description
+    t =   143.11s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   143.12s         Checking existence of `Any (First Match)`
+    t =   143.13s         Capturing element debug description
+    t =   144.12s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   144.12s         Checking existence of `Any (First Match)`
+    t =   144.13s         Capturing element debug description
+    t =   144.13s     Checking existence of `Any (First Match)`
+    t =   144.15s Collecting debug information to assist test failure triage
+    t =   144.15s     Requesting snapshot of accessibility hierarchy for app with pid 9189
+MISSING Play plain
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:24: error: -[Tests.WebAppTests testWebApp] : XCTAssertTrue failed
+MARK shot-playing
+MARK lock-plain
+    t =   154.63s Pressing lock button
