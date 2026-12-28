@@ -95,6 +95,12 @@ class MainActivity : ComponentActivity() {
                 BackgroundPlaybackPrompt(isPlaying = isPlaying)
             }
         }
+        TestReadout.attach(this)
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        TestReadout.touchedAt = android.os.SystemClock.uptimeMillis()
+        return super.dispatchTouchEvent(event)
     }
 
     private companion object {

@@ -1,0 +1,109 @@
+name: Dreamin lyrics check (temporary)
+on:
+  push:
+    branches: [tmp/full-screen-lyrics-check]
+permissions:
+  contents: read
+concurrency: { group: 'lyr-${{ github.sha }}' }
+jobs:
+  frames:
+    if: "contains(github.event.head_commit.message, '[frames]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --tests '*Lyrics*' --tests '*LightBackgroundTest*' > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 30; done
+          cut -c1-4000 out.txt
+          grep -q 'BUILD SUCCESSFUL' out.txt
+  build:
+    if: contains(github.event.head_commit.message, '[apk]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Same signing as the Release APK workflow
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.java.home=$JAVA_HOME"
+            echo "dreamin.signing.storeFile=$GITHUB_WORKSPACE/release/dreamin-friends.jks"
+            echo "dreamin.signing.storePassword=dreamin-friends"
+            echo "dreamin.signing.keyAlias=dreamin"
+            echo "dreamin.signing.keyPassword=dreamin-friends"
+          } >> ~/.gradle/gradle.properties
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: bash ./gradlew assembleRelease --stacktrace
+      - name: Compare with the published v1.5
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Dreamin-top-light-4.apk
+          gh release download v1.5 -p '*.apk' -O v1.5.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          for a in v1.5.apk Dreamin-top-light-4.apk; do
+            echo "## $a $(sha256sum $a | cut -c1-64) $(stat -c %s $a)"
+            $BT/aapt2 dump badging $a | grep ^package | sed 's/^/## /'
+            $BT/apksigner verify --print-certs $a | grep 'SHA-256' | sed 's/^/## /'
+          done
+          c() { $BT/apksigner verify --print-certs $1 | grep 'certificate SHA-256'; }
+          test "$(c v1.5.apk)" = "$(c Dreamin-top-light-4.apk)" && echo "## SAME KEY"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ./upgrade.sh
+      - id: up
+        uses: actions/upload-artifact@v7
+        with: { path: Dreamin-top-light-4.apk, archive: false, retention-days: 7, if-no-files-found: error }
+      - run: 'echo "## LINK ${{ steps.up.outputs.artifact-url }}"'
+  device:
+    if: "contains(github.event.head_commit.message, '[device]') || contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[speed]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["comeback"]' || contains(github.event.head_commit.message, '[pictures]') && '["home","pages","scroll"]' || '["speed"]') }}
+        gpu: [host]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - if: matrix.what == 'speed'
+        run: |
+          git worktree add base fb90a7616843fe41d8857dcfd2098393f9faa5e2
+          cp app/src/androidTest/java/com/shyan/dreamin/BarSpeed.kt base/app/src/androidTest/java/com/shyan/dreamin/
+          cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - if: matrix.gpu == 'host'
+        run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 >/dev/null
+          (Xvfb :99 -screen 0 1280x1024x24 +extension GLX >/dev/null 2>&1 &); sleep 2; echo "DISPLAY=:99" >> $GITHUB_ENV; echo "LIBGL_ALWAYS_SOFTWARE=1" >> $GITHUB_ENV; DISPLAY=:99 glxinfo -B | grep -i renderer | sed 's/^/## /'
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.what == 'speed' && 34 || 35 }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          emulator-options: ${{ matrix.gpu == 'host' && ' ' || '-no-window' }} -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          script: bash ./device.sh ${{ matrix.what }}
