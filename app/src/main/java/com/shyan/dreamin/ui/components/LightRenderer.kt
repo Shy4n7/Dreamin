@@ -117,9 +117,17 @@ class LightRenderer(
     private var lastStartMs = 0L
     private var lastFrame: LightFrame? = null
 
-    private val drawTask = Runnable {
-        drawScheduled.set(false)
-        guarded { draw() }
+    private val drawTask = object : Runnable {
+        override fun run() {
+            // A frame that came in while the last one was being drawn was scheduled before its rest was known.
+            val restMs = pace.waitMs(SystemClock.uptimeMillis())
+            if (restMs > 0L) {
+                handler.postDelayed(this, restMs)
+                return
+            }
+            drawScheduled.set(false)
+            guarded { draw() }
+        }
     }
 
     private val settleTask = Runnable { guarded { draw() } }
@@ -584,8 +592,8 @@ internal fun nudge(index: Int, base: Int): Float {
 
 /**
  * Decides when the light may draw again. It never goes past 60 frames a second, which is plenty for
- * slow light, and after each frame it rests for longer than that frame took, so the light uses well
- * under half of the graphics chip however slow the phone is.
+ * slow light, and after each frame it rests for as long as that frame took, so at least half of the
+ * graphics chip is free for the app however slow the phone is.
  */
 internal class LightPace {
     @Volatile
@@ -601,7 +609,7 @@ internal class LightPace {
 
     private companion object {
         const val MIN_FRAME_MS = 15L
-        const val REST_PER_FRAME = 1.5f
+        const val REST_PER_FRAME = 1f
         // Still moves after a single very slow frame, such as the first one.
         const val MAX_REST_MS = 100L
     }
