@@ -23,7 +23,14 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** GLSL sources used by [LightRenderer]. */
-class LightShaders(val rayVert: String, val rayFrag: String, val screenVert: String, val screenFrag: String)
+class LightShaders(
+    val bendVert: String,
+    val bendFrag: String,
+    val rayVert: String,
+    val rayFrag: String,
+    val screenVert: String,
+    val screenFrag: String
+)
 
 /**
  * Everything one frame of light depends on. Lengths are in screen widths from the top left corner,
@@ -54,6 +61,10 @@ class LightFrame(
  *
  * Nothing runs between calls to [submit], so a paused screen costs nothing. If the phone cannot
  * draw it, [onFailure] is called once on the main thread and the caller shows another background.
+ *
+ * The rest of the app shares the graphics chip with this, so the light always gives way: it asks for
+ * low priority, hands over a frame only once it is finished ([waitForGpu]), and leaves the chip free
+ * between frames ([LightPace]). A slow phone gets fewer frames of light, never a slower app.
  */
 class LightRenderer(
     private val shaders: LightShaders,
@@ -68,8 +79,7 @@ class LightRenderer(
     @Volatile
     private var latest: LightFrame? = null
 
-    @Volatile
-    private var lastDrawMs = 0L
+    private val pace = LightPace()
 
     // Everything below is only touched on the render thread.
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
@@ -80,10 +90,13 @@ class LightRenderer(
     private var width = 0
     private var height = 0
 
+    private var bendProgram = 0
     private var rayProgram = 0
     private var screenProgram = 0
     private val uniforms = HashMap<String, Int>()
     private var gridVao = 0
+    private var bentVao = 0
+    private var bentBuffer = 0
     private var quadVao = 0
     private val coverTextures = IntArray(2)
     private val uploadedCovers = arrayOfNulls<Bitmap>(2)
@@ -144,9 +157,7 @@ class LightRenderer(
 
     private fun scheduleDraw() {
         if (!drawScheduled.compareAndSet(false, true)) return
-        // 60 frames a second is plenty for slow light, also on a 120 Hz screen.
-        val wait = (lastDrawMs + MIN_FRAME_MS - SystemClock.uptimeMillis()).coerceIn(0L, MIN_FRAME_MS)
-        handler.postDelayed(drawTask, wait)
+        handler.postDelayed(drawTask, pace.waitMs(SystemClock.uptimeMillis()))
     }
 
     private inline fun guarded(block: () -> Unit) {
@@ -176,15 +187,18 @@ class LightRenderer(
         check(EGL14.eglChooseConfig(display, configAttributes, 0, configs, 0, 1, count, 0) && count[0] > 0) {
             "No OpenGL ES 3 config"
         }
+        val canSetPriority = "EGL_IMG_context_priority" in EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty()
+        val priority = if (canSetPriority) intArrayOf(EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_LOW_IMG) else intArrayOf()
         context = EGL14.eglCreateContext(
             display, configs[0], EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, *priority, EGL14.EGL_NONE), 0
         )
         check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed" }
         surface = EGL14.eglCreateWindowSurface(display, configs[0], texture, intArrayOf(EGL14.EGL_NONE), 0)
         check(surface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
 
+        bendProgram = buildProgram("bend", shaders.bendVert, shaders.bendFrag, BENT_RAY)
         rayProgram = buildProgram("ray", shaders.rayVert, shaders.rayFrag)
         screenProgram = buildProgram("screen", shaders.screenVert, shaders.screenFrag)
         createMeshes()
@@ -213,7 +227,13 @@ class LightRenderer(
         lightFramebuffer[0] = 0
     }
 
-    private fun buildProgram(name: String, vertexSource: String, fragmentSource: String): Int {
+    /** [captured] names the vertex outputs to write to a buffer, for a program that only does that. */
+    private fun buildProgram(
+        name: String,
+        vertexSource: String,
+        fragmentSource: String,
+        captured: Array<String>? = null
+    ): Int {
         val program = GLES30.glCreateProgram()
         val status = IntArray(1)
         for ((type, source) in listOf(GLES30.GL_VERTEX_SHADER to vertexSource, GLES30.GL_FRAGMENT_SHADER to fragmentSource)) {
@@ -225,6 +245,7 @@ class LightRenderer(
             GLES30.glAttachShader(program, shader)
             GLES30.glDeleteShader(shader)
         }
+        if (captured != null) GLES30.glTransformFeedbackVaryings(program, captured, GLES30.GL_INTERLEAVED_ATTRIBS)
         GLES30.glLinkProgram(program)
         GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
         check(status[0] != 0) { "$name program: ${GLES30.glGetProgramInfoLog(program)}" }
@@ -241,14 +262,16 @@ class LightRenderer(
     private fun uniform(name: String): Int = uniforms[name] ?: -1
 
     private fun createMeshes() {
-        val vaos = IntArray(2)
-        val buffers = IntArray(3)
-        GLES30.glGenVertexArrays(2, vaos, 0)
-        GLES30.glGenBuffers(3, buffers, 0)
+        val vaos = IntArray(3)
+        val buffers = IntArray(4)
+        GLES30.glGenVertexArrays(3, vaos, 0)
+        GLES30.glGenBuffers(4, buffers, 0)
         gridVao = vaos[0]
         quadVao = vaos[1]
+        bentVao = vaos[2]
+        bentBuffer = buffers[3]
 
-        val points = ByteBuffer.allocateDirect((GRID_X + 1) * (GRID_Y + 1) * 2 * 4).order(ByteOrder.nativeOrder())
+        val points = ByteBuffer.allocateDirect(RAY_COUNT * 2 * 4).order(ByteOrder.nativeOrder())
         for (y in 0..GRID_Y) for (x in 0..GRID_X) {
             points.putFloat(x.toFloat() / GRID_X).putFloat(y.toFloat() / GRID_Y)
         }
@@ -262,6 +285,16 @@ class LightRenderer(
         indices.flip()
         GLES30.glBindVertexArray(gridVao)
         vertexBuffer(buffers[0], points)
+
+        GLES30.glBindVertexArray(bentVao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, bentBuffer)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, RAY_COUNT * BENT_RAY_BYTES, null, GLES30.GL_DYNAMIC_COPY)
+        var offset = 0
+        BENT_RAY_SIZES.forEachIndexed { attribute, size ->
+            GLES30.glEnableVertexAttribArray(attribute)
+            GLES30.glVertexAttribPointer(attribute, size, GLES30.GL_FLOAT, false, BENT_RAY_BYTES, offset)
+            offset += size * 4
+        }
         GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, buffers[1])
         GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.remaining(), indices, GLES30.GL_STATIC_DRAW)
 
@@ -338,11 +371,18 @@ class LightRenderer(
     private fun draw() {
         val frame = latest ?: return
         if (surface == EGL14.EGL_NO_SURFACE || width <= 0 || height <= 0) return
-        lastDrawMs = SystemClock.uptimeMillis()
+        val startMs = SystemClock.uptimeMillis()
         uploadCover(0, frame.coverFrom)
         uploadCover(1, frame.coverTo)
-        drawRays(frame)
+        bendRays(frame)
+        drawRays()
         drawScreen(frame)
+        val isFinished = waitForGpu()
+        pace.frameDrawn(startMs, SystemClock.uptimeMillis())
+        if (!isFinished) {
+            scheduleDraw()
+            return
+        }
         if (!EGL14.eglSwapBuffers(display, surface)) {
             val error = EGL14.eglGetError()
             // The view can take its surface away at any moment; only a lost context is a real failure.
@@ -357,25 +397,55 @@ class LightRenderer(
         }
     }
 
-    private fun drawRays(frame: LightFrame) {
+    /**
+     * Waits, on this thread only, until the graphics chip has finished the frame. The view shows
+     * whatever was handed over last, and the whole app waits for it if it is still being drawn, so an
+     * unfinished frame would hold up scrolling, buttons and every other animation. Returns false when
+     * it takes so long that the frame is better left out.
+     */
+    private fun waitForGpu(): Boolean {
+        val fence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+        val result = GLES30.glClientWaitSync(fence, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, MAX_WAIT_NANOS)
+        GLES30.glDeleteSync(fence)
+        check(result != GLES30.GL_WAIT_FAILED) { "Waiting for the frame failed" }
+        return result != GLES30.GL_TIMEOUT_EXPIRED
+    }
+
+    /** Bends every ray once and keeps the result in [bentBuffer] for the three colour channels. */
+    private fun bendRays(frame: LightFrame) {
+        GLES30.glUseProgram(bendProgram)
+        GLES30.glUniform1f(uniform("bend.uAspect"), height.toFloat() / width)
+        GLES30.glUniform1f(uniform("bend.uTime"), frame.time)
+        GLES30.glUniform1f(uniform("bend.uTilt"), frame.tilt)
+        GLES30.glUniform2f(uniform("bend.uCoverCenter"), frame.coverX, frame.coverY)
+        GLES30.glUniform1f(uniform("bend.uCoverSize"), frame.coverSize)
+        GLES30.glUniform4fv(uniform("bend.uGlass"), 1, frame.glass, 0)
+        GLES30.glUniform1i(uniform("bend.uCoverA"), 1)
+        GLES30.glUniform1i(uniform("bend.uCoverB"), 2)
+        GLES30.glUniform1f(uniform("bend.uCoverMix"), frame.coverMix)
+        GLES30.glBindVertexArray(gridVao)
+        // A buffer cannot be read as vertices and written to at once, so nothing else may hold it.
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, bentBuffer)
+        GLES30.glEnable(GLES30.GL_RASTERIZER_DISCARD)
+        GLES30.glBeginTransformFeedback(GLES30.GL_POINTS)
+        GLES30.glDrawArrays(GLES30.GL_POINTS, 0, RAY_COUNT)
+        GLES30.glEndTransformFeedback()
+        GLES30.glDisable(GLES30.GL_RASTERIZER_DISCARD)
+        GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0)
+    }
+
+    private fun drawRays() {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
         GLES30.glViewport(0, 0, lightWidth, lightHeight)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         GLES30.glUseProgram(rayProgram)
         GLES30.glUniform1f(uniform("ray.uAspect"), height.toFloat() / width)
-        GLES30.glUniform1f(uniform("ray.uTime"), frame.time)
-        GLES30.glUniform1f(uniform("ray.uTilt"), frame.tilt)
-        GLES30.glUniform2f(uniform("ray.uCoverCenter"), frame.coverX, frame.coverY)
-        GLES30.glUniform1f(uniform("ray.uCoverSize"), frame.coverSize)
-        GLES30.glUniform4fv(uniform("ray.uGlass"), 1, frame.glass, 0)
-        GLES30.glUniform1i(uniform("ray.uCoverA"), 1)
-        GLES30.glUniform1i(uniform("ray.uCoverB"), 2)
-        GLES30.glUniform1f(uniform("ray.uCoverMix"), frame.coverMix)
         GLES30.glUniform1f(uniform("ray.uPixels"), lightWidth.toFloat())
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
-        GLES30.glBindVertexArray(gridVao)
+        GLES30.glBindVertexArray(bentVao)
         // Red, green and blue bend by slightly different amounts, as in real glass.
         for (channel in 0..2) {
             GLES30.glUniform1f(uniform("ray.uBend"), CHANNEL_BEND[channel])
@@ -418,7 +488,42 @@ class LightRenderer(
         const val GRID_Y = 280
         const val INDEX_COUNT = GRID_X * GRID_Y * 6
         const val LIGHT_SCALE = 0.8f
-        const val MIN_FRAME_MS = 15L
+        const val RAY_COUNT = (GRID_X + 1) * (GRID_Y + 1)
+        const val MAX_WAIT_NANOS = 1_000_000_000L
+
+        /** What light_bend_vert keeps for each ray, in the order light_ray_vert reads it. */
+        val BENT_RAY = arrayOf("vOrigin", "vColor", "vRest", "vBend")
+        val BENT_RAY_SIZES = intArrayOf(2, 3, 2, 2)
+        val BENT_RAY_BYTES = BENT_RAY_SIZES.sum() * 4
+
+        // From the EGL_IMG_context_priority extension; Android has no constants for them.
+        const val EGL_CONTEXT_PRIORITY_LEVEL_IMG = 0x3100
+        const val EGL_CONTEXT_PRIORITY_LOW_IMG = 0x3103
         val CHANNEL_BEND = floatArrayOf(1f, 1.022f, 1.046f)
+    }
+}
+
+/**
+ * Decides when the light may draw again. It never goes past 60 frames a second, which is plenty for
+ * slow light, and after each frame it rests for longer than that frame took, so the light uses well
+ * under half of the graphics chip however slow the phone is.
+ */
+internal class LightPace {
+    @Volatile
+    private var nextStartMs = 0L
+
+    fun frameDrawn(startMs: Long, endMs: Long) {
+        val rest = ((endMs - startMs) * REST_PER_FRAME).toLong().coerceIn(0L, MAX_REST_MS)
+        nextStartMs = maxOf(startMs + MIN_FRAME_MS, endMs + rest)
+    }
+
+    /** How long to wait from [nowMs] before starting the next frame. */
+    fun waitMs(nowMs: Long): Long = (nextStartMs - nowMs).coerceIn(0L, MAX_REST_MS)
+
+    private companion object {
+        const val MIN_FRAME_MS = 15L
+        const val REST_PER_FRAME = 1.5f
+        // Still moves after a single very slow frame, such as the first one.
+        const val MAX_REST_MS = 100L
     }
 }

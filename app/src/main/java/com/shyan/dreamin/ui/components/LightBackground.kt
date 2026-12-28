@@ -230,6 +230,8 @@ private fun Color.toRgb(): FloatArray = floatArrayOf(red, green, blue)
 private fun Context.lightShaders(): LightShaders {
     fun read(@RawRes id: Int) = resources.openRawResource(id).bufferedReader().use { it.readText() }
     return LightShaders(
+        bendVert = read(R.raw.light_bend_vert),
+        bendFrag = read(R.raw.light_bend_frag),
         rayVert = read(R.raw.light_ray_vert),
         rayFrag = read(R.raw.light_ray_frag),
         screenVert = read(R.raw.light_screen_vert),
