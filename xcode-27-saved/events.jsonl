@@ -3,3 +3,12 @@
 {"src": "page", "r": 1798499329836, "w": 1798499329759, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798499333433, "ev": "shot-safari"}
 {"src": "test", "w": 1798499341682, "ev": "shot-menu0"}
+{"src": "test", "w": 1798499348818, "ev": "shot-share"}
+{"src": "test", "w": 1798499371964, "ev": "shot-add"}
+{"src": "test", "w": 1798499428086, "ev": "shot-added"}
+{"src": "page", "r": 1798499428207, "w": 1798499423957, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798499428538, "ev": "shot-page0"}
+{"src": "test", "w": 1798499448179, "ev": "shot-page1"}
+{"src": "test", "w": 1798499469088, "ev": "shot-home-app"}
+{"src": "test", "w": 1798499469104, "ev": "installed"}
+{"src": "test", "w": 1798499469183, "ev": "shot-app"}
