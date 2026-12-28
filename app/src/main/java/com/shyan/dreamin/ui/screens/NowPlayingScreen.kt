@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 
 package com.shyan.dreamin.ui.screens
 
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,14 +56,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,7 +84,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val SEEK_SETTLE_TOLERANCE_MS = 500L
@@ -415,7 +413,7 @@ fun NowPlayingScreen(
 ) {
     val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
-    var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var isSleepOpen by rememberSaveable { mutableStateOf(false) }
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showPosterPicker by remember { mutableStateOf(false) }
     var showAudioStreamDetailsSheet by remember { mutableStateOf(false) }
@@ -596,7 +594,14 @@ fun NowPlayingScreen(
         animationSpec = tween(DreaminMotion.DurationLong),
         label = "lyrics_shown"
     )
-    val isPageHidden by remember { derivedStateOf { lyricsShown.value >= 1f } }
+    val sleepShown = animateFloatAsState(
+        targetValue = if (isSleepOpen) 1f else 0f,
+        animationSpec = tween(DreaminMotion.DurationLong),
+        label = "sleep_shown"
+    )
+    /** How strong Sleep lets the light be. It fades there with the time that is left. */
+    var sleepLight by remember { mutableFloatStateOf(1f) }
+    val isPageHidden by remember { derivedStateOf { lyricsShown.value >= 1f || sleepShown.value >= 1f } }
     val lyricsPage = remember(state.lyricsState) { state.lyricsState.toPage() }
     val hasWords = state.isLyricsViewOpen && lyricsPage != LyricsPage.Missing
     val lyricsDim = animateFloatAsState(
@@ -626,12 +631,25 @@ fun NowPlayingScreen(
             val dimLight = remember(pagerState) {
                 { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) }
             }
-            val readingLight = remember { { lyricsReading.value } }
-            val glideLight = remember { { lyricsGlide.value } }
+            val readingLight = remember { { maxOf(lyricsReading.value, sleepShown.value) } }
+            val glideLight = remember { { maxOf(lyricsGlide.value, sleepShown.value) } }
             SideEffect {
                 light.dim = dimLight
                 light.reading = readingLight
                 light.glide = glideLight
+            }
+            if (isSleepOpen) {
+                LaunchedEffect(light) {
+                    // Nothing is drawn behind the black that is left once the light has faded.
+                    snapshotFlow { sleepShown.value >= 1f && sleepLight <= 0f }.collect { light.isNowPlayingCovered = it }
+                }
+                DisposableEffect(light) {
+                    light.isCalm = true
+                    onDispose {
+                        light.isCalm = false
+                        light.isNowPlayingCovered = false
+                    }
+                }
             }
             // The light keeps its place on the screen while the page slides over it, so it is the same
             // light that rose from the bottom bar a moment ago.
@@ -659,7 +677,7 @@ fun NowPlayingScreen(
                 .graphicsLayer {
                     val progress = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
                     // The moving waves are brighter than the glass light, which quietens itself behind lyrics.
-                    alpha = maxOf(progress * 0.40f, if (light == null) lyricsShown.value * WAVES_SCRIM else 0f)
+                    alpha = maxOf(progress * 0.40f, if (light == null) lyricsShown.value * WAVES_SCRIM else 0f, sleepShown.value * (1f - sleepLight))
                 }
                 .background(Color.Black)
         )
@@ -670,7 +688,7 @@ fun NowPlayingScreen(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = 1f - lyricsShown.value }
+                    .graphicsLayer { alpha = 1f - maxOf(lyricsShown.value, sleepShown.value) }
                     .nestedScroll(nowPlayingNestedScrollConnection),
                 key = { page -> if (page == 0) "now_playing" else "queue" }
             ) { page ->
@@ -679,8 +697,9 @@ fun NowPlayingScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
+                            // Sleep hides the bars. Their room stays, so the cover does not jump.
+                            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
@@ -777,7 +796,7 @@ fun NowPlayingScreen(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.35f), radius = 22.dp)
                                     ) {
-                                        showSleepTimerDialog = true
+                                        isSleepOpen = true
                                     }
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
@@ -1410,6 +1429,28 @@ fun NowPlayingScreen(
             )
             BackHandler { onToggleLyrics() }
         }
+
+        AnimatedVisibility(
+            visible = isSleepOpen,
+            enter = fadeIn(tween(DreaminMotion.DurationLong)),
+            exit = fadeOut(tween(DreaminMotion.DurationMedium))
+        ) {
+            SleepScreen(
+                song = song,
+                timer = SleepTimer(state.sleepTimerStartMs, state.sleepTimerEndMs, state.sleepTimerEndOfSong, state.sleepTimerDoneMs),
+                playbackState = state.playbackState,
+                progressFlow = progressFlow,
+                dominantColor = animatedDominant,
+                secondaryColor = animatedSecondary,
+                onSetMinutes = onSetSleepTimer,
+                onSetEndOfSong = onSetSleepTimerEndOfSong,
+                onTimerOff = onCancelSleepTimer,
+                onPlayPause = onPlayPause,
+                onClose = { isSleepOpen = false },
+                onLightChange = { sleepLight = it }
+            )
+            BackHandler { isSleepOpen = false }
+        }
     }
 
     // Sheets & Dialogs
@@ -1436,26 +1477,6 @@ fun NowPlayingScreen(
         )
     }
 
-    if (showSleepTimerDialog) {
-        SleepTimerDialog(
-            currentEndMs = state.sleepTimerEndMs,
-            isEndOfSongActive = state.sleepTimerEndOfSong,
-            onSetMinutes = { mins ->
-                onSetSleepTimer(mins)
-                showSleepTimerDialog = false
-            },
-            onSetEndOfSong = {
-                onSetSleepTimerEndOfSong()
-                showSleepTimerDialog = false
-            },
-            onCancel = {
-                onCancelSleepTimer()
-                showSleepTimerDialog = false
-            },
-            onDismiss = { showSleepTimerDialog = false }
-        )
-    }
-
     if (showPlaylistPicker && song != null) {
         AddToPlaylistSheet(
             song = song,
@@ -1466,10 +1487,6 @@ fun NowPlayingScreen(
     }
 }
 
-/**
- * 🎚️ Custom Point/Dot Slider for Sleep Timer with 5-minute interval points.
- * Matches design reference with inactive track, active track, contrasting dots, and vertical thumb bar.
- */
 /** Downloads the song that is playing, and shows whether it is on the phone already. */
 @Composable
 private fun DownloadButton(
@@ -1498,297 +1515,6 @@ private fun DownloadButton(
                 tint = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.size(24.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun SleepTimerPointSlider(
-    selectedMinutes: Int,
-    onMinutesChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    pointCount: Int = 20, // 5 min interval per point: 5m, 10m, ..., 100m
-    isEndOfSong: Boolean = false
-) {
-    val haptic = rememberDreaminHaptics()
-    val colors = LocalDreaminColors.current
-    val accentColor = colors.primary
-    val trackColor = colors.surfaceBright
-    val activeDotColor = colors.background
-    val thumbColor = colors.onSurface
-    val density = LocalDensity.current
-    var trackWidthPx by remember { mutableFloatStateOf(0f) }
-
-    val startPaddingDp = 14.dp
-    val endPaddingDp = 14.dp
-    val startPaddingPx = with(density) { startPaddingDp.toPx() }
-    val endPaddingPx = with(density) { endPaddingDp.toPx() }
-
-    fun updateFromOffset(x: Float) {
-        val usableWidth = (trackWidthPx - startPaddingPx - endPaddingPx).coerceAtLeast(1f)
-        val fraction = ((x - startPaddingPx) / usableWidth).coerceIn(0f, 1f)
-        val index = (fraction * (pointCount - 1)).roundToInt().coerceIn(0, pointCount - 1)
-        val mins = (index + 1) * 5
-        if (mins != selectedMinutes) {
-            haptic.tick()
-            onMinutesChanged(mins)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .onGloballyPositioned { coordinates ->
-                trackWidthPx = coordinates.size.width.toFloat()
-            }
-            .pointerInput(pointCount) {
-                detectTapGestures { offset ->
-                    updateFromOffset(offset.x)
-                }
-            }
-            .pointerInput(pointCount) {
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        updateFromOffset(change.position.x)
-                    }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-        ) {
-            val width = size.width
-            val height = size.height
-            val trackHeight = 20.dp.toPx()
-            val trackTop = (height - trackHeight) / 2f
-            val cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-
-            val usableWidth = (width - startPaddingPx - endPaddingPx).coerceAtLeast(1f)
-            val stepX = usableWidth / (pointCount - 1)
-            val selectedIndex = (selectedMinutes / 5 - 1).coerceIn(0, pointCount - 1)
-            val thumbX = startPaddingPx + selectedIndex * stepX
-            val centerY = height / 2f
-
-            // 1. Inactive dark background track
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(0f, trackTop),
-                size = Size(width, trackHeight),
-                cornerRadius = cornerRadius
-            )
-
-            // 2. Inactive dots along the entire track
-            for (i in 0 until pointCount) {
-                val dotX = startPaddingPx + i * stepX
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.65f),
-                    radius = 2.dp.toPx(),
-                    center = Offset(dotX, centerY)
-                )
-            }
-
-            // 3. Active light blue track & dark dots inside it
-            if (!isEndOfSong) {
-                val activeWidth = (thumbX + 6.dp.toPx()).coerceAtMost(width)
-                drawRoundRect(
-                    color = accentColor,
-                    topLeft = Offset(0f, trackTop),
-                    size = Size(activeWidth, trackHeight),
-                    cornerRadius = cornerRadius
-                )
-
-                // Active dark dots inside the active track
-                for (i in 0..selectedIndex) {
-                    val dotX = startPaddingPx + i * stepX
-                    drawCircle(
-                        color = activeDotColor,
-                        radius = 2.dp.toPx(),
-                        center = Offset(dotX, centerY)
-                    )
-                }
-
-                // 4. Vertical thumb bar indicator
-                val thumbWidth = 4.dp.toPx()
-                val thumbHeight = 32.dp.toPx()
-                val thumbTop = (height - thumbHeight) / 2f
-                drawRoundRect(
-                    color = thumbColor,
-                    topLeft = Offset(thumbX - thumbWidth / 2f, thumbTop),
-                    size = Size(thumbWidth, thumbHeight),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-            }
-        }
-    }
-}
-
-/**
- * ⏱️ Redesigned Sleep Timer Dialog matching the point-slider design reference:
- * - Centered title & dynamic duration subtitle.
- * - 5-minute interval discrete point/dot slider with contrasting active/inactive dots.
- * - Outlined "End of song" button.
- * - "Reset", "Cancel", and "OK" actions.
- */
-@Composable
-private fun SleepTimerDialog(
-    currentEndMs: Long?,
-    isEndOfSongActive: Boolean,
-    onSetMinutes: (Int) -> Unit,
-    onSetEndOfSong: () -> Unit,
-    onCancel: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val haptic = rememberDreaminHaptics()
-    val colors = LocalDreaminColors.current
-    val accentColor = colors.primary
-
-    val initialMins = remember(currentEndMs) {
-        if (currentEndMs != null) {
-            val remainingMins = ((currentEndMs - System.currentTimeMillis()) / 60000).toInt().coerceAtLeast(1)
-            (((remainingMins + 2) / 5) * 5).coerceIn(5, 100)
-        } else {
-            50
-        }
-    }
-
-    var selectedMinutes by remember { mutableIntStateOf(initialMins) }
-    var isEndOfSong by remember { mutableStateOf(isEndOfSongActive) }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = DreaminShapes.xl,
-            color = colors.surfaceHighest,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Title
-                Text(
-                    text = "Sleep timer",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Subtitle / Current duration
-                Text(
-                    text = if (isEndOfSong) "End of song" else "$selectedMinutes minutes",
-                    color = Color.White.copy(alpha = 0.88f),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // 5-Minute Interval Point Slider
-                SleepTimerPointSlider(
-                    selectedMinutes = selectedMinutes,
-                    onMinutesChanged = { mins ->
-                        selectedMinutes = mins
-                        isEndOfSong = false
-                    },
-                    pointCount = 20, // 5 min interval: 5m to 100m
-                    isEndOfSong = isEndOfSong,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // "End of song" outlined chip button
-                Surface(
-                    onClick = {
-                        isEndOfSong = !isEndOfSong
-                        haptic.toggle(isEndOfSong)
-                    },
-                    shape = DreaminShapes.large,
-                    color = if (isEndOfSong) accentColor.copy(alpha = 0.22f) else Color.Transparent,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isEndOfSong) accentColor else Color.White.copy(alpha = 0.25f)
-                    ),
-                    modifier = Modifier.height(42.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "End of song",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isEndOfSong) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isEndOfSong) accentColor else Color.White.copy(alpha = 0.90f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Action Buttons: Reset on left, Cancel & OK on right
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    TextButton(
-                        onClick = {
-                            onCancel()
-                            onDismiss()
-                        }
-                    ) {
-                        Text(
-                            text = "Reset",
-                            color = Color.White.copy(alpha = 0.75f),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = onDismiss) {
-                            Text(
-                                text = "Cancel",
-                                color = Color.White.copy(alpha = 0.75f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        TextButton(
-                            onClick = {
-                                if (isEndOfSong) {
-                                    onSetEndOfSong()
-                                } else {
-                                    onSetMinutes(selectedMinutes)
-                                }
-                                onDismiss()
-                            }
-                        ) {
-                            Text(
-                                text = "OK",
-                                color = accentColor,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

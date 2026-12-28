@@ -17,6 +17,8 @@ class SleepTimerController(
 ) : Player.Listener {
 
     private var timerJob: Job? = null
+    private var startedAtMs = 0L
+    private var isDone = false
     private var isEndOfSong = false
     private var holdUntilResume = false
 
@@ -34,17 +36,24 @@ class SleepTimerController(
     }
 
     fun setEndTime(endEpochMs: Long) {
+        val now = System.currentTimeMillis()
+        // More or less time on a running timer keeps its start, so what has passed stays passed.
+        if (timerJob?.isActive != true) startedAtMs = now
         clear()
-        val remainingMs = endEpochMs - System.currentTimeMillis()
+        val remainingMs = endEpochMs - now
         if (remainingMs <= 0L) {
             publishExtras(Bundle.EMPTY)
             return
         }
-        publishExtras(Bundle().apply { putLong(MusicService.EXTRA_SLEEP_TIMER_END_MS, endEpochMs) })
+        publishExtras(Bundle().apply {
+            putLong(MusicService.EXTRA_SLEEP_TIMER_END_MS, endEpochMs)
+            putLong(MusicService.EXTRA_SLEEP_TIMER_START_MS, startedAtMs)
+        })
         timerJob = scope.launch {
             delay((remainingMs - FADE_DURATION_MS).coerceAtLeast(0L))
             fadeOutAndPause(fadeMs = remainingMs.coerceAtMost(FADE_DURATION_MS))
-            cancel()
+            clear()
+            publishDone()
         }
     }
 
@@ -63,6 +72,7 @@ class SleepTimerController(
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (playWhenReady) {
             holdUntilResume = false
+            if (isDone) cancel()
             return
         }
         if (isEndOfSong && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
@@ -75,7 +85,13 @@ class SleepTimerController(
         if (!isEndOfSong) return
         isEndOfSong = false
         player.pauseAtEndOfMediaItems = false
-        publishExtras(Bundle.EMPTY)
+        publishDone()
+    }
+
+    /** Tells the screens that the timer has stopped the music, until it plays again. */
+    private fun publishDone() {
+        isDone = true
+        publishExtras(Bundle().apply { putLong(MusicService.EXTRA_SLEEP_TIMER_DONE_MS, System.currentTimeMillis()) })
     }
 
     private suspend fun fadeOutAndPause(fadeMs: Long) {
@@ -96,6 +112,7 @@ class SleepTimerController(
         if (isEndOfSong) player.pauseAtEndOfMediaItems = false
         isEndOfSong = false
         holdUntilResume = false
+        isDone = false
         player.volume = FULL_VOLUME
     }
 

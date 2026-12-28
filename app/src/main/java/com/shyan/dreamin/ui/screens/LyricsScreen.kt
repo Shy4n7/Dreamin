@@ -47,8 +47,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.FormatQuote
@@ -75,11 +73,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -492,25 +488,7 @@ private fun Controls(
         Modifier.fillMaxWidth().padding(start = SIDE, end = 12.dp, top = 8.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val isWaiting = playbackState == PlaybackState.Loading
-        val showsPause = isWaiting || playbackState is PlaybackState.Playing
-        val onButton = if (dominantColor.luminance() > 0.55f) Color(0xFF07070A) else Color.White
-        Box(
-            Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(dominantColor, secondaryColor)))
-                .clickable(onClick = onPlayPause),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isWaiting) CircularProgressIndicator(Modifier.size(48.dp), color = onButton.copy(alpha = 0.85f), strokeWidth = 2.dp)
-            val (icon, label) = when {
-                playbackState is PlaybackState.Error -> Icons.Filled.Refresh to "Retry playback"
-                showsPause -> Icons.Filled.Pause to "Pause"
-                else -> Icons.Filled.PlayArrow to "Play"
-            }
-            Icon(icon, label, tint = onButton, modifier = Modifier.size(30.dp))
-        }
+        PlayCircle(playbackState, dominantColor, secondaryColor, isEnabled = true, onPlayPause)
         SeekBar(progressFlow, songId, onSeek, Modifier.weight(1f).padding(start = 14.dp, end = 4.dp))
         IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(30.dp))
