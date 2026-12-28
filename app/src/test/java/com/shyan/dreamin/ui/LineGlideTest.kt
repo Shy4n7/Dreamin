@@ -78,6 +78,15 @@ class LineGlideTest {
     }
 
     @Test
+    fun aJumpOverAFewLinesNeverLeavesThePageEmpty() {
+        val glide = LinesGlide(); glide.sing(2)
+        assertTrue(glide.sing(8))
+        assertEquals(248f, glide.placeOf(8)); assertEquals(0f, glide.motionOf(8).presence)
+        glide.run(120); assertTrue(glide.sing(11))
+        assertEquals(500f, glide.placeOf(11)); assertEquals(1f, glide.motionOf(11).presence)
+    }
+
+    @Test
     fun aSlowPhoneEndsInTheSamePlace() {
         val motion = LineMotion(); motion.rest(1f); motion.glide(100f, 0f, 1)
         var steps = 0; while (motion.step(0.1f)) assertTrue(++steps < 40)
