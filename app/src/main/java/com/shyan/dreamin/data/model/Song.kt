@@ -220,6 +220,9 @@ data class PlayerUiState(
     val listeningStats: ListeningStats = ListeningStats(),
     val sleepTimerEndMs: Long? = null,
     val sleepTimerEndOfSong: Boolean = false,
+    val sleepTimerStartMs: Long? = null,
+    /** When the sleep timer stopped the music, until it plays again. */
+    val sleepTimerDoneMs: Long? = null,
     val lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession? = null,
     val recentSearches: List<String> = emptyList(),
     val searchPage: Int = 1,

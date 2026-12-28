@@ -129,6 +129,8 @@ class MusicService : MediaLibraryService() {
         const val CUSTOM_COMMAND_PREVIOUS = "com.shyan.dreamin.COMMAND_PREVIOUS"
         const val EXTRA_SLEEP_TIMER_END_MS = "sleep_timer_end_ms"
         const val EXTRA_SLEEP_TIMER_END_OF_SONG = "sleep_timer_end_of_song"
+        const val EXTRA_SLEEP_TIMER_START_MS = "sleep_timer_start_ms"
+        const val EXTRA_SLEEP_TIMER_DONE_MS = "sleep_timer_done_ms"
     }
 
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null

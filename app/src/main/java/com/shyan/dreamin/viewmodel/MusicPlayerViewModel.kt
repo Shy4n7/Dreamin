@@ -1160,7 +1160,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun setSleepTimerEndOfSong() {
-        _uiState.update { it.copy(sleepTimerEndMs = null, sleepTimerEndOfSong = true) }
+        _uiState.update { it.copy(sleepTimerEndMs = null, sleepTimerEndOfSong = true, sleepTimerDoneMs = null) }
         controller?.sendCustomCommand(
             androidx.media3.session.SessionCommand(MusicService.CUSTOM_COMMAND_SLEEP_END_OF_SONG, android.os.Bundle.EMPTY),
             android.os.Bundle.EMPTY
@@ -1170,7 +1170,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun setSleepTimer(minutes: Int) {
         val totalMs = minutes * 60_000L
         val endMs = System.currentTimeMillis() + totalMs
-        _uiState.update { it.copy(sleepTimerEndMs = endMs, sleepTimerEndOfSong = false) }
+        _uiState.update { it.copy(
+            sleepTimerEndMs = endMs, sleepTimerEndOfSong = false, sleepTimerDoneMs = null,
+            sleepTimerStartMs = it.sleepTimerStartMs?.takeIf { _ -> it.sleepTimerEndMs != null } ?: System.currentTimeMillis()
+        ) }
         val args = android.os.Bundle().apply {
             putLong(MusicService.EXTRA_SLEEP_TIMER_END_MS, endMs)
         }
@@ -1181,7 +1184,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun cancelSleepTimer() {
-        _uiState.update { it.copy(sleepTimerEndMs = null, sleepTimerEndOfSong = false) }
+        _uiState.update { it.copy(sleepTimerEndMs = null, sleepTimerEndOfSong = false, sleepTimerDoneMs = null) }
         controller?.sendCustomCommand(
             androidx.media3.session.SessionCommand(MusicService.CUSTOM_COMMAND_CANCEL_SLEEP_TIMER, android.os.Bundle.EMPTY),
             android.os.Bundle.EMPTY
@@ -1229,7 +1232,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private fun applySleepTimerExtras(extras: android.os.Bundle) {
         val endMs = extras.getLong(MusicService.EXTRA_SLEEP_TIMER_END_MS, 0L).takeIf { it > 0L }
         val endOfSong = extras.getBoolean(MusicService.EXTRA_SLEEP_TIMER_END_OF_SONG, false)
-        _uiState.update { it.copy(sleepTimerEndMs = endMs, sleepTimerEndOfSong = endOfSong) }
+        val startMs = extras.getLong(MusicService.EXTRA_SLEEP_TIMER_START_MS, 0L).takeIf { it > 0L }
+        val doneMs = extras.getLong(MusicService.EXTRA_SLEEP_TIMER_DONE_MS, 0L).takeIf { it > 0L }
+        _uiState.update {
+            it.copy(sleepTimerEndMs = endMs, sleepTimerEndOfSong = endOfSong, sleepTimerStartMs = startMs ?: it.sleepTimerStartMs, sleepTimerDoneMs = doneMs)
+        }
     }
 
     private fun notify(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
