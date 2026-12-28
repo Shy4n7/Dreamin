@@ -10,3 +10,10 @@
 {"src": "test", "w": 1798500688460, "ev": "shot-add"}
 {"src": "page", "r": 1798500702005, "w": 1798500701679, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798500707339, "ev": "shot-added"}
+{"src": "test", "w": 1798500829151, "ev": "shot-page0"}
+{"src": "test", "w": 1798500832793, "ev": "shot-page1"}
+{"src": "page", "r": 1798500847844, "w": 1798500847562, "ev": "loaded", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "test", "w": 1798500848559, "ev": "shot-home-app"}
+{"src": "page", "r": 1798500849415, "w": 1798500849341, "ev": "sw-ok", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798500850720, "ev": "installed"}
+{"src": "test", "w": 1798500850884, "ev": "shot-app"}

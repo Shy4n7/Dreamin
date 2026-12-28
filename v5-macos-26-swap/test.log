@@ -564,3 +564,54 @@ MARK shot-added
     t =   105.45s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
     t =   171.50s             Checking existence of `Icon (First Match)` (retry 1)
     t =   171.50s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   213.25s         Find the Icon (First Match)
+    t =   213.26s             Requesting snapshot of accessibility hierarchy for app with pid 1460
+MARK shot-page0
+    t =   215.73s         Swipe left Application 'com.apple.springboard'
+    t =   215.73s             Wait for com.apple.springboard to idle
+    t =   215.75s             Find the Application 'com.apple.springboard'
+    t =   215.75s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   215.86s             Check for interrupting elements affecting " " Application
+    t =   215.95s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   216.03s                 Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
+    t =   216.04s             Synthesize event
+    t =   216.55s             Wait for com.apple.springboard to idle
+    t =   217.57s         Waiting 3.0s for "DreaminTest" Icon to exist
+    t =   218.62s             Checking `Expect predicate `existsNoRetry == 1` for object "DreaminTest" Icon`
+    t =   218.66s                 Checking existence of `"DreaminTest" Icon`
+    t =   218.66s                     Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   218.78s         Find the "DreaminTest" Icon
+    t =   218.78s             Requesting snapshot of accessibility hierarchy for app with pid 1460
+MARK shot-page1
+    t =   221.21s         Swipe left Application 'com.apple.springboard'
+    t =   221.21s             Wait for com.apple.springboard to idle
+    t =   221.21s             Find the Application 'com.apple.springboard'
+    t =   221.21s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   221.29s             Check for interrupting elements affecting " " Application
+    t =   221.30s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   221.38s                 Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
+    t =   221.39s             Synthesize event
+    t =   221.83s             Wait for com.apple.springboard to idle
+    t =   223.30s         Waiting 3.0s for "DreaminTest" Icon to exist
+    t =   224.34s             Checking `Expect predicate `existsNoRetry == 1` for object "DreaminTest" Icon`
+    t =   224.34s                 Checking existence of `"DreaminTest" Icon`
+    t =   224.34s                     Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   224.42s         Find the "DreaminTest" Icon
+    t =   224.42s             Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   224.53s         Checking existence of `"DreaminTest" Icon`
+    t =   224.53s             Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   224.61s         Tap "DreaminTest" Icon
+    t =   224.61s             Wait for com.apple.springboard to idle
+    t =   224.61s             Find the "DreaminTest" Icon
+    t =   224.61s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   224.69s             Check for interrupting elements affecting "DreaminTest" Icon
+    t =   224.70s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   224.75s                 Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
+    t =   224.76s             Synthesize event
+    t =   225.97s             Wait for com.apple.springboard to idle
+MARK shot-home-app
+MARK installed
+MARK shot-app
+    t =   240.32s         Waiting 15.0s for Any (First Match) to exist
+    t =   241.33s             Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   241.34s                 Checking existence of `Any (First Match)`
