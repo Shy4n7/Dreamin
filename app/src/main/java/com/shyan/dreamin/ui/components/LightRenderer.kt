@@ -58,7 +58,7 @@ class LightFrame(
     /** Where the light comes from. Unlike the cover, which is the middle of the glass, it can move without bending a line. */
     val sourceX: Float,
     val sourceY: Float,
-    /** 0 while the light rises from the mini player on Home, 1 when it fills Now Playing. */
+    /** 0 while the light rises from the song in the bottom bar on Home, 1 when it fills Now Playing. */
     val grown: Float,
     /** On Home, the height where the light has faded away and the height where it is full. */
     val riseEnd: Float,
@@ -602,7 +602,7 @@ class LightRenderer(
     private fun visiblePart(frame: LightFrame): Float {
         if (frame.grown > 0f) return 1f
         val aspect = height.toFloat() / width
-        // In steps, so a mini player that is still moving into place does not start the average anew each time.
+        // In steps, so a bottom bar that is still moving into place does not start the average anew each time.
         return (ceil((aspect - frame.riseEnd + GLOW_REACH) / aspect * PART_STEPS) / PART_STEPS).coerceIn(0f, 1f)
     }
 

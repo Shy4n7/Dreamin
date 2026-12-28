@@ -241,17 +241,17 @@ class ItemMenuTest {
     }
 
     @Test
-    fun theMiniPlayerAndTheQueueHaveTheMenuToo() {
+    fun theBottomBarAndTheQueueHaveTheMenuToo() {
         tapText("Alpha Song")
         see(By.desc("More options"))
         Thread.sleep(1_500)
         device.pressBack()
-        see(By.desc("Skip to next track"))
+        see(By.desc("Library"))
         val title = device.findObjects(By.text("Alpha Song")).maxByOrNull { it.visibleBounds.centerY() }!!
         title.longClick()
         see(By.text("Go to artist"))
         assertFalse("it already plays", device.hasObject(By.text("Play next")))
-        shot("mini-player-menu")
+        shot("bottom-bar-menu")
         tapDesc("Add to Chill")
         see(By.text("Added to Chill"))
         assertEquals(listOf("id-Alpha"), songIds(chill))

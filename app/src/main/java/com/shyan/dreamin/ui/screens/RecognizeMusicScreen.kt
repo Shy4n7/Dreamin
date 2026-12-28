@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -64,11 +65,12 @@ import kotlinx.coroutines.launch
  *   modulated in real-time by microphone amplitude.
  * - Live recognition status states (Idle, Listening, Identifying, Match, Error).
  * - 1-tap playback integration that resolves and plays recognized tracks in Dreamin.
- * - Docked MiniPlayer layout matching Screenshot 3.
+ * - Keeps clear of the bottom bar, which stays visible below ([bottomPadding]).
  */
 @Composable
 fun RecognizeMusicScreen(
     state: PlayerUiState,
+    bottomPadding: Dp = 0.dp,
     onPlaySong: (Song) -> Unit,
     onOpenNowPlaying: () -> Unit = {},
     onBack: () -> Unit = {}
@@ -180,7 +182,7 @@ fun RecognizeMusicScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(top = padding.calculateTopPadding(), bottom = bottomPadding)
         ) {
             // Main Center Content
             Column(

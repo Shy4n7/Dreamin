@@ -43,8 +43,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -74,7 +72,7 @@ private const val SMALLEST_MOVE = 0.03f
 
 /** How much of the screen, from the bottom, Home's view of the light covers. */
 private const val HOME_SHARE = 0.7f
-/** How far the light rises above the mini player, in screen widths, and how close to it the light is full. */
+/** How far the light rises above the song in the bottom bar, in screen widths, and how close to it the light is full. */
 private const val RISE_HEIGHT = 1.15f
 private const val RISE_FULL = 0.05f
 private const val HOME_LIGHT_PAUSED = 0.4f
@@ -123,7 +121,7 @@ private class LightCovers(val from: Bitmap, val to: Bitmap) {
 
 /**
  * The app's light: light falling through glass (caustics), in the colours of the playing song's cover.
- * On Home it rises from the mini player, and on Now Playing it fills the screen from the cover. It is
+ * On Home it rises from the song in the bottom bar, and on Now Playing it fills the screen from the cover. It is
  * one light with one glass, one drift and one renderer, so opening Now Playing only lets it grow. The
  * lines stay where they are.
  *
@@ -136,9 +134,6 @@ class AppLight internal constructor(context: Context) {
         private set
 
     val anchors = LightAnchors()
-
-    /** The middle of the mini player, in screen widths from the top of the screen. */
-    internal var miniPlayerY by mutableFloatStateOf(1.9f)
 
     /** The height of the screen in screen widths. */
     internal var aspect by mutableFloatStateOf(2.2f)
@@ -195,7 +190,8 @@ class AppLight internal constructor(context: Context) {
  *
  * Only [place] is drawn. Null means that nobody can see the light, and it rests. [isHomeInView] tells
  * that Home comes into view behind Now Playing, where it needs one picture with the colours of now.
- * [isGrown] says whether the light should fill Now Playing or rise from the mini player.
+ * [isGrown] says whether the light should fill Now Playing or rise from the song in the
+ * bottom bar, whose middle is at [songY], in screen widths from the top of the screen.
  */
 @Composable
 fun rememberAppLight(
@@ -208,7 +204,8 @@ fun rememberAppLight(
     isMoving: Boolean,
     place: LightPlace?,
     isGrown: Boolean,
-    isHomeInView: Boolean
+    isHomeInView: Boolean,
+    songY: () -> Float
 ): AppLight? {
     if (!isEnabled) return null
     val context = LocalContext.current
@@ -251,7 +248,8 @@ fun rememberAppLight(
     val background = remember(backgroundColor) { backgroundColor.toRgb() }
     fun frameFor(where: LightPlace, grownNow: Float): LightFrame {
         val anchors = light.anchors
-        val rise = homeRise(light.miniPlayerY, light.aspect)
+        val barY = songY()
+        val rise = homeRise(barY, light.aspect)
         return LightFrame(
             place = where,
             time = light.drift.toFloat(),
@@ -270,7 +268,7 @@ fun rememberAppLight(
             headerY = anchors.headerY,
             textY = anchors.textY,
             sourceX = lerp(0.5f, anchors.coverX, grownNow),
-            sourceY = lerp(light.miniPlayerY, anchors.coverY, grownNow),
+            sourceY = lerp(barY, anchors.coverY, grownNow),
             grown = grownNow,
             riseEnd = rise.start,
             riseStart = rise.endInclusive,
@@ -296,18 +294,17 @@ fun rememberAppLight(
 }
 
 /** Where the light on Home has faded away (start) and where it is full (end). It never leaves Home's view. */
-internal fun homeRise(miniPlayerY: Float, aspect: Float): ClosedFloatingPointRange<Float> {
-    val full = miniPlayerY - RISE_FULL
-    val gone = maxOf(miniPlayerY - RISE_HEIGHT, aspect * (1f - HOME_SHARE)).coerceAtMost(full - 0.1f)
+internal fun homeRise(songY: Float, aspect: Float): ClosedFloatingPointRange<Float> {
+    val full = songY - RISE_FULL
+    val gone = maxOf(songY - RISE_HEIGHT, aspect * (1f - HOME_SHARE)).coerceAtMost(full - 0.1f)
     return gone..full
 }
 
 /**
- * Shows [light] on one of its screens. Give it the whole screen, also on Home, where it uses the bottom
- * part and rises from [riseFrom] above the bottom edge.
+ * Shows [light] on one of its screens. Give it the whole screen, also on Home, where it uses the bottom part.
  */
 @Composable
-fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier, riseFrom: Dp = 0.dp) {
+fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier) {
     val isShown = light.isShown(place)
     // Only the very first light fades in. After that it moves between the screens without a gap.
     val fadeIn = remember(light, place) { !light.isWarm }
@@ -320,12 +317,8 @@ fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier,
     BoxWithConstraints(modifier.fillMaxSize()) {
         val screenWidth = constraints.maxWidth
         val screenHeight = constraints.maxHeight
-        val riseFromPx = with(LocalDensity.current) { riseFrom.toPx() }
         SideEffect {
-            if (screenWidth > 0) {
-                light.aspect = screenHeight.toFloat() / screenWidth
-                if (place == LightPlace.Home) light.miniPlayerY = (screenHeight - riseFromPx) / screenWidth
-            }
+            if (screenWidth > 0) light.aspect = screenHeight.toFloat() / screenWidth
         }
         key(light) {
             val listener = remember { LightSurfaceListener(light.renderer, place) }

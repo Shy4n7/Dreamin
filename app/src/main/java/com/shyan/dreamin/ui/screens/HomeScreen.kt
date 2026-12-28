@@ -235,37 +235,35 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (light != null) {
-            HomeLight(light, dominantColor, bottomPadding, listState)
-            if (com.shyan.dreamin.LightCount.waves) AmbientSoundwaveHeader(height = 280.dp, scrollOffsetProvider = { scrollOffset }, isPlaying = isPlaying,
-                dynamicColor = dominantColor, primaryGlow = dominantColor, midPurple = secondaryColor, deepIndigo = LocalDreaminColors.current.primaryDeep)
+            HomeLight(light, dominantColor, listState)
         } else {
-        // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
-        FluidMeshGradientBackground(
-            dominantColor = dominantColor,
-            secondaryColor = secondaryColor,
-            accentColor = accentColor,
-            backgroundColor = colors.background,
-            isPlaying = isPlaying,
-            isHeaderMode = true,
-            scrollOffsetProvider = {
-                if (isSearchActive) 400f
-                else scrollOffset
-            }
-        )
+            // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
+            FluidMeshGradientBackground(
+                dominantColor = dominantColor,
+                secondaryColor = secondaryColor,
+                accentColor = accentColor,
+                backgroundColor = colors.background,
+                isPlaying = isPlaying,
+                isHeaderMode = true,
+                scrollOffsetProvider = {
+                    if (isSearchActive) 400f
+                    else scrollOffset
+                }
+            )
 
-        // High-Performance Ambient Violet Soundwave Header (Zero-GC, Parallax & Playback Resonance)
-        AmbientSoundwaveHeader(
-            height = 280.dp,
-            scrollOffsetProvider = {
-                if (isSearchActive) 400f
-                else scrollOffset
-            },
-            isPlaying = isPlaying,
-            dynamicColor = dominantColor,
-            primaryGlow = dominantColor,
-            midPurple = secondaryColor,
-            deepIndigo = LocalDreaminColors.current.primaryDeep
-        )
+            // High-Performance Ambient Violet Soundwave Header (Zero-GC, Parallax & Playback Resonance)
+            AmbientSoundwaveHeader(
+                height = 280.dp,
+                scrollOffsetProvider = {
+                    if (isSearchActive) 400f
+                    else scrollOffset
+                },
+                isPlaying = isPlaying,
+                dynamicColor = dominantColor,
+                primaryGlow = dominantColor,
+                midPurple = secondaryColor,
+                deepIndigo = LocalDreaminColors.current.primaryDeep
+            )
         }
 
         Column(
@@ -2030,11 +2028,11 @@ fun HomeFeedOnlyContent(
 }
 
 /**
- * The app's light on Home: it rises from the mini player, because that is the song playing, and fades
+ * The app's light on Home: it rises from the song in the bottom bar, because that is what plays, and fades
  * out behind the cards. A faint, still glow keeps the header from being plain black.
  */
 @Composable
-private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx.compose.ui.unit.Dp, listState: LazyListState) {
+private fun HomeLight(light: AppLight, glowColor: Color, listState: LazyListState) {
     LaunchedEffect(light, listState) {
         try {
             snapshotFlow { listState.isScrollInProgress }.collect(light::hold)
@@ -2043,7 +2041,7 @@ private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx
         }
     }
     val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
-    LightView(light, LightPlace.Home, riseFrom = bottomPadding - MINI_PLAYER_HALF)
+    LightView(light, LightPlace.Home)
     Spacer(
         Modifier
             .fillMaxWidth()
@@ -2052,7 +2050,6 @@ private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx
     )
 }
 
-private val MINI_PLAYER_HALF = 40.dp
 private val HEADER_GLOW_HEIGHT = 240.dp
 private const val HEADER_GLOW = 0.14f
 
