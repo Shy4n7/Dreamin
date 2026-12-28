@@ -33,35 +33,7 @@ import org.junit.Test
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class, qualifiers = "w432dp-h960dp-400dpi")
-class SearchRoboTest {
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-    private val context: Context by lazy { rule.activity.applicationContext }
-    private val titles = listOf("Enna Solla" to "Anirudh Ravichander", "Oh Oh" to "Anirudh Ravichander, Dhanush", "Magale" to "Sai Abhyankkar, Harini", "Selfie Pulla" to "Vijay, Anirudh Ravichander", "Jodi Nilave" to "Dhanush, Shweta Mohan",
-        "Tak Bak" to "Anirudh Ravichander", "Thozhi" to "Govind Vasantha", "Nee Aaro" to "BK Harinarayanan", "Vellichadare" to "Sushin Shyam", "Amar" to "Hesham Abdul Wahab", "Unakke Nizhalaanen" to "Sushin Shyam, Vijaynarain", "Tu Mil Jaaye (From \"KING\") Extended Sunset Version" to "Shreya Ghoshal")
-    private val hues = listOf(0xFF605A9E, 0xFF6E9FC9, 0xFFE09512, 0xFFA8BC20, 0xFF3E9A8E, 0xFFC84B77, 0xFFD6B78A, 0xFF8428D4, 0xFF4F8049, 0xFF2E75B6, 0xFFA82020, 0xFF909098)
-
-    private fun cover(i: Int): String {
-        val b = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(hues[i % hues.size].toInt())
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }; c.drawCircle(90f + 12 * i, 120f, 70f, p); p.color = 0x99000000.toInt(); c.drawRect(0f, 230f, 300f, 300f, p)
-        val f = java.io.File(context.cacheDir, "cover$i.png"); f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; return "file://${f.path}"
-    }
-    private val covers by lazy { titles.indices.map(::cover) }
-    private fun song(i: Int) = titles[i % titles.size].let { Song(id = "s$i", title = if (i < titles.size) it.first else "${it.first} ${i / titles.size + 1}", artist = it.second, artworkUrl = covers[i % titles.size], duration = 230_000L) }
-    private fun ms(date: LocalDate, h: Int, m: Int) = date.atTime(LocalTime.of(h, m)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-    private fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); if (it % 4 == 0) Thread.sleep(8) }
-    private fun shot(name: String) {
-        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()); looper.idle()
-        val view = rule.activity.window.decorView
-        val all = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        var result = -1
-        android.view.PixelCopy.request(rule.activity.window, all, { result = it }, android.os.Handler(android.os.Looper.getMainLooper())); looper.idle()
-        check(result == 0) { "no picture: $result" }
-        val out = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(all, 540, 540 * all.height / all.width, true).compress(Bitmap.CompressFormat.JPEG, 90, out)
-        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> println("SHOT $name %03d ".format(i) + part) }
-    }
-
-
+class SearchRoboTest : RoboPictures() {
     private var list by mutableStateOf<LibraryList?>(null)
     private var top by mutableStateOf(true)
     private var state by mutableStateOf(PlayerUiState())
@@ -79,8 +51,6 @@ class SearchRoboTest {
         }
         frames(100); Thread.sleep(300); frames(40)
     }
-    private fun back() { rule.activity.onBackPressedDispatcher.onBackPressed(); frames(20) }
-    private fun field(hint: String) = rule.onNode(hasSetTextAction() and hasContentDescription(hint))
 
     @Test fun favourites() {
         start(40, 3); rule.onNodeWithText("All 40").performClick(); frames(80); shot("a1_favourites")
@@ -101,7 +71,7 @@ class SearchRoboTest {
         field("Search favourites").performTextInput("magale"); frames(40); shot("b2_found_from_below")
         rule.onAllNodesWithText("Magale").onFirst().assertIsDisplayed()
         rule.onNodeWithContentDescription("Clear search").performClick(); frames(30); field("Search favourites").performTextInput("oh"); frames(20)
-        back(); assertEquals(LibraryList.Favourites, list); rule.onNodeWithText("40 songs").assertExists(); shot("b3_after_back")
+        back(); assertEquals(LibraryList.Favourites, list); rule.onNodeWithText("40 songs, newest first").assertExists(); shot("b3_after_back")
     }
     @Test fun downloads() {
         start(1, 3); shot("c1_library"); rule.onNodeWithText("All 3").performClick(); frames(80); shot("c2_downloads")
