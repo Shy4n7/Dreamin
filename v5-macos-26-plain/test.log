@@ -6,3 +6,19 @@ Retrying tests on failure. Running tests repeatedly up to 3 times.
 --- xcodebuild: WARNING: Using the first of multiple matching destinations:
 { platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
 { platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+2026-12-28 23:30:55.076954+0000 Tests-Runner[9541:33156] [Default] Running tests...
+2026-12-28 23:30:55.227664+0000 Tests-Runner[9541:34046] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-28 23:30:55.271093+0000 Tests-Runner[9541:34048] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[9541]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108fb4310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10905c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:31:15.082.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:31:15.088.
+Test Suite 'WebAppTests' started at 2026-12-28 23:31:15.089.
+Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 1 of 3).
+    t =     0.00s Start Test at 2026-12-28 23:31:15.093
+    t =     6.44s Set Up
+MARK test-started
+    t =     8.71s Open com.apple.mobilesafari
+    t =     8.72s     Launch com.apple.mobilesafari
+    t =    32.34s         Setting up automation session
+    t =    32.84s         Wait for com.apple.mobilesafari to idle
