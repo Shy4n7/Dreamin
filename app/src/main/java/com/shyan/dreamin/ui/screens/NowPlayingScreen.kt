@@ -78,7 +78,6 @@ import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.components.staysOnScreen
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
-import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.ui.components.sharedArtwork
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -103,6 +102,12 @@ private const val SKIP_SONG_WAIT_MS = 400L
 private const val SEEK_SETTLE_TIMEOUT_MS = 2_000L
 private const val SHEET_PULLED_THRESHOLD_PX = 0.5f
 private const val COVER_WIDTH_FRACTION = 0.92f
+
+/** How much the light quietens behind the line being sung. Behind a whole list of lines it goes to 1. */
+private const val LYRICS_DIM = 0.62f
+private const val LYRICS_LIGHT_MS = 500
+private const val LYRICS_GLIDE_MS = 900
+private const val WAVES_SCRIM = 0.55f
 
 /**
  * 🎚️ Harmonic Acoustic Waveform Slider with live dancing ripple animation when playing.
@@ -585,10 +590,25 @@ fun NowPlayingScreen(
                 }
             }
         }
-    val lyricsDim = animateFloatAsState(
+    val lyricsBrowsing = remember { LyricsBrowsing() }
+    val lyricsShown = animateFloatAsState(
         targetValue = if (state.isLyricsViewOpen) 1f else 0f,
         animationSpec = tween(DreaminMotion.DurationLong),
+        label = "lyrics_shown"
+    )
+    val isPageHidden by remember { derivedStateOf { lyricsShown.value >= 1f } }
+    val lyricsPage = remember(state.lyricsState) { state.lyricsState.toPage() }
+    val hasWords = state.isLyricsViewOpen && lyricsPage != LyricsPage.Missing
+    val lyricsDim = animateFloatAsState(
+        targetValue = if (!hasWords) 0f else if (lyricsPage is LyricsPage.Untimed || lyricsBrowsing.isActive) 1f else LYRICS_DIM,
+        animationSpec = tween(LYRICS_LIGHT_MS),
         label = "lyrics_light_dim"
+    )
+    val lyricsReading = animateFloatAsState(if (hasWords) 1f else 0f, tween(LYRICS_LIGHT_MS), label = "lyrics_light_reading")
+    val lyricsGlide = animateFloatAsState(
+        targetValue = if (state.isLyricsViewOpen) 1f else 0f,
+        animationSpec = tween(LYRICS_GLIDE_MS, easing = FastOutSlowInEasing),
+        label = "lyrics_light_glide"
     )
 
     Box(
@@ -606,7 +626,13 @@ fun NowPlayingScreen(
             val dimLight = remember(pagerState) {
                 { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) }
             }
-            SideEffect { light.dim = dimLight }
+            val readingLight = remember { { lyricsReading.value } }
+            val glideLight = remember { { lyricsGlide.value } }
+            SideEffect {
+                light.dim = dimLight
+                light.reading = readingLight
+                light.glide = glideLight
+            }
             // The light keeps its place on the screen while the page slides over it, so it is the same
             // light that rose from the bottom bar a moment ago.
             Box(Modifier.fillMaxSize().clipToBounds()) {
@@ -632,179 +658,167 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .graphicsLayer {
                     val progress = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-                    alpha = progress * 0.40f
+                    // The moving waves are brighter than the glass light, which quietens itself behind lyrics.
+                    alpha = maxOf(progress * 0.40f, if (light == null) lyricsShown.value * WAVES_SCRIM else 0f)
                 }
                 .background(Color.Black)
         )
 
-        VerticalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(nowPlayingNestedScrollConnection),
-            key = { page -> if (page == 0) "now_playing" else "queue" }
-        ) { page ->
-            if (page == 0) {
-                // Main Now Playing View
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // 1. Header with Collapse Arrow on Top Left + Centered Drag handle & Title
-                    Box(
+        // Once the lyrics cover it, the page below is not drawn at all.
+        if (!isPageHidden) {
+            VerticalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 1f - lyricsShown.value }
+                    .nestedScroll(nowPlayingNestedScrollConnection),
+                key = { page -> if (page == 0) "now_playing" else "queue" }
+            ) { page ->
+                if (page == 0) {
+                    // Main Now Playing View
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp)
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(
-                            onClick = handleDismiss,
+                        // 1. Header with Collapse Arrow on Top Left + Centered Drag handle & Title
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .size(44.dp)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Collapse now playing",
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
+                            IconButton(
+                                onClick = handleDismiss,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "Collapse now playing",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
 
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 48.dp)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures(
-                                        onDragEnd = {
-                                            if (swipeOffsetY.value > dismissThresholdPx) {
-                                                handleDismiss()
-                                            } else {
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 48.dp)
+                                    .pointerInput(Unit) {
+                                        detectVerticalDragGestures(
+                                            onDragEnd = {
+                                                if (swipeOffsetY.value > dismissThresholdPx) {
+                                                    handleDismiss()
+                                                } else {
+                                                    scope.launch {
+                                                        swipeOffsetY.animateTo(0f, DreaminMotion.smooth())
+                                                    }
+                                                }
+                                            },
+                                            onDragCancel = {
                                                 scope.launch {
                                                     swipeOffsetY.animateTo(0f, DreaminMotion.smooth())
                                                 }
+                                            },
+                                            onVerticalDrag = { change, dragAmount ->
+                                                if (dragAmount > 0f || swipeOffsetY.value > 0f) {
+                                                    change.consume()
+                                                    swipeOffsetY.dragBy(dragAmount, min = 0f)
+                                                }
                                             }
-                                        },
-                                        onDragCancel = {
-                                            scope.launch {
-                                                swipeOffsetY.animateTo(0f, DreaminMotion.smooth())
-                                            }
-                                        },
-                                        onVerticalDrag = { change, dragAmount ->
-                                            if (dragAmount > 0f || swipeOffsetY.value > 0f) {
-                                                change.consume()
-                                                swipeOffsetY.dragBy(dragAmount, min = 0f)
-                                            }
-                                        }
-                                    )
-                                },
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
+                                        )
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.35f))
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = song?.album?.takeIf { it.isNotBlank() } ?: "Now playing",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            // ⏱️ Sleep Timer in Top Right (clean icon, no pill background)
+                            val isTimerActive = state.sleepTimerEndMs != null || state.sleepTimerEndOfSong
+                            val timerText by produceState<String?>(initialValue = null, state.sleepTimerEndMs, state.sleepTimerEndOfSong) {
+                                if (state.sleepTimerEndOfSong) {
+                                    value = "End"
+                                    return@produceState
+                                }
+                                val endMs = state.sleepTimerEndMs
+                                while (endMs != null) {
+                                    val remainingMins = ((endMs - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(0L)
+                                    value = "${remainingMins}m"
+                                    kotlinx.coroutines.delay(SLEEP_TIMER_TICK_MS)
+                                }
+                                value = null
+                            }
                             Box(
                                 modifier = Modifier
-                                    .width(36.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color.White.copy(alpha = 0.35f))
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = song?.album?.takeIf { it.isNotBlank() } ?: "Now playing",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                                    .align(Alignment.CenterEnd)
+                                    .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.35f), radius = 22.dp)
+                                    ) {
+                                        showSleepTimerDialog = true
+                                    }
+                                    .padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Timer,
+                                        contentDescription = "Sleep timer",
+                                        tint = if (isTimerActive) colors.primary else Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    timerText?.let { label ->
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
 
-                        // ⏱️ Sleep Timer in Top Right (clean icon, no pill background)
-                        val isTimerActive = state.sleepTimerEndMs != null || state.sleepTimerEndOfSong
-                        val timerText by produceState<String?>(initialValue = null, state.sleepTimerEndMs, state.sleepTimerEndOfSong) {
-                            if (state.sleepTimerEndOfSong) {
-                                value = "End"
-                                return@produceState
-                            }
-                            val endMs = state.sleepTimerEndMs
-                            while (endMs != null) {
-                                val remainingMins = ((endMs - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(0L)
-                                value = "${remainingMins}m"
-                                kotlinx.coroutines.delay(SLEEP_TIMER_TICK_MS)
-                            }
-                            value = null
-                        }
+                        // 2. Center View: 1:1 Large Rounded Artwork (or Synced Lyrics overlay)
                         Box(
                             modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.35f), radius = 22.dp)
-                                ) {
-                                    showSleepTimerDialog = true
-                                }
-                                .padding(horizontal = 6.dp),
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    measureForLight(coordinates) { bounds, screenWidth ->
+                                        lightAnchors.moveCover(bounds.center.x / screenWidth, bounds.center.y / screenWidth)
+                                        lightAnchors.coverSize =
+                                            minOf(bounds.width * COVER_WIDTH_FRACTION, bounds.height).coerceAtLeast(1f) / screenWidth
+                                        lightAnchors.headerY = bounds.top / screenWidth
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Timer,
-                                    contentDescription = "Sleep timer",
-                                    tint = if (isTimerActive) colors.primary else Color.White.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                timerText?.let { label ->
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 2. Center View: 1:1 Large Rounded Artwork (or Synced Lyrics overlay)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .onGloballyPositioned { coordinates ->
-                                measureForLight(coordinates) { bounds, screenWidth ->
-                                    lightAnchors.moveCover(bounds.center.x / screenWidth, bounds.center.y / screenWidth)
-                                    lightAnchors.coverSize =
-                                        minOf(bounds.width * COVER_WIDTH_FRACTION, bounds.height).coerceAtLeast(1f) / screenWidth
-                                    lightAnchors.headerY = bounds.top / screenWidth
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (state.isLyricsViewOpen) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(0.92f)
-                                    .clip(DreaminShapes.xl)
-                            ) {
-                                SyncedLyricsView(
-                                    lyricsState = state.lyricsState,
-                                    progressFlow = progressFlow,
-                                    onSeek = onSeek,
-                                    onRetry = onRetryLyrics,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        } else {
                             // 3D Floating Artwork with Perspective Tilt, Dynamic Sheen & Breathing Aura
                             val auraClock = com.shyan.dreamin.ui.components.rememberPlaybackClock(
                                 isPlaying = state.playbackState is PlaybackState.Playing
@@ -1055,324 +1069,346 @@ fun NowPlayingScreen(
                                 }
                             }
                         }
-                    }
 
-                    // 3. Track Info Row (Song Title, Artist, 3-dots, Heart)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = (-24).dp)
-                            .onGloballyPositioned { coordinates ->
-                                measureForLight(coordinates) { bounds, screenWidth ->
-                                    lightAnchors.textY = bounds.top / screenWidth
+                        // 3. Track Info Row (Song Title, Artist, 3-dots, Heart)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = (-24).dp)
+                                .onGloballyPositioned { coordinates ->
+                                    measureForLight(coordinates) { bounds, screenWidth ->
+                                        lightAnchors.textY = bounds.top / screenWidth
+                                    }
+                                }
+                                .padding(bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = song?.displayTitle ?: "Nothing playing",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = song?.artist ?: "Dreamin",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable {
+                                        song?.artist?.let { onArtistClick(it) }
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            // Three dots circular frosted button
+                            var showOptionsMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(
+                                    onClick = { showOptionsMenu = true },
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.MoreVert,
+                                        contentDescription = "More options",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                SongOptionsMenu(
+                                    expanded = showOptionsMenu,
+                                    onDismiss = { showOptionsMenu = false },
+                                    actions = listOfNotNull(
+                                        SongMenuActions.addToPlaylist { showPlaylistPicker = true },
+                                        if (onUpdateSongArtwork != null && song != null) SongMenuActions.changePoster { showPosterPicker = true } else null,
+                                        SongMenuActions.soundSettings { showSoundSettingsSheet = true },
+                                        SongMenuActions.streamDetails { showAudioStreamDetailsSheet = true },
+                                        if (isLightAvailable) SongMenuActions.lightBackground(state.lightBackgroundEnabled, onToggleLightBackground) else null
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            // Heart Favorite circular frosted button with tactile spring animation
+                            val isFav = state.currentSongIsFavorite
+                            val favBgColor by animateColorAsState(
+                                targetValue = if (isFav) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f),
+                                animationSpec = DreaminMotion.smooth(),
+                                label = "fav_bg_color"
+                            )
+                            val favIconColor by animateColorAsState(
+                                targetValue = if (isFav) colors.primary else Color.White,
+                                animationSpec = DreaminMotion.smooth(),
+                                label = "fav_icon_color"
+                            )
+
+                            IconButton(
+                                onClick = triggerFavoriteWithAnim,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .graphicsLayer {
+                                        scaleX = heartPop.value
+                                        scaleY = heartPop.value
+                                    }
+                                    .clip(CircleShape)
+                                    .background(favBgColor)
+                            ) {
+                                AnimatedContent(
+                                    targetState = isFav,
+                                    transitionSpec = {
+                                        (scaleIn(DreaminMotion.smooth()) + fadeIn(tween(DreaminMotion.DurationShort)))
+                                            .togetherWith(scaleOut(tween(DreaminMotion.DurationInstant)) + fadeOut(tween(DreaminMotion.DurationInstant)))
+                                    },
+                                    label = "fav_icon_morph"
+                                ) { fav ->
+                                    Icon(
+                                        imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                        contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
+                                        tint = favIconColor,
+                                        modifier = Modifier.size(24.dp)
+                                    )
                                 }
                             }
-                            .padding(bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = song?.displayTitle ?: "Nothing playing",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = song?.artist ?: "Dreamin",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Color.White.copy(alpha = 0.65f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
-                                    song?.artist?.let { onArtistClick(it) }
-                                }
-                            )
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        // 4. Harmonic Acoustic Waveform Slider with live dancing ripple animation
+                        NowPlayingProgressSlider(
+                            progressFlow = progressFlow,
+                            songId = state.currentSong?.id.orEmpty(),
+                            isPlaying = state.playbackState is PlaybackState.Playing,
+                            onSeek = onSeek,
+                            activeColor = animatedDominant,
+                            secondaryColor = animatedSecondary
+                        )
 
-                        // Three dots circular frosted button
-                        var showOptionsMenu by remember { mutableStateOf(false) }
-                        Box {
+                        val isLoading = state.playbackState == PlaybackState.Loading
+                        val isPlaying = state.playbackState is PlaybackState.Playing
+                        val isError = state.playbackState is PlaybackState.Error
+
+                        // 6. Playback Controls Row (Skip Previous, Dynamic Play/Pause, Skip Next)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            // Skip Previous (Double Triangle)
                             IconButton(
-                                onClick = { showOptionsMenu = true },
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                onClick = { triggerPreviousAnimated() },
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.MoreVert,
-                                    contentDescription = "More options",
+                                    imageVector = Icons.Filled.SkipPrevious,
+                                    contentDescription = "Previous",
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(36.dp)
                                 )
                             }
 
-                            SongOptionsMenu(
-                                expanded = showOptionsMenu,
-                                onDismiss = { showOptionsMenu = false },
-                                actions = listOfNotNull(
-                                    SongMenuActions.addToPlaylist { showPlaylistPicker = true },
-                                    if (onUpdateSongArtwork != null && song != null) SongMenuActions.changePoster { showPosterPicker = true } else null,
-                                    SongMenuActions.soundSettings { showSoundSettingsSheet = true },
-                                    SongMenuActions.streamDetails { showAudioStreamDetailsSheet = true },
-                                    if (isLightAvailable) SongMenuActions.lightBackground(state.lightBackgroundEnabled, onToggleLightBackground) else null
-                                )
+                            // Dynamic Color Play / Pause Button with tactile spring & morph animation
+                            val playInteraction = remember { MutableInteractionSource() }
+                            val isPlayPressed by playInteraction.collectIsPressedAsState()
+                            val playScale by animateFloatAsState(
+                                targetValue = when {
+                                    isPlayPressed -> 0.94f
+                                    isLoading -> 0.95f
+                                    isPlaying -> 1.02f
+                                    else -> 1.0f
+                                },
+                                animationSpec = DreaminMotion.smooth(),
+                                label = "hero_play_scale"
                             )
+                            val playShadow by animateDpAsState(
+                                targetValue = if (isPlayPressed) 6.dp else 18.dp,
+                                animationSpec = DreaminMotion.smooth(),
+                                label = "hero_play_shadow"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .graphicsLayer {
+                                        scaleX = playScale
+                                        scaleY = playScale
+                                        shadowElevation = playShadow.toPx()
+                                        shape = CircleShape
+                                        clip = false
+                                    }
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(animatedDominant, animatedSecondary)
+                                        )
+                                    )
+                                    .clickable(
+                                        interactionSource = playInteraction,
+                                        indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.45f), radius = 36.dp),
+                                        onClick = onPlayPause
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(64.dp),
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        strokeWidth = 2.5.dp
+                                    )
+                                }
+                                if (isError) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = "Retry playback",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                } else {
+                                    AnimatedContent(
+                                        targetState = isPlaying || isLoading,
+                                        transitionSpec = {
+                                            (scaleIn(DreaminMotion.smooth()) + fadeIn(tween(DreaminMotion.DurationShort)))
+                                                .togetherWith(scaleOut(tween(DreaminMotion.DurationInstant)) + fadeOut(tween(DreaminMotion.DurationInstant)))
+                                        },
+                                        label = "play_pause_morph"
+                                    ) { playing ->
+                                        Icon(
+                                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                            contentDescription = if (playing) "Pause" else "Play",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(38.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Skip Next (Double Triangle)
+                            IconButton(
+                                onClick = { triggerNextAnimated() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SkipNext,
+                                    contentDescription = "Next",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        // Heart Favorite circular frosted button with tactile spring animation
-                        val isFav = state.currentSongIsFavorite
-                        val favBgColor by animateColorAsState(
-                            targetValue = if (isFav) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f),
-                            animationSpec = DreaminMotion.smooth(),
-                            label = "fav_bg_color"
-                        )
-                        val favIconColor by animateColorAsState(
-                            targetValue = if (isFav) colors.primary else Color.White,
-                            animationSpec = DreaminMotion.smooth(),
-                            label = "fav_icon_color"
-                        )
-
-                        IconButton(
-                            onClick = triggerFavoriteWithAnim,
+                        // 7. Bottom Action Bar (Queue Icon, Download Icon, Lyrics Icon)
+                        Row(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = heartPop.value
-                                    scaleY = heartPop.value
-                                }
-                                .clip(CircleShape)
-                                .background(favBgColor)
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AnimatedContent(
-                                targetState = isFav,
-                                transitionSpec = {
-                                    (scaleIn(DreaminMotion.smooth()) + fadeIn(tween(DreaminMotion.DurationShort)))
-                                        .togetherWith(scaleOut(tween(DreaminMotion.DurationInstant)) + fadeOut(tween(DreaminMotion.DurationInstant)))
+                            // Queue Button (Scrolls down to Queue Screen below)
+                            IconButton(
+                                onClick = {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            page = 1,
+                                            animationSpec = DreaminMotion.standard()
+                                        )
+                                    }
                                 },
-                                label = "fav_icon_morph"
-                            ) { fav ->
+                                modifier = Modifier.size(44.dp)
+                            ) {
                                 Icon(
-                                    imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                    contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
-                                    tint = favIconColor,
+                                    imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                                    contentDescription = "Queue",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            DownloadButton(
+                                isDownloaded = song != null && state.downloads.contains(song),
+                                isDownloading = song != null && song.id in state.downloadingSongIds,
+                                enabled = song != null,
+                                downloadedTint = colors.primary,
+                                onClick = { song?.let(onDownload) }
+                            )
+
+                            // Lyrics Button
+                            IconButton(
+                                onClick = onToggleLyrics,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FormatQuote,
+                                    contentDescription = "Lyrics",
+                                    tint = Color.White.copy(alpha = 0.85f),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
                     }
-
-                    // 4. Harmonic Acoustic Waveform Slider with live dancing ripple animation
-                    NowPlayingProgressSlider(
+                } else {
+                    // Queue Screen (Page 1 - visible directly below Now Playing upon scrolling)
+                    QueueScreen(
+                        state = state,
                         progressFlow = progressFlow,
-                        songId = state.currentSong?.id.orEmpty(),
-                        isPlaying = state.playbackState is PlaybackState.Playing,
-                        onSeek = onSeek,
-                        activeColor = animatedDominant,
-                        secondaryColor = animatedSecondary
+                        onSongClick = onSongSelect,
+                        onTogglePlayPause = onPlayPause,
+                        onRemoveFromQueue = onRemoveFromQueue,
+                        onRestoreToQueue = onRestoreToQueue,
+                        onReorderQueue = onReorderQueue,
+                        onClearUpcoming = onClearQueue,
+                        onToggleShuffle = onToggleShuffle,
+                        onToggleRepeat = onToggleRepeat,
+                        onToggleFavorite = onToggleFavorite,
+                        onAddToPlaylist = onAddSongToPlaylist,
+                        onPlayNext = onPlayNextFromQueue,
+                        onSaveQueueAsPlaylist = onSaveQueueAsPlaylist,
+                        onShowMessage = onShowMessage,
+                        onBack = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(
+                                    page = 0,
+                                    animationSpec = DreaminMotion.standard()
+                                )
+                            }
+                        },
+                        backHandlerEnabled = pagerState.currentPage == 1,
+                        modifier = Modifier.fillMaxSize(),
+                        backgroundColor = Color.Transparent
                     )
-
-                    val isLoading = state.playbackState == PlaybackState.Loading
-                    val isPlaying = state.playbackState is PlaybackState.Playing
-                    val isError = state.playbackState is PlaybackState.Error
-
-                    // 6. Playback Controls Row (Skip Previous, Dynamic Play/Pause, Skip Next)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        // Skip Previous (Double Triangle)
-                        IconButton(
-                            onClick = { triggerPreviousAnimated() },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SkipPrevious,
-                                contentDescription = "Previous",
-                                tint = Color.White,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-
-                        // Dynamic Color Play / Pause Button with tactile spring & morph animation
-                        val playInteraction = remember { MutableInteractionSource() }
-                        val isPlayPressed by playInteraction.collectIsPressedAsState()
-                        val playScale by animateFloatAsState(
-                            targetValue = when {
-                                isPlayPressed -> 0.94f
-                                isLoading -> 0.95f
-                                isPlaying -> 1.02f
-                                else -> 1.0f
-                            },
-                            animationSpec = DreaminMotion.smooth(),
-                            label = "hero_play_scale"
-                        )
-                        val playShadow by animateDpAsState(
-                            targetValue = if (isPlayPressed) 6.dp else 18.dp,
-                            animationSpec = DreaminMotion.smooth(),
-                            label = "hero_play_shadow"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(72.dp)
-                                .graphicsLayer {
-                                    scaleX = playScale
-                                    scaleY = playScale
-                                    shadowElevation = playShadow.toPx()
-                                    shape = CircleShape
-                                    clip = false
-                                }
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(animatedDominant, animatedSecondary)
-                                    )
-                                )
-                                .clickable(
-                                    interactionSource = playInteraction,
-                                    indication = ripple(bounded = false, color = Color.White.copy(alpha = 0.45f), radius = 36.dp),
-                                    onClick = onPlayPause
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(64.dp),
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    strokeWidth = 2.5.dp
-                                )
-                            }
-                            if (isError) {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = "Retry playback",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            } else {
-                                AnimatedContent(
-                                    targetState = isPlaying || isLoading,
-                                    transitionSpec = {
-                                        (scaleIn(DreaminMotion.smooth()) + fadeIn(tween(DreaminMotion.DurationShort)))
-                                            .togetherWith(scaleOut(tween(DreaminMotion.DurationInstant)) + fadeOut(tween(DreaminMotion.DurationInstant)))
-                                    },
-                                    label = "play_pause_morph"
-                                ) { playing ->
-                                    Icon(
-                                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = if (playing) "Pause" else "Play",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(38.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Skip Next (Double Triangle)
-                        IconButton(
-                            onClick = { triggerNextAnimated() },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SkipNext,
-                                contentDescription = "Next",
-                                tint = Color.White,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                    }
-
-                    // 7. Bottom Action Bar (Queue Icon, Download Icon, Lyrics Icon)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp, bottom = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        // Queue Button (Scrolls down to Queue Screen below)
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        page = 1,
-                                        animationSpec = DreaminMotion.standard()
-                                    )
-                                }
-                            },
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
-                                contentDescription = "Queue",
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-
-                        DownloadButton(
-                            isDownloaded = song != null && state.downloads.contains(song),
-                            isDownloading = song != null && song.id in state.downloadingSongIds,
-                            enabled = song != null,
-                            downloadedTint = colors.primary,
-                            onClick = { song?.let(onDownload) }
-                        )
-
-                        // Lyrics Button
-                        IconButton(
-                            onClick = onToggleLyrics,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.FormatQuote,
-                                contentDescription = "Lyrics",
-                                tint = if (state.isLyricsViewOpen) colors.primary else Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
                 }
-            } else {
-                // Queue Screen (Page 1 - visible directly below Now Playing upon scrolling)
-                QueueScreen(
-                    state = state,
-                    progressFlow = progressFlow,
-                    onSongClick = onSongSelect,
-                    onTogglePlayPause = onPlayPause,
-                    onRemoveFromQueue = onRemoveFromQueue,
-                    onRestoreToQueue = onRestoreToQueue,
-                    onReorderQueue = onReorderQueue,
-                    onClearUpcoming = onClearQueue,
-                    onToggleShuffle = onToggleShuffle,
-                    onToggleRepeat = onToggleRepeat,
-                    onToggleFavorite = onToggleFavorite,
-                    onAddToPlaylist = onAddSongToPlaylist,
-                    onPlayNext = onPlayNextFromQueue,
-                    onSaveQueueAsPlaylist = onSaveQueueAsPlaylist,
-                    onShowMessage = onShowMessage,
-                    onBack = {
-                        scope.launch {
-                            pagerState.animateScrollToPage(
-                                page = 0,
-                                animationSpec = DreaminMotion.standard()
-                            )
-                        }
-                    },
-                    backHandlerEnabled = pagerState.currentPage == 1,
-                    modifier = Modifier.fillMaxSize(),
-                    backgroundColor = Color.Transparent
-                )
             }
+        }
+
+        AnimatedVisibility(
+            visible = state.isLyricsViewOpen,
+            enter = fadeIn(tween(DreaminMotion.DurationLong)),
+            exit = fadeOut(tween(DreaminMotion.DurationMedium))
+        ) {
+            LyricsScreen(
+                song = song,
+                lyricsState = state.lyricsState,
+                browsing = lyricsBrowsing,
+                progressFlow = progressFlow,
+                playbackState = state.playbackState,
+                dominantColor = animatedDominant,
+                secondaryColor = animatedSecondary,
+                onSeek = onSeek,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onRetry = onRetryLyrics,
+                onClose = onToggleLyrics
+            )
+            BackHandler { onToggleLyrics() }
         }
     }
 

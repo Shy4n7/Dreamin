@@ -75,6 +75,9 @@ private const val HOME_LIGHT_PAUSED = 0.4f
 private const val PAUSED_SPEED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
+/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
+private const val ABOVE_THE_SCREEN = -0.3f
+
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
 @Stable
 class LightAnchors {
@@ -136,6 +139,12 @@ class AppLight internal constructor(context: Context) {
 
     /** From 0 to 1, how much Now Playing quiets the light behind lyrics and the queue. */
     internal var dim: () -> Float by mutableStateOf({ 0f })
+
+    /** From 0 to 1, how much the light makes way for the words of the lyrics. */
+    internal var reading: () -> Float by mutableStateOf({ 0f })
+
+    /** From 0 to 1, how far the middle of the glass has left the cover's place, because no cover is there to hide it. */
+    internal var glide: () -> Float by mutableStateOf({ 0f })
 
     private val shown = mutableStateListOf(*Array(LightPlace.entries.size) { false })
 
@@ -252,6 +261,7 @@ fun rememberAppLight(
             time = light.drift.toFloat(),
             softness = softness.value,
             dim = if (where == LightPlace.NowPlaying) light.dim().coerceIn(0f, 1f) else 0f,
+            reading = if (where == LightPlace.NowPlaying) light.reading().coerceIn(0f, 1f) else 0f,
             coverFrom = covers.from,
             coverTo = covers.to,
             coverMix = covers.mix.value,
@@ -260,7 +270,7 @@ fun rememberAppLight(
             dominant = dominant.value.toRgb(),
             secondary = secondary.value.toRgb(),
             coverX = anchors.coverX,
-            coverY = anchors.coverY,
+            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide()) else anchors.coverY,
             coverSize = anchors.coverSize,
             headerY = anchors.headerY,
             textY = anchors.textY,
