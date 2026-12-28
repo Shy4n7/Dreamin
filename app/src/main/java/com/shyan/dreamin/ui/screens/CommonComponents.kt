@@ -978,19 +978,22 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     )
 }
 
+/** The name in Home's greeting. It is optional, so saving an empty field takes it away again. */
 @Composable
 fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val colors = LocalDreaminColors.current
     var name by remember { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change name", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
+        title = { Text(if (currentName.isBlank()) "Add your name" else "Change name", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 placeholder = { Text("Your name", color = colors.onSurfaceVariant) },
-                supportingText = missingHint(if (name.isBlank()) "Your name can't be empty" else null),
+                supportingText = missingHint(
+                    if (name.isBlank() && currentName.isNotBlank()) "Save it empty to be greeted without a name" else null
+                ),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.primary,
@@ -1005,10 +1008,10 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
         },
         confirmButton = {
             TextButton(
-                onClick = { if (name.isNotBlank()) onSave(name) },
-                enabled = name.isNotBlank()
+                onClick = { onSave(name) },
+                enabled = name.trim() != currentName
             ) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = if (name.trim() != currentName) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f))
             }
         },
         dismissButton = {
@@ -1033,7 +1036,7 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 InfoFeatureRow(Icons.Outlined.SwipeRight, "Swipe right on a song", "Adds it to the end of your queue")
                 InfoFeatureRow(Icons.Outlined.TouchApp, "Long-press a song", "Quickly add it to a playlist")
-                InfoFeatureRow(Icons.Outlined.Person, "Long-press your name", "Change what the app calls you")
+                InfoFeatureRow(Icons.Outlined.Person, "Long-press the greeting", "Add a name, or change it")
                 InfoFeatureRow(Icons.Outlined.Favorite, "Double-tap artwork", "Instantly favourites the playing song")
                 InfoFeatureRow(Icons.Outlined.Timer, "Sleep timer", "In Now Playing — auto-pauses after set time")
                 InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
