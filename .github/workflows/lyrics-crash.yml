@@ -1,0 +1,39 @@
+name: Dreamin lyrics skip check (temporary)
+on:
+  push:
+    branches: [tmp/lyrics-crash-check]
+permissions:
+  contents: read
+concurrency: { group: 'lyrcrash-${{ github.sha }}' }
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - if: matrix.what == 'before'
+        run: |
+          git checkout ff4b018 -- app/src/main
+      - run: |
+          echo "## ${{ matrix.what }} against ff4b018: $(git diff --cached --stat ff4b018 -- app/src/main | tail -1)"
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ./skip.sh ${{ matrix.what }}
