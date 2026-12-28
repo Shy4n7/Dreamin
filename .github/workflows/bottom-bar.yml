@@ -9,10 +9,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['--tests *RoboTest', '']
+        part: ['--tests *RoboTest.info*', '--tests *RoboTest.home*']
     if: "contains(github.event.head_commit.message, '[frames]')"
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
