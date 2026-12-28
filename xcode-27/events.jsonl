@@ -1,0 +1,65 @@
+{"src": "page", "r": 1798497898420, "w": 1798497892264, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798497898582, "w": 1798497898301, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798497900548, "ev": "shot-safari"}
+{"src": "test", "w": 1798497966937, "ev": "shot-add"}
+{"src": "page", "r": 1798497988996, "w": 1798497954731, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798497989164, "ev": "install-FAILED"}
+{"src": "page", "r": 1798497989413, "w": 1798497970180, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798497989528, "ev": "shot-app"}
+{"src": "test", "w": 1798498024245, "ev": "lock-idle"}
+{"src": "test", "w": 1798498087900, "ev": "wake-idle"}
+{"src": "page", "r": 1798498091137, "w": 1798498065527, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498093292, "ev": "shot-idle"}
+{"src": "test", "w": 1798498102461, "ev": "unlock-idle"}
+{"src": "test", "w": 1798498102661, "ev": "unlocked-idle"}
+{"src": "test", "w": 1798498103079, "ev": "shot-playing"}
+{"src": "page", "r": 1798498104040, "w": 1798498077282, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498104065, "ev": "lock-plain"}
+{"src": "page", "r": 1798498117886, "w": 1798498116845, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498192598, "ev": "wake-plain"}
+{"src": "test", "w": 1798498194978, "ev": "shot-plain"}
+{"src": "test", "w": 1798498209018, "ev": "shot-plain-after-next"}
+{"src": "test", "w": 1798498212893, "ev": "unlock-plain"}
+{"src": "page", "r": 1798498227378, "w": 1798498227146, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798498227381, "w": 1798498227208, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498229918, "ev": "unlocked-plain"}
+{"src": "test", "w": 1798498230181, "ev": "away-plain"}
+{"src": "page", "r": 1798498232750, "w": 1798498232582, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498280318, "ev": "back-plain"}
+{"src": "page", "r": 1798498291302, "w": 1798498291185, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798498291547, "w": 1798498291344, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498334251, "ev": "lock-fx"}
+{"src": "page", "r": 1798498342750, "w": 1798498341059, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498410283, "ev": "wake-fx"}
+{"src": "test", "w": 1798498410814, "ev": "unlock-fx"}
+{"src": "test", "w": 1798498410824, "ev": "shot-fx"}
+{"src": "page", "r": 1798498411763, "w": 1798498399244, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498411765, "ev": "unlocked-fx"}
+{"src": "test", "w": 1798498411766, "ev": "away-fx"}
+{"src": "page", "r": 1798498411766, "w": 1798498409847, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498456659, "ev": "back-fx"}
+{"src": "page", "r": 1798498456838, "w": 1798498453912, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498456862, "ev": "server-down"}
+{"src": "page", "r": 1798498459692, "w": 1798498459178, "ev": "start-FAILED", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "err": "Error: not saved"}
+{"src": "page", "r": 1798498460346, "w": 1798498459940, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498461154, "w": 1798498460941, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498462177, "w": 1798498461941, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498463082, "w": 1798498462947, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498464026, "w": 1798498463971, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498465079, "w": 1798498464976, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "test", "w": 1798498465164, "ev": "lock-saved"}
+{"src": "page", "r": 1798498466242, "w": 1798498465987, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498467723, "w": 1798498466991, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498468390, "w": 1798498468008, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498469044, "w": 1798498469010, "ev": "tick", "mode": "saved", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798498469588, "w": 1798498469343, "ev": "visibility", "mode": "saved", "home": false, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null}
+{"src": "page", "r": 1798498470056, "w": 1798498470014, "ev": "tick", "mode": "saved", "home": false, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "test", "w": 1798498547346, "ev": "wake-saved"}
+{"src": "test", "w": 1798498552869, "ev": "shot-saved"}
+{"src": "test", "w": 1798498556180, "ev": "unlock-saved"}
+{"src": "test", "w": 1798498579292, "ev": "unlocked-saved"}
+{"src": "test", "w": 1798498579908, "ev": "server-up"}
+{"src": "page", "r": 1798498585426, "w": 1798498584846, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798498585465, "w": 1798498585050, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "page", "r": 1798498587642, "w": 1798498586704, "ev": "stop", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798498587840, "ev": "done"}
