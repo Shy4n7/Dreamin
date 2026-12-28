@@ -129,7 +129,7 @@ object AudioStreamResolver {
         // 1. Local Download / Prefetch Cache. Checked before the in-memory cache so a song that
         // was streamed earlier and downloaded since plays from the file, not the old stream URL.
         if (downloadRepo != null) {
-            val localPath = downloadRepo.getPrefetchedOrDownloadedPath(songId)
+            val localPath = downloadRepo.getPrefetchedOrDownloadedPath(song)
             if (!localPath.isNullOrBlank()) {
                 putCachedStreamUrl(songId, localPath)
                 return@withContext localPath

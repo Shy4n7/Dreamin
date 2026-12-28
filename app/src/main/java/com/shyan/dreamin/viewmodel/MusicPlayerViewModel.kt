@@ -1,6 +1,7 @@
 package com.shyan.dreamin.viewmodel
 
 import com.shyan.dreamin.data.model.primaryArtistOf
+import com.shyan.dreamin.util.isOffline
 import com.shyan.dreamin.util.logIgnored
 import android.app.Application
 import android.content.ComponentName
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -1009,7 +1011,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun downloadAllSongsInPlaylist(songs: List<Song>) {
         // A playlist can list the same song more than once; download each song once.
-        songs.distinctBy { it.id }.forEach { song ->
+        songs.distinctBy { it.id }.filterNot(_uiState.value.downloads::contains).forEach { song ->
             downloadSong(song)
         }
     }
@@ -1755,7 +1757,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             } catch (e: Exception) {
                 pendingPause = false
                 android.util.Log.e("MusicVM", "playSong failed: ${e.message}")
-                _uiState.update { it.copy(playbackState = PlaybackState.Error(e.message ?: "Failed to load song")) }
+                val message = if (getApplication<Application>().isOffline()) "You're offline, and this song isn't downloaded" else e.message
+                _uiState.update { it.copy(playbackState = PlaybackState.Error(message ?: "Failed to load song")) }
             }
         }
     }
@@ -1825,6 +1828,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update { it.copy(downloadedSongs = list) }
             }
         }
+        viewModelScope.launch {
+            downloadRepo.index.filterNotNull().collect { index -> _uiState.update { it.copy(downloads = index) } }
+        }
+        viewModelScope.launch { downloadRepo.learnMissingVersions() }
     }
 
     fun toggleLyricsView() {
@@ -1863,6 +1870,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun downloadSong(song: Song) {
+        if (_uiState.value.downloads.contains(song)) {
+            notify("Already downloaded")
+            return
+        }
         // Claim the id before launching, so two quick taps cannot both start a download.
         var claimed = false
         _uiState.update {
@@ -1880,7 +1891,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val cleanSong = song.copy(title = cleanTitle, artist = cleanArtist)
             try {
                 // Looked up under the original title, which still says which version it is.
-                val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url) }
+                val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url, original = song) }
                 if (result.isFailure) {
                     android.util.Log.e("MusicVM", "Download failed for ${song.title}")
                     notify("Couldn't download ${song.displayTitle}")
@@ -1898,7 +1909,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteDownload(songId: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            downloadRepo.deleteDownload(songId)
+            downloadRepo.deleteDownload(_uiState.value.downloads.resolvedId(songId))
         }
     }
 
@@ -2153,6 +2164,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     val skipEvents: kotlinx.coroutines.flow.SharedFlow<com.shyan.dreamin.data.queue.SkipEvent> = PlaybackQueueStore.skipEvents
 
+    private fun MediaController.skip(command: String) {
+        sendCustomCommand(androidx.media3.session.SessionCommand(command, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
+    }
+
     fun playNext() {
         val c = controller
         if (c == null) {
@@ -2160,7 +2175,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             connectToService()
             return
         }
-        c.seekToNext()
+        c.skip(MusicService.CUSTOM_COMMAND_NEXT)
     }
 
     fun playQueueRow(index: Int, songId: String) {
@@ -2184,7 +2199,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             connectToService()
             return
         }
-        c.seekToPrevious()
+        c.skip(MusicService.CUSTOM_COMMAND_PREVIOUS)
     }
 
     fun addToQueue(song: Song) {
