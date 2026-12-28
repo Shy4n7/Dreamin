@@ -44,6 +44,7 @@ class QueueController(
     private var preloadJob: Job? = null
     private var aheadJob: Job? = null
     private var downloadsJob: Job? = null
+    private var stallJob: Job? = null
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private var extendJob: Job? = null
     private var storeJob: Job? = null
@@ -89,6 +90,7 @@ class QueueController(
             preloadJob?.cancel()
             aheadJob?.cancel()
             syncPreload(delayMs = 0L)
+            watchOfflineStall()
         }
     }
 
@@ -127,7 +129,7 @@ class QueueController(
 
     fun release() {
         player.removeListener(this)
-        listOf(storeJob, advanceJob, preloadJob, aheadJob, downloadsJob, extendJob).forEach { it?.cancel() }
+        listOf(storeJob, advanceJob, preloadJob, aheadJob, stallJob, downloadsJob, extendJob).forEach { it?.cancel() }
         try {
             connectivity?.unregisterNetworkCallback(connectionCallback)
         } catch (_: IllegalArgumentException) {
@@ -172,7 +174,23 @@ class QueueController(
         AutoEndAction.ReplayCurrent, AutoEndAction.Stop -> false
     }
 
+    /**
+     * When the connection goes while a song still needs it, the player can wait a minute before it gives
+     * up. If a downloaded song is next, go there sooner.
+     */
+    private fun watchOfflineStall() {
+        stallJob?.cancel()
+        if (player.playbackState != Player.STATE_BUFFERING) return
+        stallJob = scope.launch {
+            delay(OFFLINE_STALL_MS)
+            if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady || !context.isOffline()) return@launch
+            val snapshot = store.state.value
+            if (nextSong(snapshot)?.let(::playsOffline) == true) perform(reachable(QueueTransitions.onUserNext(snapshot)))
+        }
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
+        watchOfflineStall()
         when (playbackState) {
             Player.STATE_ENDED -> {
                 consecutiveFailures = 0
@@ -515,6 +533,7 @@ class QueueController(
         const val PRELOAD_SETTLE_MS = 1_200L
         const val PRELOAD_TRIES = 5
         const val SONGS_AHEAD = 3
+        const val OFFLINE_STALL_MS = 6_000L
         const val COMFORTABLE_BUFFER_MS = 15_000L
         const val BUFFER_POLL_MS = 500L
         const val PRELOAD_RETRY_MS = 20_000L
