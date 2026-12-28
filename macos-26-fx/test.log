@@ -572,3 +572,16 @@ Test Suite 'Tests.xctest' failed at 2026-12-28 23:07:06.439.
 	 Executed 1 test, with 1 failure (0 unexpected) in 57.461 (57.475) seconds
 Test Suite 'All tests' failed at 2026-12-28 23:07:06.439.
 	 Executed 1 test, with 1 failure (0 unexpected) in 57.461 (57.479) seconds
+2026-12-28 23:09:22.724 xcodebuild[4202:18205] [MT] IDETestOperationsObserverDebug: 258.074 elapsed -- Testing started completed.
+2026-12-28 23:09:22.725 xcodebuild[4202:18205] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 23:09:22.725 xcodebuild[4202:18205] [MT] IDETestOperationsObserverDebug: 258.075 sec, +258.075 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Dreamin/Dreamin/dd/Logs/Test/Test-Check-2026.12.28_23-04-27-+0000.xcresult
+
+Failing tests:
+	WebAppTests.testWebApp()
+
+** TEST FAILED **
+
+Testing started
