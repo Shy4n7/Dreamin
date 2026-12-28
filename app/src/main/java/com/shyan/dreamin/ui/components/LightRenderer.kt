@@ -88,6 +88,7 @@ class LightRenderer(
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var texture: SurfaceTexture? = null
     private var failed = false
     private var announcedFirstFrame = false
     private var width = 0
@@ -213,6 +214,7 @@ class LightRenderer(
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, *priority, EGL14.EGL_NONE), 0
         )
         check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed" }
+        this.texture = texture
         surface = EGL14.eglCreateWindowSurface(display, configs[0], texture, intArrayOf(EGL14.EGL_NONE), 0)
         check(surface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
@@ -241,6 +243,7 @@ class LightRenderer(
         display = EGL14.EGL_NO_DISPLAY
         context = EGL14.EGL_NO_CONTEXT
         surface = EGL14.EGL_NO_SURFACE
+        texture = null
         uniforms.clear()
         uploadedCovers.fill(null)
         lightTexture[0] = 0
@@ -399,6 +402,9 @@ class LightRenderer(
         uploadCover(1, frame.coverTo)
         bendRays(frame)
         drawRays(shareOf(frame, startMs))
+        // When the app comes back from the background, the view gives its surface the full view size
+        // again without telling anyone. The light would then fill only a corner of it.
+        texture?.setDefaultBufferSize(width, height)
         drawScreen(frame)
         val isFinished = waitForGpu()
         pace.frameDrawn(startMs, SystemClock.uptimeMillis())

@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1290,7 +1291,7 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    // 7. Bottom Action Bar (Queue Icon, Center Pill with Speaker & Timer, Lyrics Icon)
+                    // 7. Bottom Action Bar (Queue Icon, Download Icon, Lyrics Icon)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1317,6 +1318,14 @@ fun NowPlayingScreen(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
+
+                        DownloadButton(
+                            isDownloaded = song != null && state.downloads.contains(song),
+                            isDownloading = song != null && song.id in state.downloadingSongIds,
+                            enabled = song != null,
+                            downloadedTint = colors.primary,
+                            onClick = { song?.let(onDownload) }
+                        )
 
                         // Lyrics Button
                         IconButton(
@@ -1424,6 +1433,38 @@ fun NowPlayingScreen(
  * 🎚️ Custom Point/Dot Slider for Sleep Timer with 5-minute interval points.
  * Matches design reference with inactive track, active track, contrasting dots, and vertical thumb bar.
  */
+/** Downloads the song that is playing, and shows whether it is on the phone already. */
+@Composable
+private fun DownloadButton(
+    isDownloaded: Boolean,
+    isDownloading: Boolean,
+    enabled: Boolean,
+    downloadedTint: Color,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
+        when {
+            isDownloaded -> Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = "Downloaded",
+                tint = downloadedTint,
+                modifier = Modifier.size(24.dp)
+            )
+            isDownloading -> CircularProgressIndicator(
+                modifier = Modifier.size(22.dp).semantics { contentDescription = "Downloading" },
+                color = Color.White.copy(alpha = 0.85f),
+                strokeWidth = 2.dp
+            )
+            else -> Icon(
+                imageVector = Icons.Outlined.Download,
+                contentDescription = "Download",
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun SleepTimerPointSlider(
     selectedMinutes: Int,
