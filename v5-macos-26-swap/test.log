@@ -562,3 +562,5 @@ MARK shot-added
     t =   105.45s                 Capturing element debug description
     t =   105.45s             Checking existence of `Icon (First Match)`
     t =   105.45s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
+    t =   171.50s             Checking existence of `Icon (First Match)` (retry 1)
+    t =   171.50s                 Requesting snapshot of accessibility hierarchy for app with pid 1460
