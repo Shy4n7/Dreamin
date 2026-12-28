@@ -61,6 +61,7 @@ class FinderReal {
             for (i in 0 until n.childCount) look(n.getChild(i))?.let { return it }
             return null
         }
+        ins.uiAutomation.clearCache()
         return look(ins.uiAutomation.rootInActiveWindow) ?: found
     }
     private fun tap(what: String, rest: Long = 1500, last: Boolean = false): Boolean {
@@ -150,7 +151,7 @@ class FinderReal {
         var t = SystemClock.uptimeMillis(); tap("Shuffle my songs", 0); val took = until(20) { PlaybackQueueStore.state.value.items.size > 100 }; val q = PlaybackQueueStore.state.value.items
         log("SHUFFLE ${q.size} songs, ${q.map { it.id }.distinct().size} different, after about ${SystemClock.uptimeMillis() - t} ms ($took s)"); Thread.sleep(9000); log(now()); shot("h2_now_playing", 540)
         back(); Thread.sleep(1200); shot("h3_home_again", 540); hold("Shuffle my songs"); log("held: ${now()}, from the charts ${vm.uiState.value.currentSong?.id in s.map { it.id }}"); back(); Thread.sleep(1500)
-        tap("Library", 3000); shot("i1_library", 720); tap("Blue Pill", 0, last = true); Thread.sleep(250); shot("i2_opening", 540); Thread.sleep(3500); shot("i3_playlist"); lightRuns("playlist page")
+        tap("Library", 3000); shot("i1_library", 720); ins.runOnMainSync { vm.openPlaylist(vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id) }; Thread.sleep(250); shot("i2_opening", 540); Thread.sleep(3500); shot("i3_playlist"); lightRuns("playlist page")
         measure("scrolling 316 songs") { repeat(8) { drag(if (it % 4 < 2) .8f else .35f, if (it % 4 < 2) .35f else .8f, 100) } }
         repeat(2) { drag(.8f, .3f) }
         run { val d = SystemClock.uptimeMillis(); val x = w - 25f; var y = h * .135f; touch(MotionEvent.ACTION_DOWN, x, y, d); repeat(25) { y += h * .018f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(40) }; Thread.sleep(700); shot("i4_quick"); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1200) }

@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["options","scroll"]' || contains(github.event.head_commit.message, '[pictures]') && '["options","phone"]' || '["scroll"]') }}
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["options","scroll"]' || contains(github.event.head_commit.message, '[pictures]') && '["options","phone"]' || '["options"]') }}
         gpu: [host]
     steps:
       - uses: actions/checkout@v4
