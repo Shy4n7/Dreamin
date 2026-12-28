@@ -49,7 +49,7 @@ class BarPictures {
         vm = ViewModelProvider(rule.activity)[MusicPlayerViewModel::class.java]
         ins.runOnMainSync { vm.saveUserName("Shyan") }
         for (i in 0 until 40) { run(480); songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(700) }
-        log("songs ${songs.size}: ${songs.joinToString { it.title }.take(900)}")
+        log("songs at ${SystemClock.uptimeMillis()} ${songs.size}: ${songs.joinToString { it.title }.take(900)}")
         run(1000); Thread.sleep(1000); run(300)
     }
 
@@ -77,6 +77,11 @@ class BarPictures {
         hold(.17f).also { shot("g_swipe_right_held", 720) }(); run(3000); Thread.sleep(1000)
         log("swipe right: $was -> ${vm.uiState.value.currentSong?.title}")
         val long = songs.indices.maxByOrNull { songs[it].displayTitle.length }!!; play(long); shot("h_long_title", 720)
+    }
+
+    @org.junit.Test
+    fun pages() {
+        start(); play(3)
         page("Library"); shot("i_library", 1080)
         val x = vm.uiState.value.currentSong
         ins.runOnMainSync { vm.createPlaylist("Night drive", null) }; run(1500); Thread.sleep(800)
@@ -84,12 +89,11 @@ class BarPictures {
         ins.runOnMainSync { songs.take(12).forEach { vm.addSongToPlaylist(id, it) } }; run(1500); Thread.sleep(1500); run(500)
         ins.runOnMainSync { vm.openPlaylist(id) }; run(1200); Thread.sleep(900); run(400); shot("j_playlist", 720)
         val d = SystemClock.uptimeMillis(); val h = rule.activity.window.decorView.height
-        repeat(4) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
+        repeat(3) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
         Thread.sleep(500); shot("k_playlist_end", 720)
-        page("Home"); log("home closes the playlist: ${vm.uiState.value.openPlaylistId == null}")
-        ins.runOnMainSync { rule.onNodeWithContentDescription("Recognize music") }
+        log("playlist done"); page("Home"); log("home closes the playlist: ${vm.uiState.value.openPlaylistId == null}")
         runCatching { val n = rule.onNodeWithContentDescription("Recognize music").fetchSemanticsNode().boundsInRoot.center; touchAt(n.x, n.y); run(1200); Thread.sleep(500); shot("l_recognize", 720); page("Library"); shot("m_library_from_recognize"); page("Home") }.onFailure { log("recognize: $it") }
-        repeat(6) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
+        repeat(5) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
         Thread.sleep(500); shot("n_home_end", 720); log("done $x")
     }
 

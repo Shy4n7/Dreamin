@@ -2,8 +2,8 @@ W=$1; A=app/build/outputs/apk
 case $W in speed) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
 adb shell wm size $SZ; adb shell wm density $DP
 S=1; [ $W = menu ] && S=0
-[ $W = home ] && adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
-[ $W = opening ] && adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
+[ $W = home ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
+[ $W = pages ] && { adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; adb shell cmd overlay list | grep navbar | sed 's/^/## /'; }
 sleep 5
 adb shell settings put global dreamin_quiet 1
 adb shell settings put global hide_error_dialogs 1
@@ -18,7 +18,7 @@ case $W in
   speed) for n in 1 2 3; do put base; t BarSpeed 200 "-e label before"; put .; t BarSpeed 200 "-e label after"; done;;
   menu) t ItemMenuTest 1200;;
   leak) t SongSwitchLeakTest;;
-  *) t BarPictures#$W 1500;;
+  *) t BarPictures#$W 900;;
 esac
 sleep 3; grep -v SHOT /tmp/live.log | sed 's/^/## /'; grep SHOT /tmp/live.log
 echo "## crash lines $(timeout 20 adb logcat -b crash -d | wc -l)"; timeout 20 adb logcat -b crash -d | head -40 | sed 's/^/## /'
