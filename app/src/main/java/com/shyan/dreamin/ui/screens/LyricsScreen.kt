@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -195,7 +196,8 @@ fun LyricsScreen(
         Header(title, song?.artist.orEmpty(), accent, onClose)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (page) {
-                is LyricsPage.Timed -> TimedLyrics(page.lines, title, browsing, progressFlow, accent, onSeek)
+                // Other lyrics start afresh. The line that slides out would look for its place in them, and they can be shorter.
+                is LyricsPage.Timed -> key(page) { TimedLyrics(page.lines, title, browsing, progressFlow, accent, onSeek) }
                 is LyricsPage.Untimed -> UntimedLyrics(page.lines)
                 LyricsPage.Loading -> TitleCard(title, "Looking for the lyrics") {
                     CircularProgressIndicator(Modifier.size(28.dp), color = accent, strokeWidth = 2.5.dp)
