@@ -317,4 +317,54 @@ class GlassLightDeviceTest {
         Thread.sleep(5_000); counts("Now Playing closed", vm)
         activity.finish()
     }
+
+    /** Samples every running thread while songs switch, to see where the time goes. */
+    @Test
+    fun i_profile() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs.first(), songs) }
+        Thread.sleep(8_000)
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((action, dt) in listOf(0 to 0L, 1 to 60L)) {
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, action, 309f, 2130f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true)
+        }
+        Thread.sleep(12_000)
+        fun cpu() = java.io.File("/proc/self/task").listFiles().orEmpty().mapNotNull { t ->
+            runCatching {
+                val stat = java.io.File(t, "stat").readText()
+                val rest = stat.substringAfterLast(") ").split(" ")
+                (stat.substringAfter("(").substringBeforeLast(")").replace(Regex("[0-9]+"), "#") + "/" + t.name) to rest[11].toLong() + rest[12].toLong()
+            }.getOrNull()
+        }.toMap()
+        fun phase(label: String, switching: Boolean) {
+            val before = cpu()
+            val tops = HashMap<String, Int>()
+            val end = android.os.SystemClock.uptimeMillis() + 13_000
+            var next = 0L
+            var samples = 0
+            while (android.os.SystemClock.uptimeMillis() < end) {
+                if (switching && android.os.SystemClock.uptimeMillis() > next) { next = android.os.SystemClock.uptimeMillis() + 2600; ins.runOnMainSync { vm.playNext() } }
+                for ((t, st) in Thread.getAllStackTraces()) {
+                    if (t.state != Thread.State.RUNNABLE || st.isEmpty() || t === Thread.currentThread()) continue
+                    if (st[0].methodName in listOf("nativePollOnce", "epollWait", "poll", "accept", "socketRead0", "recvfromBytes")) continue
+                    val own = st.firstOrNull { it.className.startsWith("com.shyan") }
+                    val key = t.name.replace(Regex("[0-9]+"), "#") + " | " + st[0].className.substringAfterLast('.') + "." + st[0].methodName + " < " + (own?.let { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber } ?: st.getOrNull(3)?.let { it.className.substringAfterLast('.') + "." + it.methodName })
+                    tops.merge(key, 1, Int::plus)
+                }
+                samples++
+                Thread.sleep(40)
+            }
+            val after = cpu()
+            Log.i("GLASS", "CPU $label (ticks of 10 ms in 13 s): " + after.map { (k, v) -> k.substringBeforeLast("/") to v - (before[k] ?: 0L) }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedByDescending { it.value }.take(22).joinToString { "${it.key}=${it.value}" })
+            tops.entries.sortedByDescending { it.value }.take(28).forEach { Log.i("GLASS", "TOP $label ${it.value}/$samples ${it.key}") }
+        }
+        phase("steady", false)
+        phase("switching", true)
+        activity.finish()
+    }
 }
