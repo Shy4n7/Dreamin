@@ -14,6 +14,8 @@ import kotlin.math.sqrt
 /** Each line starts to glide this much after the one above it. */
 private const val STAGGER_SECONDS = 0.035f
 private const val MOST_STAGGERED = 8
+/** A jump over more lines than this fades in instead. */
+private const val FARTHEST_GLIDE = 3
 private const val GLIDE_SPEED = 8.5f
 private const val GLIDE_DAMPING = 0.8f
 private const val LOOK_SPEED = 11f
@@ -121,7 +123,8 @@ internal class LinesGlide {
             range.forEach { if (it !in oldRange) motionOf(it).rest((it - newSung).toFloat()) }
             return false
         }
-        val common = range.firstOrNull { it in oldRange }
+        // Over many lines at once, the page would be empty while they pass by.
+        val common = if (abs(newSung.toLong() - oldSung) > FARTHEST_GLIDE) null else range.firstOrNull { it in oldRange }
         if (common == null) {
             range.forEach { line -> motionOf(line).let { it.rest((line - newSung).toFloat()); if (oldSung != Int.MIN_VALUE) it.appear(if (newSung > oldSung) jump else -jump) } }
             return oldSung != Int.MIN_VALUE
