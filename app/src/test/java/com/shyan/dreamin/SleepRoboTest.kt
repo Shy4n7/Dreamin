@@ -63,7 +63,13 @@ class SleepRoboTest {
         val out = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(all, 540, 540 * all.height / all.width, true).compress(Bitmap.CompressFormat.JPEG, 90, out)
         android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> println("SHOT $name %03d ".format(i) + part) }
     }
-    private fun holds(): Boolean { fun any(v: android.view.View): Boolean = v.keepScreenOn || (v is android.view.ViewGroup && (0 until v.childCount).any { any(v.getChildAt(it)) }); return any(rule.activity.window.decorView) }
+    private fun holding(v: android.view.View): Boolean {
+        if (v.keepScreenOn) return true
+        val group = v as? android.view.ViewGroup ?: return false
+        for (i in 0 until group.childCount) { if (holding(group.getChildAt(i))) return true }
+        return false
+    }
+    private fun holds(): Boolean = holding(rule.activity.window.decorView)
 
     @Test fun aNight() {
         start(); shot("s01_not_set"); assertFalse("no timer, no hold", holds())
