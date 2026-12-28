@@ -325,9 +325,13 @@ private fun LibraryPage(
     val downloads = state.downloadedSongs
     val favouritesOnPage = remember(favourites) { favourites.take(CARDS_ON_PAGE) }
     val downloadsOnPage = remember(downloads) { downloads.take(DOWNLOADS_ON_PAGE) }
+    val playlistRow = rememberLazyListState()
     val playColor by animateColorAsState(Color(state.dominantColor), DreaminMotion.ambient(), label = "library_play")
 
     LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+
+    // A row stays with the card it showed first, which would hide playlists that turn up in front of it.
+    LaunchedEffect(playlists.firstOrNull()?.id) { playlistRow.scrollToItem(0) }
 
     LazyColumn(
         state = listState,
@@ -352,6 +356,7 @@ private fun LibraryPage(
         }
         item(key = "playlists", contentType = "PlaylistCards") {
             LazyRow(
+                state = playlistRow,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 6.dp)
             ) {
@@ -364,7 +369,7 @@ private fun LibraryPage(
                         onPlay = { onPlayPlaylist(playlist.id) }
                     )
                 }
-                item(key = "new_playlist", contentType = "NewPlaylistCard") { NewPlaylistCard(onNewPlaylist) }
+                item(contentType = "NewPlaylistCard") { NewPlaylistCard(onNewPlaylist) }
             }
         }
 

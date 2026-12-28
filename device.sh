@@ -19,6 +19,7 @@ case $W in
   speed) for n in 1 2; do put base; t LibrarySpeed#library 260 "-e label before"; put .; t LibrarySpeed#library 260 "-e label after"; done;;
   menu) t ItemMenuTest 900; t SongSwitchLeakTest 400;;
   leak) t SongSwitchLeakTest;;
+  many|change) t LibraryReal#$W 400;;
   *) t LibraryPictures#$W 900;;
 esac
 sleep 3; grep -v SHOT /tmp/live.log | sed 's/^/## /'; grep SHOT /tmp/live.log

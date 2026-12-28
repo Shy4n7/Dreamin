@@ -89,34 +89,4 @@ class LibraryPictures {
         settle("e_library_again", 720)
         ins.runOnMainSync { vm.togglePlayPause() }; run(4500); Thread.sleep(900); settle("f_paused", 720)
     }
-
-    @org.junit.Test
-    fun many() {
-        start(); fillLibrary(songs, 9, 24, 7); play(2); page("Library"); settle("g_nine_playlists")
-        drag(.6f, .5f); settle("h_scrolled_a_little", 720)
-        drag(.8f, .3f); drag(.8f, .3f); settle("i_scrolled_to_the_end")
-        toTop(); tapText("All 9"); settle("j_all_playlists"); back(); settle("j_back", 540)
-        tapText("All 24"); settle("k_all_favourites"); drag(.8f, .4f); settle("k_all_favourites_scrolled", 540); back()
-        tapText("All 7"); settle("l_all_downloads"); back(); settle("m_after_back", 540)
-        val n = rule.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().firstOrNull()
-        n?.boundsInRoot?.center?.let { touchAt(it.x, it.y); settle("n_playlist_menu", 720) }
-        back(); tapText("Blue Pill"); settle("o_playlist_open", 720); back(); settle("p_back_from_playlist", 540)
-    }
-
-    /** The two pages while they change places, and a full list as it slides in. */
-    @org.junit.Test
-    fun change() {
-        start(); fillLibrary(songs, 3, 24, 7); play(4); toTop()
-        touchAt(w * .9f, barY()); for (f in 0 until 10) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(120); shot("q_to_library_%02d".format(f), 540) }
-        run(900); Thread.sleep(600)
-        tapFrames("All 24", "r_to_list")
-        ins.runOnMainSync { vm.toggleLightBackground() }; run(1500); back(); Thread.sleep(1000); settle("s_light_off", 720)
-        page("Home"); settle("t_home_light_off", 540)
-    }
-
-    private fun tapFrames(text: String, name: String) {
-        val c = rule.onAllNodesWithText(text).fetchSemanticsNodes().first().boundsInRoot.center
-        val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, c.x, c.y, d); Thread.sleep(50); touch(MotionEvent.ACTION_UP, c.x, c.y, d); Thread.sleep(250)
-        for (f in 0 until 16) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(120); if (f % 3 == 2) shot("${name}_%02d".format(f), 540) }
-    }
 }
