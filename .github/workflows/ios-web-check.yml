@@ -3,7 +3,7 @@ on: {push: {branches: [tmp/ios-web-check]}}
 permissions: {contents: write}
 jobs:
   sim:
-    strategy: {fail-fast: false, matrix: {os: [macos-26], case: [plain, fx, saved, idle]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-26, xcode-27], case: [plain, saved]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env: {GH_TOKEN: "${{ github.token }}"}

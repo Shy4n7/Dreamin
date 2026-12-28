@@ -37,21 +37,29 @@ final class WebAppTests: XCTestCase {
         safari.launch(); sleep(3)
         for b in ["Continue", "Not Now", "Close"] { _ = tap(safari, b, 1) }
         safari.open(URL(string: "http://localhost:8123/")!); sleep(8); mark("shot-safari"); sleep(2)
-        if !safari.buttons["ShareButton"].exists && !safari.buttons["Share"].exists {
-            _ = tap(safari, "MoreMenuButton", 2) || tap(safari, "More", 2) || tap(safari, "Page Menu", 2); sleep(2) }
-        guard tap(safari, "ShareButton", 3) || tap(safari, "Share", 3) else { print(safari.debugDescription); return false }
-        sleep(3)
-        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Add to Home Screen'")).firstMatch
+        let any = { (q: XCUIApplication, f: String) in q.descendants(matching: .any).matching(NSPredicate(format: f)).firstMatch }
+        let share = any(safari, "identifier == 'ShareButton' OR label == 'Share'")
+        for k in 0..<4 where !share.exists {
+            let more = safari.buttons["MoreMenuButton"]
+            if more.exists { k == 2 ? more.press(forDuration: 1.0) : more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            _ = share.waitForExistence(timeout: 5); mark("shot-menu\(k)"); sleep(2)
+        }
+        guard share.exists else { print("NOSHARE\n" + safari.debugDescription); return false }
+        share.tap(); sleep(3); mark("shot-share"); sleep(2)
+        let add = any(safari, "label CONTAINS[c] 'Add to Home Screen'")
         for _ in 0..<6 where !(add.exists && add.isHittable) {
-            if safari.buttons["View More"].exists { safari.buttons["View More"].tap() } else { safari.swipeUp() }; sleep(1) }
-        guard add.exists else { print(safari.debugDescription); return false }
-        add.tap(); sleep(4); mark("shot-add"); sleep(2)
-        guard tap(safari, "Add", 5) || tap(board, "Add", 3) else { print(safari.debugDescription); return false }
-        sleep(4); XCUIDevice.shared.press(.home); sleep(2)
-        let icon = board.icons["DreaminTest"]
-        for _ in 0..<4 where !(icon.exists && icon.isHittable) { board.swipeLeft(); sleep(1) }
-        guard icon.exists else { print(board.debugDescription); return false }
-        icon.tap(); sleep(6); return true
+            let more = any(safari, "label == 'View More' OR label == 'More'")
+            if more.exists && more.isHittable { more.tap() } else { safari.swipeUp() }; sleep(1) }
+        guard add.exists else { print("NOADD\n" + safari.debugDescription); return false }
+        add.tap(); sleep(4); mark("shot-add"); print("ADDSHEET\n" + safari.debugDescription); sleep(2)
+        let ok = any(safari, "label == 'Add' AND elementType == 9")
+        guard ok.waitForExistence(timeout: 5) else { print("NOBTN"); return false }
+        ok.tap(); sleep(8); mark("shot-added"); sleep(2)
+        XCUIDevice.shared.press(.home); sleep(3); XCUIDevice.shared.press(.home); sleep(2)
+        let icon = board.icons.matching(NSPredicate(format: "label BEGINSWITH 'Dreamin'")).firstMatch
+        for k in 0..<5 { if icon.waitForExistence(timeout: 3) && icon.isHittable { break }; mark("shot-page\(k)"); sleep(2); board.swipeLeft(); sleep(1) }
+        guard icon.exists else { print("NOICON\n" + board.debugDescription); return false }
+        icon.tap(); sleep(8); mark("shot-home-app"); sleep(2); return true
     }
     func testWebApp() {
         mark("test-started")
@@ -60,7 +68,7 @@ final class WebAppTests: XCTestCase {
             mark("installed")
             app = XCUIApplication(bundleIdentifier: "com.apple.webapp")
             if app.state != .runningForeground { print("webapp state \(app.state.rawValue)") }
-        } else { mark("install-FAILED"); app = safari; safari.activate(); sleep(3) }
+        } else { mark("install-FAILED"); XCTFail("not on the Home Screen"); sleep(3); return }
         mark("shot-app"); sleep(3)
         switch ProcessInfo.processInfo.environment["CASE"] ?? "plain" {
         case "idle": play("Timer only"); locked("idle", 45)
