@@ -37,6 +37,6 @@ let fps=0;const gl=$('c').getContext('webgl');if(gl){const sh=(t,s)=>{const o=gl
 gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
 gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform float t;void main(){vec2 u=gl_FragCoord.xy/540.;vec2 p=u*5.;float c=0.;for(int k=0;k<4;k++){float f=float(k);p+=vec2(sin(p.y*1.3+t*.35+f),cos(p.x*1.1-t*.28+f*1.7))*.55;c+=.028/abs(sin(p.x+p.y*.6+f)+.02);}vec3 col=mix(vec3(.05,.04,.12),vec3(.18,.09,.30),u.y)+min(c,1.2)*vec3(.55,.42,.85);gl_FragColor=vec4(col,1.);}`));
 gl.linkProgram(p);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(p,'a'),2,gl.FLOAT,false,0,0);const T=gl.getUniformLocation(p,'t');
-(function d(n){gl.uniform1f(T,n/1000);gl.drawArrays(gl.TRIANGLES,0,3);frames++;if(n-last>1000){fps=Math.round(frames*1000/(n-last));frames=0;last=n}requestAnimationFrame(d)})(0)}
+(function d(n){gl.uniform1f(T,n/1000);gl.drawArrays(gl.TRIANGLES,0,3);frames++;if(n-last>1000){fps=Math.round(frames*1000/(n-last));frames=0;last=n}if(/light/.test(location.search))requestAnimationFrame(d);else if(frames<2)requestAnimationFrame(d)})(0)}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(()=>log('sw-ok'),e=>log('sw-FAILED',{err:String(e)}));log('loaded',{ua:navigator.userAgent,secure:isSecureContext});
 </script></html>

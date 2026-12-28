@@ -18,6 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: ./run.sh v4-${{ matrix.os }}-${{ matrix.case }} ${{ matrix.case }}
+      - run: ./run.sh v5-${{ matrix.os }}-${{ matrix.case }} ${{ matrix.case }}
       - if: always()
-        run: ./push.sh v4-${{ matrix.os }}-${{ matrix.case }}
+        run: ./push.sh v5-${{ matrix.os }}-${{ matrix.case }}

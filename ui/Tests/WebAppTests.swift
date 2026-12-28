@@ -34,9 +34,9 @@ final class WebAppTests: XCTestCase {
         mark("away-\(name)"); XCUIDevice.shared.press(.home); sleep(secs); app.activate(); sleep(3); mark("back-\(name)")
     }
     func install() -> Bool {
-        safari.activate(); sleep(5)
+        safari.launch(); sleep(6)
         for b in ["Continue", "Not Now", "Close"] { _ = tap(safari, b, 2) }
-        safari.open(URL(string: "http://localhost:8123/")!); sleep(8); mark("shot-safari"); sleep(2)
+        mark("open-page"); sleep(12); mark("shot-safari"); sleep(2)
         let any = { (q: XCUIApplication, f: String) in q.descendants(matching: .any).matching(NSPredicate(format: f)).firstMatch }
         let share = any(safari, "identifier == 'ShareButton' OR label == 'Share'")
         for k in 0..<4 where !share.exists {
