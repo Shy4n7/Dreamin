@@ -632,3 +632,24 @@ MARK unlock-swap
     t =   332.66s         Open com.apple.webapp
     t =   332.72s             Activate com.apple.webapp
     t =   333.82s                 Wait for com.apple.webapp to idle
+MARK unlocked-swap
+    t =   342.17s         Waiting 8.0s for Any (First Match) to exist
+    t =   343.21s             Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   343.22s                 Checking existence of `Any (First Match)`
+    t =   344.04s         Find the Any (First Match)
+    t =   344.13s         Tap "Stop all" Button
+    t =   344.13s             Wait for com.apple.webapp to idle
+    t =   344.14s             Find the "Stop all" Button
+    t =   344.18s             Check for interrupting elements affecting "Stop all" Button
+    t =   344.38s             Synthesize event
+    t =   344.70s             Wait for com.apple.webapp to idle
+MARK done
+    t =   347.03s Tear Down
+    t =   347.40s         Checking for crash reports corresponding to unexpected termination of com.apple.mobilesafari
+Test Case '-[Tests.WebAppTests testWebApp]' passed (367.425 seconds).
+Test Suite 'WebAppTests' failed at 2026-12-28 23:36:21.289.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 420.898 (421.070) seconds
+Test Suite 'Tests.xctest' failed at 2026-12-28 23:36:21.292.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 420.898 (421.074) seconds
+Test Suite 'All tests' failed at 2026-12-28 23:36:21.293.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 420.898 (421.078) seconds

@@ -106,3 +106,19 @@
 {"src": "page", "r": 1798500950939, "w": 1798500950932, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 26.7, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798500951948, "w": 1798500951936, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 27.7, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798500952951, "w": 1798500952938, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 28.7, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798500953960, "w": 1798500953943, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 29.7, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798500954491, "w": 1798500954317, "ev": "audio-pause", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798500954492, "w": 1798500954415, "ev": "audio-waiting", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798500954492, "w": 1798500954320, "ev": "ended", "mode": "swap", "home": true, "vis": "visible", "song": "two", "pos": 30, "paused": true, "ctx": null}
+{"src": "server", "w": 1798500954497, "ev": "song-request", "path": "/three.m4a?m=swap&t=1798500954321", "range": "bytes=0-1", "down": false}
+{"src": "server", "w": 1798500954631, "ev": "song-request", "path": "/three.m4a?m=swap&t=1798500954321", "range": "bytes=0-630002", "down": false}
+{"src": "page", "r": 1798500954959, "w": 1798500954948, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 0, "paused": false, "ctx": null, "level": null}
+{"src": "server", "w": 1798500955403, "ev": "song-request", "path": "/three.m4a?m=swap&t=1798500954321", "range": "bytes=408429-630002", "down": false}
+{"src": "page", "r": 1798500955484, "w": 1798500955455, "ev": "audio-playing", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798500955484, "w": 1798500955455, "ev": "next-ok", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 0, "paused": false, "ctx": null}
+{"src": "test", "w": 1798500955716, "ev": "unlocked-swap"}
+{"src": "page", "r": 1798500955956, "w": 1798500955950, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 0.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798500956960, "w": 1798500956954, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 1.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798500958014, "w": 1798500957958, "ev": "tick", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 2.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798500958610, "w": 1798500958408, "ev": "stop", "mode": "swap", "home": true, "vis": "visible", "song": "three", "pos": 2.9, "paused": false, "ctx": null}
+{"src": "test", "w": 1798500958612, "ev": "done"}
