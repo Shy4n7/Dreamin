@@ -560,3 +560,15 @@ Test Suite 'WebAppTests' started at 2026-12-28 23:06:08.964.
 Test Case '-[Tests.WebAppTests testWebApp]' started.
     t =     0.00s Start Test at 2026-12-28 23:06:08.968
     t =     2.00s Set Up
+MARK test-started
+    t =     8.73s Open com.apple.mobilesafari
+    t =     8.73s     Launch com.apple.mobilesafari
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:37: error: -[Tests.WebAppTests testWebApp] : Failed to launch com.apple.mobilesafari: Timed out attempting to launch app.
+    t =    46.99s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' failed (57.461 seconds).
+Test Suite 'WebAppTests' failed at 2026-12-28 23:07:06.435.
+	 Executed 1 test, with 1 failure (0 unexpected) in 57.461 (57.471) seconds
+Test Suite 'Tests.xctest' failed at 2026-12-28 23:07:06.439.
+	 Executed 1 test, with 1 failure (0 unexpected) in 57.461 (57.475) seconds
+Test Suite 'All tests' failed at 2026-12-28 23:07:06.439.
+	 Executed 1 test, with 1 failure (0 unexpected) in 57.461 (57.479) seconds
