@@ -206,6 +206,7 @@ data class PlayerUiState(
     val dominantColor: Int = 0xFF6C5CE7.toInt(),
     val secondaryColor: Int = 0xFF8E44AD.toInt(),
     val accentColor: Int = 0xFF00CEC9.toInt(),
+    val lightBackgroundEnabled: Boolean = true,
     val recommendationSeedTitle: String? = null,
     val isLoadingChart: Boolean = true,
     val userName: String? = null,  // null = DataStore not yet loaded; "" = first launch

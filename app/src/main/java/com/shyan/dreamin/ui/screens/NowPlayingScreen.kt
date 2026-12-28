@@ -51,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.window.Dialog
@@ -69,6 +70,8 @@ import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.AudioStreamDetailsSheet
 import com.shyan.dreamin.ui.components.SoundSettingsSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
+import com.shyan.dreamin.ui.components.LightAnchors
+import com.shyan.dreamin.ui.components.LightBackground
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.ui.components.sharedArtwork
@@ -98,6 +101,9 @@ private const val SKIP_RETURN_FRACTION = 0.9f
 private const val SEEK_SETTLE_TIMEOUT_MS = 2_000L
 private const val SKIP_ARTWORK_WAIT_MS = 220L
 private const val SHEET_PULLED_THRESHOLD_PX = 0.5f
+private const val COVER_WIDTH_FRACTION = 0.92f
+/** How far the cover has to be dragged to push the light by one unit. */
+private val LIGHT_TILT_DISTANCE = 110.dp
 
 /** The cover shown on the Now Playing card: the song it belongs to and its image. */
 private data class ArtworkFrame(val songId: String?, val url: String?)
@@ -401,6 +407,7 @@ fun NowPlayingScreen(
     skipEvents: kotlinx.coroutines.flow.Flow<com.shyan.dreamin.data.queue.SkipEvent> = kotlinx.coroutines.flow.emptyFlow(),
     onShowMessage: (com.shyan.dreamin.viewmodel.UiMessage) -> Unit = {},
     onSheetPulledChange: (Boolean) -> Unit = {},
+    onToggleLightBackground: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val pagerState = rememberPagerState(pageCount = { 2 })
@@ -615,23 +622,62 @@ fun NowPlayingScreen(
         }
     }
 
+    // Where the cover and the title are, so the light can start at the cover and stay quiet behind
+    // text. Measured only while Now Playing is at rest, not while the queue is being pulled up.
+    val lightAnchors = remember { LightAnchors() }
+    val screenCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val measureForLight: (LayoutCoordinates, (androidx.compose.ui.geometry.Rect, Float) -> Unit) -> Unit =
+        remember(pagerState) {
+            { coordinates, onMeasured ->
+                val screen = screenCoordinates[0]
+                val atRest = pagerState.currentPage == 0 && pagerState.currentPageOffsetFraction == 0f
+                if (screen != null && screen.isAttached && coordinates.isAttached && screen.size.width > 0 && atRest) {
+                    onMeasured(screen.localBoundingBoxOf(coordinates, clipBounds = false), screen.size.width.toFloat())
+                }
+            }
+        }
+    // Phones without the needed graphics support fall back to the mesh.
+    var isLightAvailable by remember { mutableStateOf(true) }
+    val lyricsDim = animateFloatAsState(
+        targetValue = if (state.isLyricsViewOpen) 1f else 0f,
+        animationSpec = tween(DreaminMotion.DurationLong),
+        label = "lyrics_light_dim"
+    )
+    val lightTiltPx = with(motionDensity) { LIGHT_TILT_DISTANCE.toPx() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onGloballyPositioned { screenCoordinates[0] = it }
             .graphicsLayer {
                 translationY = swipeOffsetY.value.coerceAtLeast(0f)
             }
             .background(colors.background)
     ) {
-        // 🌌 Full-screen Animated Liquid Mesh Gradient Background spanning both pages
-        FluidMeshGradientBackground(
-            dominantColor = Color(state.dominantColor),
-            secondaryColor = Color(state.secondaryColor),
-            accentColor = Color(state.accentColor),
-            backgroundColor = colors.background,
-            isPlaying = state.playbackState is PlaybackState.Playing,
-            isHeaderMode = false
-        )
+        // 🌌 Full-screen animated background spanning both pages: glass light, or the liquid mesh
+        if (state.lightBackgroundEnabled && isLightAvailable) {
+            LightBackground(
+                songId = song?.id,
+                artworkUrl = song?.displayArtworkUrl,
+                dominantColor = Color(state.dominantColor),
+                secondaryColor = Color(state.secondaryColor),
+                backgroundColor = colors.background,
+                isPlaying = state.playbackState is PlaybackState.Playing,
+                anchors = lightAnchors,
+                tilt = { artworkOffsetX.value / lightTiltPx },
+                dim = { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) },
+                onUnavailable = { isLightAvailable = false }
+            )
+        } else {
+            FluidMeshGradientBackground(
+                dominantColor = Color(state.dominantColor),
+                secondaryColor = Color(state.secondaryColor),
+                accentColor = Color(state.accentColor),
+                backgroundColor = colors.background,
+                isPlaying = state.playbackState is PlaybackState.Playing,
+                isHeaderMode = false
+            )
+        }
 
         // 🌑 Smooth Non-Aggressive Queue Dimming Scrim Layer
         // Gently dims the background brightness as the user navigates towards the Queue screen.
@@ -788,7 +834,16 @@ fun NowPlayingScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coordinates ->
+                                measureForLight(coordinates) { bounds, screenWidth ->
+                                    lightAnchors.coverX = bounds.center.x / screenWidth
+                                    lightAnchors.coverY = bounds.center.y / screenWidth
+                                    lightAnchors.coverSize =
+                                        minOf(bounds.width * COVER_WIDTH_FRACTION, bounds.height).coerceAtLeast(1f) / screenWidth
+                                    lightAnchors.headerY = bounds.top / screenWidth
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (state.isLyricsViewOpen) {
@@ -817,7 +872,7 @@ fun NowPlayingScreen(
                             Box(
                                 modifier = Modifier
                                     .sharedArtwork(song?.id)
-                                    .fillMaxWidth(0.92f)
+                                    .fillMaxWidth(COVER_WIDTH_FRACTION)
                                     .aspectRatio(1f),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1064,6 +1119,11 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .offset(y = (-24).dp)
+                            .onGloballyPositioned { coordinates ->
+                                measureForLight(coordinates) { bounds, screenWidth ->
+                                    lightAnchors.textY = bounds.top / screenWidth
+                                }
+                            }
                             .padding(bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1116,7 +1176,8 @@ fun NowPlayingScreen(
                                     SongMenuActions.addToPlaylist { showPlaylistPicker = true },
                                     if (onUpdateSongArtwork != null && song != null) SongMenuActions.changePoster { showPosterPicker = true } else null,
                                     SongMenuActions.soundSettings { showSoundSettingsSheet = true },
-                                    SongMenuActions.streamDetails { showAudioStreamDetailsSheet = true }
+                                    SongMenuActions.streamDetails { showAudioStreamDetailsSheet = true },
+                                    if (isLightAvailable) SongMenuActions.lightBackground(state.lightBackgroundEnabled, onToggleLightBackground) else null
                                 )
                             )
                         }

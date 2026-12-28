@@ -3,6 +3,7 @@ package com.shyan.dreamin.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -28,6 +29,7 @@ class UserPreferencesDataStore(private val context: Context) {
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val RECENT_SEARCHES_KEY = stringPreferencesKey("recent_searches")
         private const val MAX_RECENT_SEARCHES = 8
+        private val LIGHT_BACKGROUND_KEY = booleanPreferencesKey("light_background")
         private val LAST_SONG_ID_KEY = stringPreferencesKey("last_song_id")
         private val LAST_SONG_TITLE_KEY = stringPreferencesKey("last_song_title")
         private val LAST_SONG_ARTIST_KEY = stringPreferencesKey("last_song_artist")
@@ -50,6 +52,16 @@ class UserPreferencesDataStore(private val context: Context) {
 
     suspend fun saveUserName(name: String) {
         context.dataStore.edit { prefs -> prefs[USER_NAME_KEY] = name }
+    }
+
+    /** Whether Now Playing shows the glass light background instead of the colour mesh. On by default. */
+    val lightBackground: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[LIGHT_BACKGROUND_KEY] ?: true
+    }
+
+    /** Remembers the choice made in the Now Playing menu. */
+    suspend fun saveLightBackground(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[LIGHT_BACKGROUND_KEY] = enabled }
     }
 
     val recentSearches: Flow<List<String>> = context.dataStore.data.map { prefs ->

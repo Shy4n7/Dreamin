@@ -676,6 +676,7 @@ private fun MainAppScaffold(
                 skipEvents           = vm.skipEvents,
                 onShowMessage        = vm::showMessage,
                 onSheetPulledChange  = { pulled -> isNowPlayingPulled = pulled },
+                onToggleLightBackground = vm::toggleLightBackground,
                 onBack               = onCloseNowPlaying
             )
             }

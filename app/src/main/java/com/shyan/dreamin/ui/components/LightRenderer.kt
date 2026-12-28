@@ -1,0 +1,424 @@
+package com.shyan.dreamin.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** GLSL sources used by [LightRenderer]. */
+class LightShaders(val rayVert: String, val rayFrag: String, val screenVert: String, val screenFrag: String)
+
+/**
+ * Everything one frame of light depends on. Lengths are in screen widths from the top left corner,
+ * and colours are RGB in 0..1.
+ */
+class LightFrame(
+    val time: Float,
+    val softness: Float,
+    val dim: Float,
+    val tilt: Float,
+    val coverFrom: Bitmap,
+    val coverTo: Bitmap,
+    val coverMix: Float,
+    val glass: FloatArray,
+    val background: FloatArray,
+    val dominant: FloatArray,
+    val secondary: FloatArray,
+    val coverX: Float,
+    val coverY: Float,
+    val coverSize: Float,
+    val headerY: Float,
+    val textY: Float
+)
+
+/**
+ * Draws the light behind Now Playing on its own thread: a sheet of rays bends through a moving glass
+ * surface, and wherever the rays fold over each other they add up to a bright line.
+ *
+ * Nothing runs between calls to [submit], so a paused screen costs nothing. If the phone cannot
+ * draw it, [onFailure] is called once on the main thread and the caller shows another background.
+ */
+class LightRenderer(
+    private val shaders: LightShaders,
+    private val onFirstFrame: () -> Unit,
+    private val onFailure: () -> Unit
+) {
+    private val thread = HandlerThread("DreaminLight").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val drawScheduled = AtomicBoolean(false)
+
+    @Volatile
+    private var latest: LightFrame? = null
+
+    @Volatile
+    private var lastDrawMs = 0L
+
+    // Everything below is only touched on the render thread.
+    private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
+    private var context: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var failed = false
+    private var announcedFirstFrame = false
+    private var width = 0
+    private var height = 0
+
+    private var rayProgram = 0
+    private var screenProgram = 0
+    private val uniforms = HashMap<String, Int>()
+    private var gridVao = 0
+    private var quadVao = 0
+    private val coverTextures = IntArray(2)
+    private val uploadedCovers = arrayOfNulls<Bitmap>(2)
+    private var lightFormat = GLES30.GL_RGBA16F
+    private var lightWidth = 0
+    private var lightHeight = 0
+    private val lightTexture = IntArray(1)
+    private val lightFramebuffer = IntArray(1)
+
+    private val drawTask = Runnable {
+        drawScheduled.set(false)
+        guarded { draw() }
+    }
+
+    /** Shows [frame] as soon as possible. Frames that arrive faster than they can be drawn are skipped. */
+    fun submit(frame: LightFrame) {
+        latest = frame
+        scheduleDraw()
+    }
+
+    /** Starts drawing into [texture]. */
+    fun surfaceAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+        handler.post {
+            guarded {
+                this.width = width
+                this.height = height
+                startGl(texture)
+                scheduleDraw()
+            }
+        }
+    }
+
+    /** Follows a size change of the current surface. */
+    fun surfaceResized(width: Int, height: Int) {
+        handler.post {
+            guarded {
+                if (surface != EGL14.EGL_NO_SURFACE && (width != this.width || height != this.height)) {
+                    this.width = width
+                    this.height = height
+                    createLightBuffer()
+                    scheduleDraw()
+                }
+            }
+        }
+    }
+
+    /** Stops drawing, then releases [texture]. Returns false when the caller has to release it instead. */
+    fun surfaceDestroyed(texture: SurfaceTexture): Boolean = handler.post {
+        stopGl()
+        texture.release()
+    }
+
+    /** Ends the render thread. The renderer cannot be used afterwards. */
+    fun release() {
+        handler.post { stopGl() }
+        thread.quitSafely()
+    }
+
+    private fun scheduleDraw() {
+        if (!drawScheduled.compareAndSet(false, true)) return
+        // 60 frames a second is plenty for slow light, also on a 120 Hz screen.
+        val wait = (lastDrawMs + MIN_FRAME_MS - SystemClock.uptimeMillis()).coerceIn(0L, MIN_FRAME_MS)
+        handler.postDelayed(drawTask, wait)
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        if (failed) return
+        try {
+            block()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Light background is not available on this phone", e)
+            failed = true
+            stopGl()
+            mainHandler.post(onFailure)
+        }
+    }
+
+    private fun startGl(texture: SurfaceTexture) {
+        display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        val version = IntArray(2)
+        check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed" }
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val count = IntArray(1)
+        val configAttributes = intArrayOf(
+            EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_NONE
+        )
+        check(EGL14.eglChooseConfig(display, configAttributes, 0, configs, 0, 1, count, 0) && count[0] > 0) {
+            "No OpenGL ES 3 config"
+        }
+        context = EGL14.eglCreateContext(
+            display, configs[0], EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0
+        )
+        check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed" }
+        surface = EGL14.eglCreateWindowSurface(display, configs[0], texture, intArrayOf(EGL14.EGL_NONE), 0)
+        check(surface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
+        check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
+
+        rayProgram = buildProgram("ray", shaders.rayVert, shaders.rayFrag)
+        screenProgram = buildProgram("screen", shaders.screenVert, shaders.screenFrag)
+        createMeshes()
+        createCoverTextures()
+        val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+        val floatBuffers = "GL_EXT_color_buffer_float" in extensions || "GL_EXT_color_buffer_half_float" in extensions
+        lightFormat = if (floatBuffers) GLES30.GL_RGBA16F else GLES30.GL_RGBA8
+        createLightBuffer()
+    }
+
+    private fun stopGl() {
+        if (display != EGL14.EGL_NO_DISPLAY) {
+            // Destroying the context frees every buffer, texture and program that belongs to it.
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+            if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+            // The display is shared with the rest of the app, so it is not terminated here.
+            EGL14.eglReleaseThread()
+        }
+        display = EGL14.EGL_NO_DISPLAY
+        context = EGL14.EGL_NO_CONTEXT
+        surface = EGL14.EGL_NO_SURFACE
+        uniforms.clear()
+        uploadedCovers.fill(null)
+        lightTexture[0] = 0
+        lightFramebuffer[0] = 0
+    }
+
+    private fun buildProgram(name: String, vertexSource: String, fragmentSource: String): Int {
+        val program = GLES30.glCreateProgram()
+        val status = IntArray(1)
+        for ((type, source) in listOf(GLES30.GL_VERTEX_SHADER to vertexSource, GLES30.GL_FRAGMENT_SHADER to fragmentSource)) {
+            val shader = GLES30.glCreateShader(type)
+            GLES30.glShaderSource(shader, source)
+            GLES30.glCompileShader(shader)
+            GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+            check(status[0] != 0) { "$name shader: ${GLES30.glGetShaderInfoLog(shader)}" }
+            GLES30.glAttachShader(program, shader)
+            GLES30.glDeleteShader(shader)
+        }
+        GLES30.glLinkProgram(program)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        check(status[0] != 0) { "$name program: ${GLES30.glGetProgramInfoLog(program)}" }
+        GLES30.glGetProgramiv(program, GLES30.GL_ACTIVE_UNIFORMS, status, 0)
+        val size = IntArray(1)
+        val type = IntArray(1)
+        for (i in 0 until status[0]) {
+            val uniform = GLES30.glGetActiveUniform(program, i, size, 0, type, 0)
+            uniforms["$name.$uniform"] = GLES30.glGetUniformLocation(program, uniform)
+        }
+        return program
+    }
+
+    private fun uniform(name: String): Int = uniforms[name] ?: -1
+
+    private fun createMeshes() {
+        val vaos = IntArray(2)
+        val buffers = IntArray(3)
+        GLES30.glGenVertexArrays(2, vaos, 0)
+        GLES30.glGenBuffers(3, buffers, 0)
+        gridVao = vaos[0]
+        quadVao = vaos[1]
+
+        val points = ByteBuffer.allocateDirect((GRID_X + 1) * (GRID_Y + 1) * 2 * 4).order(ByteOrder.nativeOrder())
+        for (y in 0..GRID_Y) for (x in 0..GRID_X) {
+            points.putFloat(x.toFloat() / GRID_X).putFloat(y.toFloat() / GRID_Y)
+        }
+        points.flip()
+        val indices = ByteBuffer.allocateDirect(INDEX_COUNT * 4).order(ByteOrder.nativeOrder())
+        for (y in 0 until GRID_Y) for (x in 0 until GRID_X) {
+            val i = y * (GRID_X + 1) + x
+            val below = i + GRID_X + 1
+            indices.putInt(i).putInt(i + 1).putInt(below).putInt(i + 1).putInt(below + 1).putInt(below)
+        }
+        indices.flip()
+        GLES30.glBindVertexArray(gridVao)
+        vertexBuffer(buffers[0], points)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, buffers[1])
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, indices.remaining(), indices, GLES30.GL_STATIC_DRAW)
+
+        val quad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder())
+        for (v in floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)) quad.putFloat(v)
+        quad.flip()
+        GLES30.glBindVertexArray(quadVao)
+        vertexBuffer(buffers[2], quad)
+        GLES30.glBindVertexArray(0)
+    }
+
+    private fun vertexBuffer(buffer: Int, data: ByteBuffer) {
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffer)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, data.remaining(), data, GLES30.GL_STATIC_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+    }
+
+    private fun createCoverTextures() {
+        GLES30.glGenTextures(2, coverTextures, 0)
+        for (texture in coverTextures) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            smoothTexture()
+        }
+    }
+
+    private fun smoothTexture() {
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+    }
+
+    private fun createLightBuffer() {
+        if (!tryCreateLightBuffer()) {
+            check(lightFormat == GLES30.GL_RGBA16F) { "No usable light buffer" }
+            lightFormat = GLES30.GL_RGBA8
+            check(tryCreateLightBuffer()) { "No usable light buffer" }
+        }
+    }
+
+    private fun tryCreateLightBuffer(): Boolean {
+        GLES30.glDeleteTextures(1, lightTexture, 0)
+        GLES30.glDeleteFramebuffers(1, lightFramebuffer, 0)
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) Unit
+
+        lightWidth = max(1, (width * LIGHT_SCALE).roundToInt())
+        lightHeight = max(1, (height * LIGHT_SCALE).roundToInt())
+
+        GLES30.glGenTextures(1, lightTexture, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTexture[0])
+        val levels = log2(max(lightWidth, lightHeight).toFloat()).toInt() + 1
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, levels, lightFormat, lightWidth, lightHeight)
+        smoothTexture()
+
+        GLES30.glGenFramebuffers(1, lightFramebuffer, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, lightTexture[0], 0
+        )
+        return GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE &&
+            GLES30.glGetError() == GLES30.GL_NO_ERROR
+    }
+
+    private fun uploadCover(slot: Int, bitmap: Bitmap) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1 + slot)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverTextures[slot])
+        if (uploadedCovers[slot] === bitmap) return
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        uploadedCovers[slot] = bitmap
+    }
+
+    private fun draw() {
+        val frame = latest ?: return
+        if (surface == EGL14.EGL_NO_SURFACE || width <= 0 || height <= 0) return
+        lastDrawMs = SystemClock.uptimeMillis()
+        uploadCover(0, frame.coverFrom)
+        uploadCover(1, frame.coverTo)
+        drawRays(frame)
+        drawScreen(frame)
+        if (!EGL14.eglSwapBuffers(display, surface)) {
+            val error = EGL14.eglGetError()
+            // The view can take its surface away at any moment; only a lost context is a real failure.
+            check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
+            return
+        }
+        if (!announcedFirstFrame) {
+            val error = GLES30.glGetError()
+            check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }
+            announcedFirstFrame = true
+            mainHandler.post(onFirstFrame)
+        }
+    }
+
+    private fun drawRays(frame: LightFrame) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
+        GLES30.glViewport(0, 0, lightWidth, lightHeight)
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glUseProgram(rayProgram)
+        GLES30.glUniform1f(uniform("ray.uAspect"), height.toFloat() / width)
+        GLES30.glUniform1f(uniform("ray.uTime"), frame.time)
+        GLES30.glUniform1f(uniform("ray.uTilt"), frame.tilt)
+        GLES30.glUniform2f(uniform("ray.uCoverCenter"), frame.coverX, frame.coverY)
+        GLES30.glUniform1f(uniform("ray.uCoverSize"), frame.coverSize)
+        GLES30.glUniform4fv(uniform("ray.uGlass"), 1, frame.glass, 0)
+        GLES30.glUniform1i(uniform("ray.uCoverA"), 1)
+        GLES30.glUniform1i(uniform("ray.uCoverB"), 2)
+        GLES30.glUniform1f(uniform("ray.uCoverMix"), frame.coverMix)
+        GLES30.glUniform1f(uniform("ray.uPixels"), lightWidth.toFloat())
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        GLES30.glBindVertexArray(gridVao)
+        // Red, green and blue bend by slightly different amounts, as in real glass.
+        for (channel in 0..2) {
+            GLES30.glUniform1f(uniform("ray.uBend"), CHANNEL_BEND[channel])
+            GLES30.glUniform3f(
+                uniform("ray.uChannel"),
+                if (channel == 0) 1f else 0f, if (channel == 1) 1f else 0f, if (channel == 2) 1f else 0f
+            )
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, INDEX_COUNT, GLES30.GL_UNSIGNED_INT, 0)
+        }
+        GLES30.glDisable(GLES30.GL_BLEND)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTexture[0])
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+    }
+
+    private fun drawScreen(frame: LightFrame) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glUseProgram(screenProgram)
+        GLES30.glUniform1i(uniform("screen.uLight"), 0)
+        GLES30.glUniform2f(uniform("screen.uTexel"), 1f / lightWidth, 1f / lightHeight)
+        GLES30.glUniform1f(uniform("screen.uSoftness"), frame.softness)
+        GLES30.glUniform1f(uniform("screen.uDim"), frame.dim)
+        GLES30.glUniform1f(uniform("screen.uAspect"), height.toFloat() / width)
+        GLES30.glUniform3fv(uniform("screen.uBackground"), 1, frame.background, 0)
+        GLES30.glUniform3fv(uniform("screen.uDominant"), 1, frame.dominant, 0)
+        GLES30.glUniform3fv(uniform("screen.uSecondary"), 1, frame.secondary, 0)
+        GLES30.glUniform2f(uniform("screen.uCoverCenter"), frame.coverX, frame.coverY)
+        GLES30.glUniform1f(uniform("screen.uHeaderY"), frame.headerY)
+        GLES30.glUniform1f(uniform("screen.uTextY"), frame.textY)
+        GLES30.glBindVertexArray(quadVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private companion object {
+        const val TAG = "LightRenderer"
+        const val GRID_X = 150
+        const val GRID_Y = 280
+        const val INDEX_COUNT = GRID_X * GRID_Y * 6
+        const val LIGHT_SCALE = 0.8f
+        const val MIN_FRAME_MS = 15L
+        val CHANNEL_BEND = floatArrayOf(1f, 1.022f, 1.046f)
+    }
+}
