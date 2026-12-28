@@ -96,6 +96,10 @@ class LyricsRoboTest {
         song = song.copy(id = "b", title = "Tu Mil Jaaye (From \"KING\") Extended Sunset Version"); frames(20); shot("e3_missing_long")
         lyrics = LyricsState.Success(words.map { LyricLine(0L, it) }, isSynced = false); frames(20); shot("e4_untimed")
     }
+    @Test fun aShorterSongFollows() {
+        start(); at(16); lyrics = LyricsState.Success(timed.take(2)); song = song.copy(id = "short"); frames(1); progress.value = PlaybackProgress(0L, 100_000L); frames(30); shot("j_short_song")
+        lyrics = LyricsState.Success(timed); frames(2); at(9); shot("j_long_again"); at(14); shot("j_five_on")
+    }
     @Test fun largeText() { start(1.6f); at(3); shot("f1_large_text"); at(12); shot("f2_large_text_tamil") }
     @Test @org.robolectric.annotation.Config(qualifiers = "w320dp-h568dp-320dpi") fun smallPhone() { start(); at(3); shot("g1_small"); at(7); shot("g2_small_long"); dragUp(80f); shot("g3_small_scrolled") }
     @Test @org.robolectric.annotation.Config(qualifiers = "w800dp-h360dp-320dpi") fun sideways() { start(); at(3); shot("h_sideways") }

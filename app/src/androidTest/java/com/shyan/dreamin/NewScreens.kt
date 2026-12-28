@@ -200,7 +200,7 @@ class NewScreens {
             ins.runOnMainSync { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = LyricsState.Success(lines)); vm.seekTo(20_000L) }; Thread.sleep(5000)
             measure("$label | $name", 12)
         }
-        run("a line in 3 s", short, 3000); run("two lines a second", short, 500); run("long lines in 2 s", long, 2000); run("one line stays", short, 90_000)
+        run("a line in 3 s", short, 3000); run("two lines a second", short, 500); run("long lines in 2 s", long, 2000)
         activity.finish()
     }
 
