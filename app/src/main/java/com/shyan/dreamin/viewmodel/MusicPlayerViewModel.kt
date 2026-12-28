@@ -499,7 +499,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val text = clip.getItemAt(0)?.text?.toString()?.trim()
                 if (!text.isNullOrBlank() && text != broughtText && com.shyan.dreamin.data.service.SpotifyImportService.looksLikePlaylistLink(text)) {
                     if (text != _uiState.value.detectedSpotifyClipboardUrl) {
-                        _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
+                        viewModelScope.launch {
+                            val service = com.shyan.dreamin.data.service.SpotifyImportService
+                            val id = if (service.isShortLink(text)) null else service.resolvePlaylistId(service.linkIn(text))
+                            if (id == null || !playlistRepo.hasSpotifyPlaylist(id)) _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
+                        }
                     }
                 }
             }
@@ -591,6 +595,113 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             processTrackMatching(details.title, details.coverUrl, details.tracks, spotifyPlaylistId = playlistId, publish = publish)
+<<<<<<< HEAD
+        }
+    }
+
+    /** True on a new install. Whoever updates, or has music here already, never sees the first opening. */
+    private suspend fun isFirstOpening(hasUsedApp: Boolean): Boolean = try {
+        if (userPrefs.isFirstOpeningDone()) {
+            false
+        } else {
+            val app = getApplication<Application>()
+            val installed = app.packageManager.getPackageInfo(app.packageName, 0)
+            val isNew = isNewInstall(installed.firstInstallTime, installed.lastUpdateTime, hasUsedApp) {
+                db.playlistDao().getPlaylists().isNotEmpty() || db.favoriteDao().getAll().isNotEmpty()
+            }
+            if (!isNew) userPrefs.saveFirstOpeningDone()
+            isNew
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.logIgnored("FirstOpening")
+        false
+    }
+
+    fun finishFirstOpening() {
+        val isStillComing = bringJob?.isActive == true
+        _uiState.update { it.copy(isFirstOpening = false, bringing = if (isStillComing) it.bringing else SpotifyImportState.Idle, bringProblem = null, backupProblem = null) }
+        viewModelScope.launch {
+            userPrefs.saveFirstOpeningDone()
+            // A link that failed for want of internet is kept, but not for someone who starts without it.
+            if (isStillComing) notifyOnceShown("Your playlist shows up here when it's ready") else userPrefs.saveLinkToBring(null)
+        }
+    }
+
+    /** Messages need a page that shows them, and Home comes a moment after the first opening goes. */
+    private suspend fun notifyOnceShown(text: String) {
+        _messages.subscriptionCount.first { it > 0 }
+        notify(text)
+    }
+
+    private fun showBringProblem(problem: String) = _uiState.update { it.copy(bringProblem = problem) }
+
+    fun showBackupProblem(problem: String) = _uiState.update { it.copy(backupProblem = problem) }
+
+    /** Brings the playlist behind a copied link, or says what is wrong with it. */
+    fun bringPlaylist(copied: String) {
+        val service = com.shyan.dreamin.data.service.SpotifyImportService
+        val link = service.linkIn(copied)
+        val problem = when {
+            copied.isBlank() -> "Nothing is copied yet. Copy a playlist's link in Spotify, then"
+            service.linkProblem(link) != null -> service.linkProblem(link)
+            getApplication<Application>().isOffline() -> OFFLINE_TO_BRING
+            else -> null
+        }
+        if (problem != null) return showBringProblem(problem)
+        broughtText = copied.trim()
+        bring(link, isCarryingOn = false)
+    }
+
+    /**
+     * Keeps the [link] until its playlist is there, so an app that was closed midway carries on the next
+     * time. The import goes on behind Home when someone doesn't wait for it.
+     */
+    private fun bring(link: String, isCarryingOn: Boolean) {
+        if (bringJob?.isActive == true) return
+        bringJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            if (isCarryingOn) {
+                if (app.isOffline()) return@launch
+                val id = com.shyan.dreamin.data.service.SpotifyImportService.resolvePlaylistId(link)
+                if (id != null && playlistRepo.hasSpotifyPlaylist(id)) return@launch userPrefs.saveLinkToBring(null)
+            }
+            userPrefs.saveLinkToBring(link)
+            _uiState.update { it.copy(bringProblem = null) }
+            var last: SpotifyImportState = SpotifyImportState.Idle
+            importFromSpotify(link) { state ->
+                last = state
+                _uiState.update { it.copy(bringing = state) }
+                if (state is SpotifyImportState.MatchingTracks && _uiState.value.currentSong == null) extractDominantColor(state.coverUrl)
+            }
+            val result = last
+            val isOffline = app.isOffline()
+            if (result is SpotifyImportState.Success || !isOffline) userPrefs.saveLinkToBring(null)
+            val isOnFirstPage = _uiState.value.isFirstOpening
+            if (result is SpotifyImportState.Success) {
+                if (!isOnFirstPage) notifyOnceShown("${result.playlistTitle} is here, ${result.matchedCount} of ${result.totalTracks} songs found")
+            } else {
+                val problem = if (isOffline) OFFLINE_TO_BRING else (result as? SpotifyImportState.Error)?.message ?: "Couldn't bring this playlist"
+                if (isOnFirstPage) showBringProblem(problem)
+                else notifyOnceShown(if (isOffline) "You're offline. Your playlist comes the next time you open Dreamin online." else problem)
+            }
+            if (result !is SpotifyImportState.Success || !isOnFirstPage) _uiState.update { it.copy(bringing = SpotifyImportState.Idle) }
+        }
+    }
+
+    /** Adds what is in a backup file and goes on to Home, or says why the file doesn't work. */
+    fun bringBackup(file: android.net.Uri) {
+        viewModelScope.launch {
+            val (text, isRestored) = restoredFrom(file)
+            if (isRestored) {
+                finishFirstOpening()
+                notifyOnceShown(text)
+            } else {
+                showBackupProblem(text)
+            }
+=======
+>>>>>>> feat/bring-your-music
         }
     }
 
@@ -698,6 +809,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun unmatchableSignature(playlistId: Long, track: com.shyan.dreamin.data.service.SpotifyImportedTrack): String {
+        val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(track.title)
+        val primaryArtist = track.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
+        return "$playlistId|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
+    }
+
     private suspend fun processTrackMatching(
         title: String,
         coverUrl: String,
@@ -770,7 +887,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         unmatchedTracks.forEach { unmatchedTrackArtists[it.title] = it.artist }
 
         if (matchedSongs.isEmpty()) {
+<<<<<<< HEAD
             publish(SpotifyImportState.Error("No matching tracks could be found in the catalog."))
+=======
+            publish(SpotifyImportState.Error("Couldn't find its songs right now. Try again in a minute."))
+>>>>>>> feat/bring-your-music
             return
         }
 
@@ -779,6 +900,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             coverUrl = coverUrl.takeIf { it.isNotBlank() },
             spotifyPlaylistId = spotifyPlaylistId
         )
+        // Songs that just weren't found are not news from Spotify.
+        unmatchedTracks.forEach { unmatchableTrackSignatures.add(unmatchableSignature(newPlaylistId, it)) }
         playlistRepo.addSongs(newPlaylistId, matchedSongs)
 
         // Preload first batch of high-resolution cinematic covers in background
@@ -895,10 +1018,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             val existingSongs = playlistRepo.getSongs(pl.id)
                             val knownSongs = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.KnownSongs(existingSongs)
                             val newTracks = details.tracks.filterNot { t ->
-                                val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(t.title)
-                                val primaryArtist = t.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-                                val sig = "${pl.id}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
-                                if (unmatchableTrackSignatures.contains(sig)) return@filterNot true
+                                if (unmatchableTrackSignatures.contains(unmatchableSignature(pl.id, t))) return@filterNot true
 
                                 isTrackAlreadyInPlaylist(t, existingSongs, knownSongs)
                             }
@@ -953,10 +1073,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     val playlistLang = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.detectDominantPlaylistLanguage(details.tracks, details.title)
                     val newlyMatched = mutableListOf<Song>()
                     for (track in newTracks) {
-                        val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(track.title)
-                        val primaryArtist = track.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-                        val sig = "${playlistId}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
-
                         val (matched, _) = matchSpotifyTrack(track, playlistLang)
                         if (matched != null) {
                             if (existingSongs.none { it.id == matched.id } && newlyMatched.none { it.id == matched.id }) {
@@ -964,7 +1080,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                 newlyMatched.add(matched.copy(artworkUrl = art))
                             }
                         } else {
-                            unmatchableTrackSignatures.add(sig)
+                            unmatchableTrackSignatures.add(unmatchableSignature(playlistId, track))
                         }
                     }
                     if (newlyMatched.isNotEmpty()) {

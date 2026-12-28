@@ -154,6 +154,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onLoadMoreSearch: () -> Unit = {},
     onOpenPlaylist: (Long) -> Unit = {},
+    onPlayPlaylist: (Long) -> Unit = {},
     onEditName: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onResumeLastSession: () -> Unit = {},
@@ -503,6 +504,7 @@ fun HomeScreen(
                                 isLoading = isLoadingChart,
                                 playlists = playlists,
                                 onOpenPlaylist = onOpenPlaylist,
+                                onPlayPlaylist = onPlayPlaylist,
                                 lastSession = lastSession,
                                 onResumeLastSession = onResumeLastSession,
                                 layout = homeLayout,
@@ -1749,41 +1751,6 @@ fun JumpBackInCard(
 }
 
 @Composable
-fun SpotifyQuickPlaylistGrid(
-    playlists: List<com.shyan.dreamin.data.local.Playlist>,
-    onPlaylistClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    if (playlists.isEmpty()) return
-
-    val displayPlaylists = remember(playlists) { playlists.take(6) }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        val rows = displayPlaylists.chunked(2)
-        rows.forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                rowItems.forEach { playlist ->
-                    SpotifyPlaylistPill(
-                        playlist = playlist,
-                        onClick = { onPlaylistClick(playlist.id) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (rowItems.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun SpotifyPlaylistPill(
     playlist: com.shyan.dreamin.data.local.Playlist,
     onClick: () -> Unit,
@@ -1822,42 +1789,7 @@ fun SpotifyPlaylistPill(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!playlist.coverUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(playlist.coverUrl)
-                    .size(coil.size.Size(160, 160))
-                    .crossfade(150)
-                    .build(),
-                contentDescription = playlist.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                colors.primary.copy(alpha = 0.6f),
-                                colors.secondary.copy(alpha = 0.4f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.QueueMusic,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
+        PlaylistCover(playlist, 52.dp)
 
         Spacer(modifier = Modifier.width(10.dp))
 
@@ -1872,7 +1804,7 @@ fun SpotifyPlaylistPill(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${playlist.songCount} songs",
+                text = com.shyan.dreamin.data.queue.QueueSections.songCountLabel(playlist.songCount),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant.copy(alpha = 0.75f),
                 maxLines = 1
@@ -1904,6 +1836,7 @@ fun HomeFeedOnlyContent(
     isLoading: Boolean = false,
     playlists: List<com.shyan.dreamin.data.local.Playlist> = emptyList(),
     onOpenPlaylist: (Long) -> Unit = {},
+    onPlayPlaylist: (Long) -> Unit = {},
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
     onResumeLastSession: () -> Unit = {},
@@ -1949,10 +1882,7 @@ fun HomeFeedOnlyContent(
         sections.forEach { section ->
             when (section) {
                 HomeSection.Playlists -> item(key = "quick_playlists") {
-                    SpotifyQuickPlaylistGrid(
-                        playlists = playlists,
-                        onPlaylistClick = onOpenPlaylist
-                    )
+                    HomePlaylists(playlists = playlists, onOpen = onOpenPlaylist, onPlay = onPlayPlaylist)
                 }
 
                 HomeSection.JumpBackIn -> if (lastSession != null) {

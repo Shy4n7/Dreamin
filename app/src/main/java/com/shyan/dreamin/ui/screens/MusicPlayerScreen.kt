@@ -406,6 +406,7 @@ private fun MainAppScaffold(
                             onRefresh                = vm::refreshData,
                             onLoadMoreSearch         = vm::loadMoreSearchResults,
                             onOpenPlaylist           = vm::openPlaylist,
+                            onPlayPlaylist           = onLibraryPlayPlaylist,
                             onEditName               = vm::saveUserName,
                             onClearRecentSearches    = vm::clearRecentSearches,
                             onResumeLastSession      = onResumeSession,

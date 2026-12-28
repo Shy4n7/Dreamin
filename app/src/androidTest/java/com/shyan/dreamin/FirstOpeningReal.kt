@@ -57,8 +57,15 @@ class FirstOpeningReal {
     /** Waits on the page until the playlist is there. */
     @Test fun f_stay() {
         val vm = open(); assertTrue(has(By.text("Bring your music"))); copy(SHORT); val t = System.currentTimeMillis(); tap(By.text("Paste it"))
-        while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 300_000) { "${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
+        while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 300_000 && vm.uiState.value.bringProblem == null) { "${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
         Thread.sleep(1500); shot("u1_done", 720); log("done after ${System.currentTimeMillis() - t} ms: ${playlists()}"); tap(By.text("Go to Home")); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); Thread.sleep(3000); shot("u2_home", 720)
+    }
+    /** A backup from the old phone, and files that aren't one. */
+    @Test fun g_backup() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); fun file(name: String, text: String) = android.net.Uri.fromFile(java.io.File(context.cacheDir, name).apply { writeText(text) })
+        ins.runOnMainSync { vm.bringBackup(file("a.json", "hello")) }; Thread.sleep(1500); log("not a backup: ${vm.uiState.value.backupProblem}"); shot("v1_not_a_backup"); assertTrue(vm.uiState.value.isFirstOpening)
+        val saved = com.shyan.dreamin.data.local.LibraryBackup(listOf(com.shyan.dreamin.data.local.SavedPlaylist("Old phone", 1L, listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", ""), com.shyan.dreamin.data.local.SavedSong("a2", "Two", "Someone", "")))), listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", "")))
+        ins.runOnMainSync { vm.bringBackup(file("b.json", com.shyan.dreamin.data.local.BackupFile.write(saved, 1L))) }; if (has(By.textContains("send you notifications"), 6000)) { shot("v2_question"); tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))) }; shot("v3_restored", 720); assertEquals(listOf("Old phone" to 2), playlists()); log("restored ${playlists()}")
     }
     private companion object { const val LONG = "https://open.spotify.com/playlist/37i9dQZF1DX0XUfTFmNBRM?si=1"; const val SHORT = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" }
 }

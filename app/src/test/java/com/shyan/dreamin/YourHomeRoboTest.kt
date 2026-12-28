@@ -37,6 +37,15 @@ class YourHomeRoboTest : RoboPictures() {
         frames(80); Thread.sleep(300); frames(30)
     }
     private val list get() = rule.onAllNodes(hasScrollToIndexAction()).onFirst()
+    private fun toEnd() { repeat(14) { list.performTouchInput { swipeUp(durationMillis = 120) }; frames(8) }; frames(40); rule.onNodeWithText("Edit Home").assertExists() }
+    private val asked = mutableListOf<String>()
+    private fun some(n: Int) = listOf(Playlist(1, "Blue Pill", 0, covers[5], 316), Playlist(2, "Late drive with the windows down", 0, covers[1], 42), Playlist(3, "Gym", 0, null, 1), Playlist(4, "Rain", 0, covers[3], 28), Playlist(5, "Slow ones", 0, covers[8], 12), Playlist(6, "Punjabi", 0, covers[10], 61), Playlist(7, "Left out", 0, covers[10], 61)).take(n)
+    private fun rows(scale: Float = 1f) { checkNotNull(context); rule.mainClock.autoAdvance = false; val counts = listOf(1, 2, 3, 5, 7)
+        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) { Column(Modifier.fillMaxSize().background(Color(0xFF07070A)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) { counts.forEach { n -> HomePlaylists(some(n), { asked += "open $it" }, { asked += "play $it" }) } } } }
+        frames(60); Thread.sleep(400); frames(40) }
+    @Test fun playlistRows() { rows(); shot("p1_rows"); rule.onAllNodesWithContentDescription("Play Blue Pill").onFirst().performClick(); rule.onAllNodesWithText("Blue Pill").onFirst().performClick(); frames(10); assertEquals(listOf("play 1", "open 1"), asked); rule.onNodeWithText("Left out").assertDoesNotExist() }
+    @Test fun playlistRowsLarge() { rows(1.8f); shot("p2_rows_large") }
+    @Test fun emptyPlaylist() { checkNotNull(context); rule.mainClock.autoAdvance = false; rule.setContent { Column(Modifier.background(Color(0xFF07070A)).padding(16.dp)) { HomePlaylists(listOf(Playlist(1, "New one", 0, null, 0)), {}, {}) } }; frames(40); shot("p3_empty"); rule.onNodeWithContentDescription("Play New one").assertDoesNotExist() }
     private fun dialogShot(name: String) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); val w = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window; if (w == null) shot(name) else windowShot(name, w) }
     private fun windowShot(name: String, window: android.view.Window) {
         val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()); looper.idle(); val v = window.decorView
@@ -48,7 +57,7 @@ class YourHomeRoboTest : RoboPictures() {
 
     @Test fun homeAndSheet() {
         home(update = "1.6"); rule.onNodeWithText("Good", substring = true).assertExists(); shot("a1_home_no_name")
-        list.performScrollToNode(hasText("Edit Home")); frames(60); shot("a2_end"); rule.onNodeWithText("Edit Home").performClick(); frames(90); Thread.sleep(200); frames(30); dialogShot("a3_sheet")
+        toEnd(); frames(60); shot("a2_end"); rule.onNodeWithText("Edit Home").performClick(); frames(90); Thread.sleep(200); frames(30); dialogShot("a3_sheet")
         rule.onNodeWithContentDescription("Show Trending now on Home").performClick(); rule.onNodeWithContentDescription("Show Recently played on Home").performClick(); frames(40)
         assertEquals(setOf(Trending, RecentlyPlayed), layout.hidden); dialogShot("a4_hidden")
     }
@@ -82,7 +91,7 @@ class YourHomeRoboTest : RoboPictures() {
     }
     @Test fun largeText() { editor(1.8f); shot("b4_large") }
     @Test @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-320dpi") fun small() { layout = HomeLayout().hide(Trending); editor(1.3f); shot("b5_small") }
-    @Test fun ownOrder() { layout = HomeLayout.fromSaved("top_songs,-recently_played,playlists,for_you,-trending,-jump_back_in"); home("Shyan"); shot("c1_own_order"); rule.onNodeWithText("Recently played").assertDoesNotExist(); list.performScrollToNode(hasText("Edit Home")); frames(20); rule.onNodeWithText("Trending now").assertDoesNotExist() }
+    @Test fun ownOrder() { layout = HomeLayout.fromSaved("top_songs,-recently_played,playlists,for_you,-trending,-jump_back_in"); home("Shyan"); shot("c1_own_order"); rule.onNodeWithText("Recently played").assertDoesNotExist(); toEnd(); frames(20); rule.onNodeWithText("Trending now").assertDoesNotExist() }
     @Test fun neverEmpty() { layout = HomeLayout.fromSaved("playlists,-recently_played,-top_songs,-for_you,-trending,-jump_back_in"); home(own = false); frames(120); rule.onNodeWithText("Trending now").assertExists(); shot("c2_rest") }
     @Test fun nothingAtAll() { layout = HomeLayout.fromSaved("playlists,-recently_played,-top_songs,-for_you,-trending,-jump_back_in"); home(own = false, charts = false); frames(120); rule.onNodeWithText("Retry").assertExists() }
     @Test fun loadingWithChartsHidden() { layout = HomeLayout.fromSaved("playlists,recently_played,-for_you,-trending"); home(charts = false, loading = true); rule.onNodeWithText("Recently played").assertExists() }
