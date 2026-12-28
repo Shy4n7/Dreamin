@@ -42,6 +42,7 @@ class CoverFramesRoboTest {
         val pictures = HashMap<String, Bitmap>()
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(rule.activity).components {
             add(coil.intercept.Interceptor { chain ->
+                kotlinx.coroutines.yield()
                 coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(rule.activity.resources, pictures.getValue(chain.request.data.toString())), chain.request, coil.decode.DataSource.MEMORY_CACHE)
             })
         }.build())
