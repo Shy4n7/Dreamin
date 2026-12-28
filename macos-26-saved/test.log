@@ -549,3 +549,17 @@ Touch /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
     cd /Users/runner/work/Dreamin/Dreamin/ui
     /usr/bin/touch -c /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
 
+2026-12-28 23:05:45.054605+0000 Tests-Runner[8012:29011] [Default] Running tests...
+objc[8012]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x106164310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x105b5c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:05:51.822.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:05:51.825.
+Test Suite 'WebAppTests' started at 2026-12-28 23:05:51.826.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.00s Start Test at 2026-12-28 23:05:51.831
+    t =     1.10s Set Up
+MARK test-started
+    t =     1.44s Open com.apple.mobilesafari
+    t =     1.44s     Launch com.apple.mobilesafari
+    t =     3.80s         Setting up automation session
+    t =     3.98s         Wait for com.apple.mobilesafari to idle
