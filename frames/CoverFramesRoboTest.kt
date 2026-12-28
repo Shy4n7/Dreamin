@@ -56,7 +56,9 @@ class CoverFramesRoboTest {
                 onSetSleepTimer = {}, onCancelSleepTimer = {}, onSongSelect = { _, _ -> })
         }
         println("## " + "opened")
-        repeat(60) { rule.mainClock.advanceTimeByFrame(); if (it % 10 == 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        repeat(60) { rule.mainClock.advanceTimeByFrame(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        for (i in 0 until 40) { if (look() != "NOTHING") break; Thread.sleep(100); repeat(10) { rule.mainClock.advanceTimeByFrame() } }
+        strip.clear()
     }
 
     private fun at(i: Int) = PlayerUiState(currentSong = songs[i], queue = songs, currentQueueIndex = i, playbackState = PlaybackState.Playing,
