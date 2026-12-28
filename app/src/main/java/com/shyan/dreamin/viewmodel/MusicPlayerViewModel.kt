@@ -782,7 +782,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         unmatchedTracks.forEach { unmatchedTrackArtists[it.title] = it.artist }
 
         if (matchedSongs.isEmpty()) {
-            publish(SpotifyImportState.Error("Couldn't find its songs right now. Try again in a minute."))
+            publish(SpotifyImportState.Error("None of its songs were found. Try again, or paste another playlist."))
             return
         }
 
