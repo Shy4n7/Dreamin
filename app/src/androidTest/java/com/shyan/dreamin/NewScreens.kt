@@ -99,6 +99,21 @@ class NewScreens {
         activity.finish()
     }
 
+    /** The same page with lines written for the picture. */
+    @org.junit.Test
+    fun ownlines() {
+        start(); openNowPlaying()
+        val words = listOf("The last bus left an hour ago", "I know your window by its light", "Bring the big umbrella", "Stay a while, let it rain", "I will walk you home again", "Slowly, by the river road", "Nobody is counting time", "The street lamps count for us and for everyone who is still awake tonight", "Your sleeve is wet, and mine", "Say the name of every shop",
+            "Until we reach your gate", "மழை நிற்கும் வரை இங்கே இரு", "உன் ஜன்னல் வெளிச்சம் எனக்குத் தெரியும்", "மெதுவாக நடப்போம்", "தெரு விளக்குகள் நமக்காக எரிகின்றன", "வீடு வரும் வரை பேசு", "Say it once again")
+        @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
+        fun put(state: LyricsState) = ins.runOnMainSync { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = state) }
+        val lines = words.mapIndexed { i, t -> com.shyan.dreamin.data.model.LyricLine(8_000L + i * 7_000L, t) }
+        for ((k, at) in listOf(3 to 3, 5 to 12, 4 to 7)) { play(k); put(LyricsState.Success(lines)); ins.runOnMainSync { vm.seekTo(8_000L + at * 7_000L + 300) }; Thread.sleep(3500); shot("o${k}_line$at") }
+        drag(.6f, .5f, 700); shot("o4_scrolled"); Thread.sleep(8000)
+        put(LyricsState.Success(words.map { com.shyan.dreamin.data.model.LyricLine(0L, it) }, isSynced = false)); Thread.sleep(2500); shot("o4_untimed"); put(LyricsState.NotFound); Thread.sleep(2500); shot("o4_missing")
+        activity.finish()
+    }
+
     @org.junit.Test
     fun sleep() {
         start(); play(1); openNowPlaying(); tap("Sleep timer", 2500); shot("s1_not_set")

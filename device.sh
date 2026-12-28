@@ -20,7 +20,7 @@ case $W in
   scroll) put base; t BarSpeed#playlist 240 "-e label before"; put .; t BarSpeed#playlist 240 "-e label after";;
   menu) t ItemMenuTest 1200;;
   headerreal) t BarSpeed#header 400;;
-  lyrics|sleep|rewind|cost) t NewScreens#$W 1500;;
+  lyrics|ownlines|sleep|rewind|cost) t NewScreens#$W 1500;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
