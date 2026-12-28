@@ -1,5 +1,5 @@
 W=$1; A=app/build/outputs/apk
-case $W in speed|scroll|headerreal|comeback|closing) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
+case $W in speed|scroll|headerreal|comeback|closing|moments) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
 adb shell wm size $SZ; adb shell wm density $DP
 S=1; [ $W = menu ] && S=0
 [ $W = home ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
@@ -8,7 +8,7 @@ sleep 5
 [ $W = headerscroll ] || adb shell settings put global dreamin_quiet 1
 adb shell settings put global hide_error_dialogs 1
 for a in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $a $S; done
-put() { adb install -r -g $1/$A/debug/app-debug.apk; adb install -r -g $1/$A/androidTest/debug/app-debug-androidTest.apk; adb shell dumpsys deviceidle whitelist +com.shyan.dreamin; }
+put() { adb uninstall com.shyan.dreamin >/dev/null 2>&1; adb install -r -g $1/$A/debug/app-debug.apk; adb install -r -g $1/$A/androidTest/debug/app-debug-androidTest.apk; adb shell dumpsys deviceidle whitelist +com.shyan.dreamin; }
 put .
 adb shell pm disable-user com.google.android.apps.nexuslauncher; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
 timeout 20 adb logcat -G 16M; timeout 20 adb logcat -c; sleep 8
@@ -22,6 +22,7 @@ case $W in
   headerreal) t BarSpeed#header 400;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   closing) put base; t BarSpeed#closing 420 "-e label before"; put .; t BarSpeed#closing 420 "-e label after";;
+  moments) put base; t BarSpeed#moments 500 "-e label before"; put .; t BarSpeed#moments 500 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
 esac

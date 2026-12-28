@@ -170,6 +170,77 @@ class BarSpeed {
         activity.finish()
     }
 
+    /** How long the light behind the header stands still while Home and Library are pulled, refreshed, scrolled and covered. */
+    @org.junit.Test
+    fun moments() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        Thread.sleep(3000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        fun tap(x: Float, y: Float) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(50); touch(MotionEvent.ACTION_UP, x, y, d) }
+        fun drag(from: Float, by: Float, steps: Int, holdMs: Long, back: Boolean = false) {
+            val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, from, d)
+            for (i in 1..steps) { touch(MotionEvent.ACTION_MOVE, w * .5f, from + by * i / steps, d); Thread.sleep(16) }
+            Thread.sleep(holdMs)
+            if (back) for (i in steps downTo 0) { touch(MotionEvent.ACTION_MOVE, w * .5f, from + by * i / steps, d); Thread.sleep(16) }
+            touch(MotionEvent.ACTION_UP, w * .5f, if (back) from else from + by, d)
+        }
+        fun find(node: android.view.accessibility.AccessibilityNodeInfo?, label: String): android.graphics.Rect? {
+            if (node == null) return null
+            if (node.contentDescription?.toString()?.startsWith(label) == true || node.text?.toString()?.startsWith(label) == true) return android.graphics.Rect().also { node.getBoundsInScreen(it) }
+            for (i in 0 until node.childCount) find(node.getChild(i), label)?.let { return it }
+            return null
+        }
+        fun press(label: String): Boolean { val r = find(ins.uiAutomation.rootInActiveWindow, label) ?: return false.also { Log.i("GLASS", "$name nothing called $label") }; tap(r.exactCenterX(), r.exactCenterY()); return true }
+        fun back() { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }
+        fun report(what: String, from: Long, end: Long = SystemClock.uptimeMillis()) {
+            val seen = LightCount.shown.filter { it.place == com.shyan.dreamin.ui.components.LightPlace.Home && it.at in from..end }
+            var was = LightCount.covers.lastOrNull { it.first <= from }?.second ?: false; var since = from; val hidden = mutableListOf<LongRange>()
+            for ((at, now) in LightCount.covers.filter { it.first in from..end }) { if (was) hidden += since..at; was = now; since = at }
+            if (was) hidden += since..end
+            fun covered(a: Long, b: Long) = hidden.sumOf { (minOf(b, it.last) - maxOf(a, it.first)).coerceAtLeast(0) }
+            val points = listOf(from) + seen.map { it.at } + end
+            val gaps = points.zipWithNext { a, b -> b - a - covered(a, b) }; val steps = seen.zipWithNext { a, b -> b.time - a.time }
+            val worst = gaps.indexOf(gaps.max())
+            Log.i("GLASS", "MOMENT $name | $what | still for ${gaps.max()} ms, from ${points[worst] - from} of ${end - from} ms on | second longest ${gaps.sortedDescending().getOrNull(1)} | usual gap ${gaps.sorted()[gaps.size / 2]} ms | light moved %.2f, biggest step %.3f | header folded ${covered(from, end)} ms".format((seen.lastOrNull()?.time ?: 0f) - (seen.firstOrNull()?.time ?: 0f), steps.maxOrNull() ?: 0f))
+        }
+        fun during(what: String, ms: Long, act: () -> Unit) { val from = SystemClock.uptimeMillis(); act(); Thread.sleep(ms); report(what, from) }
+        fun state() = vm.uiState.value.playbackState::class.simpleName
+        during("the first song ever starts", 12_000) { ins.runOnMainSync { vm.playSongFromList(songs[2], songs) } }
+        repeat(3) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) }
+        for (page in listOf("Home", "Library")) {
+            if (page == "Library") { press(page); Thread.sleep(3000) }
+            for (paused in listOf(false, true)) {
+                if ((state() != "Playing") != paused) { ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(4000) }
+                val at = "$page, ${if (paused) "paused" else "playing"} (${state()})"
+                during("$at, nothing happens", 5000) { }
+                during("$at, pulled down 1.5 s and let go", 6000) { drag(h * .4f, h * .3f, 30, 1500) }
+                Log.i("GLASS", "$name loading ${vm.uiState.value.isLoadingChart}")
+                for (i in 0 until 40) { if (!vm.uiState.value.isLoadingChart) break; Thread.sleep(1000) }
+                Thread.sleep(2000)
+                during("$at, pulled a little and put back", 3000) { drag(h * .4f, h * .1f, 20, 800, back = true) }
+                during("$at, header half folded, held", 1500) { drag(h * .6f, -h * .055f, 20, 1500, back = true) }
+                during("$at, scrolled away and back", 3500) { drag(h * .7f, -h * .35f, 16, 300); Thread.sleep(1500); drag(h * .35f, h * .5f, 16, 0) }
+                repeat(2) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) }
+            }
+            if (page == "Home") {
+                ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(4000)
+                during("Home, song menu", 3000) { press("More options") }; during("Home, song menu closes", 3000) { back() }
+                during("Home, search opens", 4000) { tap(w * .5f, w * .33f) }; during("Home, search closes", 4000) { if (!press("Close search")) back() }
+                if (find(ins.uiAutomation.rootInActiveWindow, "Recognize music") == null) back(); Thread.sleep(2000)
+                during("Home, listening page opens", 1000) { press("Recognize music") }; Thread.sleep(3000); during("Home, listening page closes", 3500) { back() }
+                var up = false
+                measure(activity, "scrolling the header in and out", 10) { up = !up; drag(if (up) h * .6f else h * .45f, if (up) -h * .15f else h * .15f, 14, 0) }
+                repeat(2) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) }
+                during("Home to Library", 3000) { press("Library") }; during("Library to Home", 3000) { tap(w * .1f, h * .945f) }
+            }
+        }
+        activity.finish()
+    }
+
     private fun shot(name: String) {
         val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
         b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)

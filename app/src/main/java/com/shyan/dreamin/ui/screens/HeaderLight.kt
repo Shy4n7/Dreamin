@@ -99,7 +99,7 @@ internal fun HeaderLight(light: AppLight, glowColor: Color, header: LitHeader, m
     }
     LaunchedEffect(light, header) {
         try {
-            snapshotFlow { header.hidden == 1f }.collect { light.isHomeCovered = it }
+            snapshotFlow { header.hidden == 1f }.collect { light.isHomeCovered = it; com.shyan.dreamin.LightCount.covered(it) }
         } finally {
             light.isHomeCovered = false
         }
