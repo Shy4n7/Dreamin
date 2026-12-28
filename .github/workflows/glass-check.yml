@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [net, net2, net3] }
+      matrix: { ref: [net, net2, net3, net4, net5, net6] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
