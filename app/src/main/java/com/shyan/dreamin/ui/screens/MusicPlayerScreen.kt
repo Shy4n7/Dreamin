@@ -50,8 +50,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -136,10 +138,14 @@ private fun MainAppScaffold(
     val artistVisibility = remember { MutableTransitionState(false) }.apply { targetState = state.selectedArtistProfile != null }
     var isNowPlayingPulled by remember { mutableStateOf(false) }
     val nowPlayingCovers = nowPlayingVisibility.fullyShown() && !isNowPlayingPulled
+    val nowPlayingIsOnTop by rememberUpdatedState(nowPlayingCovers)
     val detailCovers = albumVisibility.fullyShown() || artistVisibility.fullyShown() || recognizeVisibility.fullyShown()
     val ambientAllowed = com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled.current
     val playlistAmbient = ambientAllowed && !nowPlayingCovers && !detailCovers
     val tabAmbient = playlistAmbient && !playlistVisibility.fullyShown()
+    // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
+    // was the whole home screen with its blurred bar, again in every frame.
+    val unlessCovered = Modifier.drawWithContent { if (!nowPlayingIsOnTop) drawContent() }
     val artistSlidePx = with(androidx.compose.ui.platform.LocalDensity.current) {
         designPx(ARTIST_SLIDE_DESIGN_PX).roundToInt()
     }
@@ -201,6 +207,7 @@ private fun MainAppScaffold(
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = unlessCovered,
             containerColor = colors.background,
             snackbarHost = {
                 if (!isNowPlayingOpen) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
@@ -551,7 +558,7 @@ private fun MainAppScaffold(
             visible  = isNowPlayingOpen,
             enter    = fadeIn(tween(DreaminMotion.DurationMedium)),
             exit     = fadeOut(tween(DreaminMotion.DurationShort)),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().then(unlessCovered)
         ) {
             Box(
                 modifier = Modifier
@@ -576,6 +583,7 @@ private fun MainAppScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(3f)
+                .then(unlessCovered)
         ) {
             val album = state.selectedAlbum
             if (album != null) {
@@ -611,7 +619,7 @@ private fun MainAppScaffold(
             ) + slideOutVertically(
                 animationSpec = DreaminMotion.emphasized()
             ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
-            modifier = Modifier.fillMaxSize().zIndex(3.5f)
+            modifier = Modifier.fillMaxSize().zIndex(3.5f).then(unlessCovered)
         ) {
             val profile = state.selectedArtistProfile
             if (profile != null) {

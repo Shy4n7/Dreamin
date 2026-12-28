@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -24,6 +29,8 @@ import kotlin.math.sin
  * - Header Mode & Zero-GC Scroll Parallax: Upper hero concentration with phase-deferred scroll offset sampling.
  * - Sub-Surface Atmospheric Blending: Multi-stop non-linear radial vignettes into dark obsidian.
  * - Cached gradients moved with draw transforms, so a frame allocates nothing.
+ * - Painted at a quarter of the size and enlarged. Soft gradients look the same, and a phone has to
+ *   fill 16 times fewer pixels for each of the layers.
  */
 @Composable
 fun FluidMeshGradientBackground(
@@ -65,6 +72,8 @@ fun FluidMeshGradientBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
+            .paintedSmall(MESH_DOWNSCALE)
             .drawWithCache {
                 val width = size.width
                 val height = size.height
@@ -161,7 +170,7 @@ fun FluidMeshGradientBackground(
                     val pulse2 = (1.0 - 0.04 * sin(time * (2.0 * Math.PI / 13.0))).toFloat()
 
                     // Phase-deferred scroll parallax reading
-                    val scrollY = scrollOffsetProvider?.invoke() ?: 0f
+                    val scrollY = (scrollOffsetProvider?.invoke() ?: 0f) / MESH_DOWNSCALE
                     val parallaxY = if (isHeaderMode) -scrollY * 0.38f else 0f
                     val scrollAlpha = if (isHeaderMode) {
                         (1f - (scrollY / (height * 0.55f))).coerceIn(0.15f, 1f)
@@ -217,6 +226,24 @@ fun FluidMeshGradientBackground(
 }
 
 private const val UNIT_RADIUS = 1000f
+private const val MESH_DOWNSCALE = 4
+
+/** Fills the space, but draws into a picture [factor] times smaller that is then enlarged smoothly. */
+private fun Modifier.paintedSmall(factor: Int): Modifier = this
+    .layout { measurable, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        // Rounded up, so the enlarged picture always reaches the edges.
+        val small = measurable.measure(Constraints.fixed((width + factor - 1) / factor, (height + factor - 1) / factor))
+        layout(width, height) {
+            small.placeWithLayer(0, 0) {
+                scaleX = factor.toFloat()
+                scaleY = factor.toFloat()
+                transformOrigin = TransformOrigin(0f, 0f)
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+        }
+    }
 
 /**
  * Draws a cached, origin-centred radial gradient as a circle of [radius] at ([x], [y]), stretched by
