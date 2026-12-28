@@ -4,3 +4,54 @@ Command line invocation:
 --- xcodebuild: WARNING: Using the first of multiple matching destinations:
 { platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
 { platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+2026-12-28 23:23:23.515654+0000 Tests-Runner[7935:30663] [Default] Running tests...
+2026-12-28 23:23:23.803536+0000 Tests-Runner[7935:31004] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-28 23:23:23.850720+0000 Tests-Runner[7935:31006] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[7935]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x106828310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10685c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:23:42.262.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:23:42.264.
+Test Suite 'WebAppTests' started at 2026-12-28 23:23:42.274.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.01s Start Test at 2026-12-28 23:23:42.289
+    t =     1.60s Set Up
+MARK test-started
+    t =     1.99s Open com.apple.mobilesafari
+    t =     2.00s     Activate com.apple.mobilesafari
+    t =     2.22s         Wait for com.apple.mobilesafari to idle
+    t =     8.02s Waiting 2.0s for Any (First Match) to exist
+    t =     9.11s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     9.14s         Checking existence of `Any (First Match)`
+    t =     9.83s         Capturing element debug description
+    t =    10.04s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    10.04s         Checking existence of `Any (First Match)`
+    t =    10.15s         Capturing element debug description
+    t =    10.16s     Checking existence of `Any (First Match)`
+    t =    10.26s Collecting debug information to assist test failure triage
+    t =    10.26s     Requesting snapshot of accessibility hierarchy for app with pid 4474
+MISSING Continue
+    t =    10.52s Waiting 2.0s for Any (First Match) to exist
+    t =    11.59s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    11.60s         Checking existence of `Any (First Match)`
+    t =    11.80s         Capturing element debug description
+    t =    12.52s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    12.53s         Checking existence of `Any (First Match)`
+    t =    12.63s         Capturing element debug description
+    t =    12.64s     Checking existence of `Any (First Match)`
+    t =    12.77s Collecting debug information to assist test failure triage
+    t =    12.78s     Requesting snapshot of accessibility hierarchy for app with pid 4474
+MISSING Not Now
+    t =    12.90s Waiting 2.0s for Any (First Match) to exist
+    t =    13.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    13.98s         Checking existence of `Any (First Match)`
+    t =    14.09s         Capturing element debug description
+    t =    14.91s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    14.91s         Checking existence of `Any (First Match)`
+    t =    15.01s         Capturing element debug description
+    t =    15.01s     Checking existence of `Any (First Match)`
+    t =    15.11s Collecting debug information to assist test failure triage
+    t =    15.11s     Requesting snapshot of accessibility hierarchy for app with pid 4474
+MISSING Close
+    t =    15.22s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    15.22s     Launch com.apple.mobilesafari
+    t =    15.54s         Wait for accessibility to load
