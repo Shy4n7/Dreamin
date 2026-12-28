@@ -97,7 +97,7 @@ jobs:
       - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - if: matrix.what == 'speed' || matrix.what == 'scroll'
         run: |
-          git worktree add base 6d727f4dd6bf11ae1ffc51874371bcfa78c9e454
+          git worktree add base e5618062804b703663e61a4c27c0ed5006036615
           cp app/src/androidTest/java/com/shyan/dreamin/BarSpeed.kt base/app/src/androidTest/java/com/shyan/dreamin/
           cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - if: matrix.gpu == 'host'
