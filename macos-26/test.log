@@ -1,0 +1,1081 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test -project ui/Check.xcodeproj -scheme Check -destination id=8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F -derivedDataPath dd
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'Tests' in project 'Check'
+        ➜ Explicit dependency on target 'Host' in project 'Check'
+    Target 'Host' in project 'Check' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 63370301f49522a7b326ba55dbc72da8
+Build description path: /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/XCBuildData/63370301f49522a7b326ba55dbc72da8.xcbuilddata
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Check-61e9995a59d85d352bae91a3d4c89a38-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Check-61e9995a59d85d352bae91a3d4c89a38-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyStaticMetadataFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-non-framework-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ProductTypeInfoPlistAdditions.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftConstValuesFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.LinkFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftConstValuesFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.LinkFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyStaticMetadataFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-non-framework-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibPath-normal-arm64.txt (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibInstallName-normal-arm64.txt (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibInstallName-normal-arm64.txt
+
+MkDir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /bin/mkdir -p /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
+
+MkDir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /bin/mkdir -p /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app
+
+Ld /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/__preview.dylib normal (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -install_name @rpath/Host.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_dependency_info.dat -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/__preview.dylib
+
+ProcessInfoPlistFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-infoPlistUtility /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist
+
+SwiftDriver Host normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Host -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ptrauth-3LMREUJIU5HAGOQP87QKH7QL2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdarg-90MLIPP9CE90YXW5EA0PLWQKK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_AvailabilityInternal-4VCUL1MEG2ABLN1PI1BYJKWE0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stddef-DUDO5H80HJIWWJJ5L75AYOZB8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_float-BD4NCIXVAOZV427W7CXRFS0KJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/SwiftShims-B4GB5NB0VMZ1UII66H2HZRRMG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdbool-2VDX7V18DPP48HX85O6DJJ8X7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ptrcheck-6F0MUALPKPNRQ9FZ1CFTHLWPP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/DeveloperToolsSupport-9SOE74137OWUNH4L7EOV3METC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_SwiftConcurrencyShims-BT59HT8P6G96UL4EHU0TI3P8I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation1-BURG4JKGKIS90O6FSUNM0327B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation2-4MC2WRL575YBVMWNKR6UER44J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_limits-ETBZULZ84WPBLGWOJWP2JVTZX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/sys_types-CQ5ILRIZ4SUAR5YRYPESEPKVQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdint-D573M63DGYZ3L51IVZT62QGQ1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_tgmath-5CZHMOPWACLCJPWLJBFENPKD3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation3-8SVQIHUC6PR0I018UZN7EXQ94.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdatomic-188XQ1FZJH2EUPE5CVE1T42WS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_intrinsics-BRHTZY6VTC2TJSW6USS4WTPBV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_inttypes-EPN48TV6QP55V5GUNMXCS4WMD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Darwin-2Y71AWKFSODX58ZWO0L8LJMXD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/simd-9U90LDIPEA36MVOHY4A2WKIBA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/MachO-CZT8ZQ4DZT9762QNQA7OP6C65.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ObjectiveC-ALS3MRNTTILGAEJGHOU7FGZKN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os_object-4E33F3LIE1ZQ174O7TWLHBOYH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os_workgroup-5744S4NLTE8N17ZSLKCK9DVAU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Spatial-CXYRT8CNRN0OJVPDDPYJHX10G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Dispatch-CRF8PSIBS632GZGZHSNFOH4XO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreFoundation-1G7NUHSRLIJ0I8MWUFMEN09IN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/XPC-6CJCUW49BJGU1NU45LRVEXEBA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os-CHBODVQOSG53KS49KMJJM9FQB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Security-AS8TJ5IBW1YLC4F899IYT7MG7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CFNetwork-4D8TMVBW0VGTI97BDZ36IFWNV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreGraphics-V5BFL70DY0AE4UB0GKZR3TFS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Foundation-SVY70IA7F1TXJZUYH9WYGM1G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ImageIO-A9FTQ63HZEQO5A4FW1BT6XE83.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreText-F4IFYKUJANDSNAPSEA802STUI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/OpenGLES-4ZS8CLYQJIIEVCT4A303YDSQM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/OSLog-EZ2YI9GYT3CMGUQFOUHNTCPT1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Accessibility-3RILKLFI7WVL51S1S5VUTDVD2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Symbols-A0LO4MZUAUAQ5JT42Q45IGJ4O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UniformTypeIdentifiers-71Q0ONGDZOMH5O7W7BP5W7MV5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/DataDetection-EUQGAIODYPLKDNCR7MUUV3HV5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/FileProvider-9QZAO6XBWCN28OESK0PZA85TJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UIUtilities-AQLL73GE8YISMQW2JKH5B91YU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UserNotifications-912C998ATE9MLMDMOY7OYV9KM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreTransferable-F1W0F1VH713VWFWY2XTW9AERJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/IOSurface-3UCEYI0PJDLGLEDCNLYNMD2M0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreData-F3UL368BGO0ODODDVVTFGSR2E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Metal-1XH1Q4JRXG5QYGQ2VL6KZFQG8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreVideo-C3NYQLTGII1EXDTBWC236CTEV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/QuartzCore-1O9ZU3WCY3ATZBM2HS9HLGA6K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreImage-A84ZQ6OBD2MWG4OE9GKRJQAHV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UIKit-9DZWE376Y07DP1DQV2KUU3877.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/SwiftUICore-E1NB5OZFU393YHQSU2JYXAYL0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/SwiftUI-8ATUC4GPARC560CFC01ELYT7I.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Host (in target 'Host' from project 'Check')
+
+SwiftCompile normal arm64 /Users/runner/work/Dreamin/Dreamin/ui/Host/App.swift (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    
+
+SwiftCompile normal arm64 Compiling\ App.swift /Users/runner/work/Dreamin/Dreamin/ui/Host/App.swift (in target 'Host' from project 'Check')
+SwiftCompile normal arm64 /Users/runner/work/Dreamin/Dreamin/ui/Host/App.swift (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Host (in target 'Host' from project 'Check')
+
+SwiftDriver\ Compilation\ Requirements Host normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Host -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+SwiftMergeGeneratedHeaders /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/Host-Swift.h /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/Host-Swift.h
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftdoc (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftdoc /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.abi.json (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.abi.json /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftsourceinfo (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftsourceinfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver Tests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Tests -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-6TO0MV51ZGFO58HPIYB6USRU8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/dnssd-DT2V990ISWAOTB3YUDJSLRMLJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Network-8GZS462PX64ETQQ4EWCZX8FSL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-41Q7FCDLRRJ91FTJGQBBUG07G.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-DQZXZ2A2K9LH.swiftmodule
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-Z1KR1PEL3PR0.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Tests (in target 'Tests' from project 'Check')
+
+SwiftCompile normal arm64 /Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    
+
+SwiftCompile normal arm64 Compiling\ WebAppTests.swift /Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift (in target 'Tests' from project 'Check')
+
+SwiftCompile normal arm64 /Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Tests (in target 'Tests' from project 'Check')
+
+SwiftDriver\ Compilation\ Requirements Tests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Tests -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources/Tests-Swift.h /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-Swift.h (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-Swift.h -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources/Tests-Swift.h
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftdoc (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftdoc /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.abi.json (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.abi.json /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftsourceinfo (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftsourceinfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling WebAppTests.swift (in target 'Tests' from project 'Check')
+
+SwiftDriver\ Compilation Tests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Tests -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling App.swift (in target 'Host' from project 'Check')
+
+SwiftDriver\ Compilation Host normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Host -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host.debug.dylib normal (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.LinkFileList -install_name @rpath/Host.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-ExecutorLinkFileList-normal-arm64.txt (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    construct-stub-executor-link-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Host' from project 'Check')
+
+Ld /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host normal (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-ExecutorLinkFileList-normal-arm64.txt /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host.debug.dylib -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host
+
+ExtractAppIntentsMetadata (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ePZtFe/Metal.xctoolchain --module-name Host --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --bundle-identifier dev.dreamin.check.Host --output /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host --dependency-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_dependency_info.dat --stringsdata-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList --metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-28 22:44:23.690 appintentsmetadataprocessor[7017:25938] Starting appintentsmetadataprocessor export
+2026-12-28 22:44:23.702 appintentsmetadataprocessor[7017:25938] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Host.debug.dylib --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Frameworks --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/PlugIns --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/SystemExtensions --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ePZtFe/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist --temp-dir-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/ssu --bundle-id dev.dreamin.check.Host --product-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app --extracted-metadata-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Metadata.appintents --metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList --source-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist --archive-ssu-assets
+2026-12-28 22:44:23.750 appintentsnltrainingprocessor[7077:26059] Parsing options for appintentsnltrainingprocessor
+2026-12-28 22:44:23.751 appintentsnltrainingprocessor[7077:26059] Starting AppIntents SSU YAML Generation
+2026-12-28 22:44:23.758 appintentsnltrainingprocessor[7077:26059] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-RegisterExecutionPolicyException /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app
+
+Validate /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-validationUtility /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /usr/bin/touch -c /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app
+
+ProcessInfoPlistFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Info.plist /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-infoPlistUtility /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Info.plist
+
+Ld /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Tests normal (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.swiftmodule @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Tests
+
+ExtractAppIntentsMetadata (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ePZtFe/Metal.xctoolchain --module-name Tests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 17.0 --bundle-identifier dev.dreamin.check.Tests --output /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest --target-triple arm64-apple-ios17.0-simulator --binary-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Tests --dependency-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_dependency_info.dat --stringsdata-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList --metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-28 22:44:24.263 appintentsmetadataprocessor[7160:26245] Starting appintentsmetadataprocessor export
+2026-12-28 22:44:24.265 appintentsmetadataprocessor[7160:26245] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Tests --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Frameworks --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/PlugIns --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/SystemExtensions --scan-folder /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.ePZtFe/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Info.plist --temp-dir-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ssu --bundle-id dev.dreamin.check.Tests --product-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest --extracted-metadata-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList --source-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Info.plist --archive-ssu-assets
+2026-12-28 22:44:24.294 appintentsnltrainingprocessor[7165:26256] Parsing options for appintentsnltrainingprocessor
+2026-12-28 22:44:24.294 appintentsnltrainingprocessor[7165:26256] Starting AppIntents SSU YAML Generation
+2026-12-28 22:44:24.295 appintentsnltrainingprocessor[7165:26256] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /bin/mkdir -p /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app
+
+CopyPlistFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Info.plist /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME Tests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER dev.dreamin.check.Tests.xctrunner --macro-expansion TESTPRODUCTNAME Tests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER dev.dreamin.check.Tests --copy-value UIDeviceFamily /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest/Info.plist --outdir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app -- /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+CopyAndPreserveArchs /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Tests-Runner (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Tests-Runner -extract arm64
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PkgInfo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+Copy /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-RegisterExecutionPolicyException /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
+
+Touch /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /usr/bin/touch -c /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
+
+2026-12-28 22:47:10.286120+0000 Tests-Runner[10430:37815] [Default] Running tests...
+2026-12-28 22:47:10.394346+0000 Tests-Runner[10430:38261] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-28 22:47:10.441576+0000 Tests-Runner[10430:38264] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[10430]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x105fd8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106480398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 22:47:39.080.
+Test Suite 'Tests.xctest' started at 2026-12-28 22:47:39.086.
+Test Suite 'WebAppTests' started at 2026-12-28 22:47:39.087.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.00s Start Test at 2026-12-28 22:47:39.090
+    t =     1.55s Set Up
+    t =     1.56s Open com.apple.mobilesafari
+    t =     1.56s     Launch com.apple.mobilesafari
+    t =     5.89s         Setting up automation session
+    t =     6.06s         Wait for com.apple.mobilesafari to idle
+    t =    17.35s Waiting 1.0s for Any (First Match) to exist
+    t =    18.38s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    18.38s         Checking existence of `Any (First Match)`
+    t =    19.03s         Capturing element debug description
+    t =    19.03s     Checking existence of `Any (First Match)`
+    t =    19.22s Collecting debug information to assist test failure triage
+    t =    19.22s     Requesting snapshot of accessibility hierarchy for app with pid 12195
+MISSING Continue
+    t =    19.69s Waiting 1.0s for Any (First Match) to exist
+    t =    20.70s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    20.70s         Checking existence of `Any (First Match)`
+    t =    20.96s         Capturing element debug description
+    t =    21.00s     Checking existence of `Any (First Match)`
+    t =    21.24s Collecting debug information to assist test failure triage
+    t =    21.33s     Requesting snapshot of accessibility hierarchy for app with pid 12195
+MISSING Not Now
+    t =    21.64s Waiting 1.0s for Any (First Match) to exist
+    t =    22.65s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.77s         Checking existence of `Any (First Match)`
+    t =    22.98s         Capturing element debug description
+    t =    22.99s     Checking existence of `Any (First Match)`
+    t =    23.15s Find the Any (First Match)
+    t =    23.31s Tap "close" Button
+    t =    23.31s     Wait for com.apple.mobilesafari to idle
+    t =    23.31s     Find the "close" Button
+    t =    23.43s     Check for interrupting elements affecting "close" Button
+    t =    23.59s     Synthesize event
+    t =    24.07s     Wait for com.apple.mobilesafari to idle
+    t =    24.37s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    24.37s     Launch com.apple.mobilesafari
+    t =    24.45s         Setting up automation session
+    t =    24.45s         Wait for com.apple.mobilesafari to idle
+MARK shot-safari
+    t =    36.08s Checking existence of `"ShareButton" Button`
+    t =    67.11s Checking existence of `"ShareButton" Button` (retry 1)
+    t =    80.74s Checking existence of `"Share" Button`
+    t =    81.23s Waiting 2.0s for Any (First Match) to exist
+    t =    82.26s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    82.27s         Checking existence of `Any (First Match)`
+    t =    82.38s Find the Any (First Match)
+    t =    82.63s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =    82.63s     Wait for com.apple.mobilesafari to idle
+    t =    82.68s     Find the "MoreMenuButton" Button
+    t =    82.78s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    83.19s     Synthesize event
+    t =    83.42s         Find the "MoreMenuButton" Button
+    t =    83.58s         Find the "MoreMenuButton" Button
+    t =    83.70s         Find the "MoreMenuButton" Button
+    t =    84.19s     Wait for com.apple.mobilesafari to idle
+    t =    86.89s Waiting 3.0s for Any (First Match) to exist
+    t =    87.96s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    87.97s         Checking existence of `Any (First Match)`
+    t =    88.11s         Capturing element debug description
+    t =    88.93s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    88.93s         Checking existence of `Any (First Match)`
+    t =    89.03s         Capturing element debug description
+    t =    89.91s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    89.91s         Checking existence of `Any (First Match)`
+    t =    90.04s         Capturing element debug description
+    t =    90.04s     Checking existence of `Any (First Match)`
+    t =    90.14s Collecting debug information to assist test failure triage
+    t =    90.14s     Requesting snapshot of accessibility hierarchy for app with pid 12195
+MISSING ShareButton
+    t =    90.27s Waiting 3.0s for Any (First Match) to exist
+    t =    91.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    91.35s         Checking existence of `Any (First Match)`
+    t =    91.54s         Capturing element debug description
+    t =    92.29s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    92.29s         Checking existence of `Any (First Match)`
+    t =    92.39s         Capturing element debug description
+    t =    93.28s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    93.29s         Checking existence of `Any (First Match)`
+    t =    93.36s         Capturing element debug description
+    t =    93.37s     Checking existence of `Any (First Match)`
+    t =    93.44s Collecting debug information to assist test failure triage
+    t =    93.44s     Requesting snapshot of accessibility hierarchy for app with pid 12195
+MISSING Share
+    t =    93.55s Requesting snapshot of accessibility hierarchy for app with pid 12195
+    t =    94.44s Requesting snapshot of accessibility hierarchy for app with pid 12195
+Attributes: Application, 0x113eaabc0, pid: 12195, label: 'Safari'
+Element subtree:
+ →Application, 0x113eaabc0, pid: 12195, label: 'Safari'
+    Window (Main), 0x113eaa940, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113eaaa80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x113eaa300, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x113eaa440, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x113ea83c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x113eaa800, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x113eaa6c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x113ea8140, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x113ea8280, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x113eaa580, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'SafariWindow?View=Narrow&BarsKeptMinimized=false&UUID=F121EDCF-5784-4232-BA52-2559AA20E1A7&UsingLoweredBar=true&IsSecure=false&IsTabBarAvailable=false'
+                        Other, 0x113ea8000, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x113eaa1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                            Other, 0x113eaa080, {{0.0, 0.0}, {402.0, 49.0}}
+                              Other, 0x113ea9f40, {{0.0, 0.0}, {402.0, 49.0}}
+                              Other, 0x113ea9e00, {{0.0, 0.0}, {402.0, 49.0}}
+                            Other, 0x113ea9cc0, {{0.0, 0.0}, {402.0, 62.0}}
+                            ScrollView, 0x113ea9b80, {{0.0, 0.0}, {402.0, 874.0}}
+                              Other, 0x113ea9900, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'TabDocument?IsLoadedUsingDesktopUserAgent=false&InReaderMode=false&UUID=2CD7CBAC-4009-4F9E-ABCE-05694235B5EF&IsPrivate=false&IsPageLoaded=true&WebViewProcessID=12226'
+                                WebView, 0x113ea9a40, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'WebView'
+                                  WebView, 0x113ea9680, {{0.0, 0.0}, {402.0, 874.0}}
+                                    Other, 0x113ea97c0, {{0.0, 0.0}, {402.0, 874.0}}
+                                    WebView, 0x113eaaf80, {{0.0, 0.0}, {402.0, 874.0}}
+                                      Other, 0x113ea9400, {{0.0, 0.0}, {402.0, 874.0}}
+                                        Other, 0x113eaae40, {{0.0, 0.0}, {402.0, 874.0}}
+                                          Other, 0x113ea9540, {{0.0, 62.0}, {402.0, 874.0}}
+                                            Other, 0x113de6800, {{0.0, 62.0}, {402.0, 754.0}}, label: 'Dreamin Test', Focused
+                                              Other, 0x113de75c0, {{24.0, 460.0}, {354.0, 36.0}}, label: 'Nothing playing', value: 1, Focused
+                                                StaticText, 0x113de7480, {{24.0, 462.0}, {189.0, 32.0}}, label: 'Nothing playing', value: Nothing playing, Focused
+                                              Other, 0x113de7340, {{24.0, 512.0}, {354.0, 20.0}}, Focused
+                                                StaticText, 0x113de7200, {{24.0, 512.0}, {37.0, 18.0}}, label: 'ready', value: ready, Focused
+                                              Button, 0x113de6f80, {{24.0, 548.0}, {172.0, 52.0}}, label: 'Play plain', Focused
+                                              Button, 0x113de6e40, {{206.0, 548.0}, {172.0, 52.0}}, label: 'Play effects', Focused
+                                              Button, 0x113de6bc0, {{24.0, 610.0}, {172.0, 52.0}}, label: 'Save songs', Focused
+                                              Button, 0x113de6d00, {{206.0, 610.0}, {172.0, 52.0}}, label: 'Play saved', Focused
+                                              Button, 0x113de6940, {{24.0, 672.0}, {172.0, 52.0}}, label: 'Timer only', Focused
+                                              Button, 0x113de6a80, {{206.0, 672.0}, {172.0, 52.0}}, label: 'Stop all', Focused
+                                    Other, 0x113de5680, {{0.0, 0.0}, {402.0, 874.0}}
+                                      Other, 0x113de57c0, {{0.0, 727.2}, {402.0, 146.8}}
+                                        Image, 0x113de5900, {{-120.0, 732.0}, {642.0, 284.0}}, identifier: 'AdditionalDimmingOverlay'
+                                        Other, 0x113de5400, {{0.0, 727.2}, {402.0, 146.8}}
+                                          Other, 0x113de5540, {{0.0, 727.2}, {402.0, 146.8}}
+                                        Other, 0x113de5180, {{0.0, 727.2}, {402.0, 146.8}}
+                                          Other, 0x113de52c0, {{0.0, 727.2}, {402.0, 146.8}}
+                                          Other, 0x113de4dc0, {{0.0, 727.2}, {402.0, 146.8}}
+                                    Other, 0x113de4f00, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                      Other, 0x113de5040, {{396.0, 65.0}, {3.0, 711.3}}
+                                    Other, 0x113de43c0, {{62.0, 841.0}, {278.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                      Other, 0x113de4500, {{65.0, 868.0}, {272.0, 3.0}}
+                                    Other, 0x113de4640, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                      Other, 0x113de4780, {{396.0, 65.0}, {3.0, 711.3}}
+                                    Other, 0x113de4c80, {{62.0, 841.0}, {278.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                      Other, 0x113de4b40, {{65.0, 868.0}, {272.0, 3.0}}
+                              Other, 0x113de48c0, {{62.0, 841.0}, {278.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                Other, 0x113de4a00, {{59.0, 868.0}, {284.0, 3.0}}
+                              Other, 0x113de4000, {{62.0, 841.0}, {278.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                Other, 0x113de4140, {{59.0, 868.0}, {284.0, 3.0}}
+                        Other, 0x113de4280, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'CapsuleViewController'
+                          Other, 0x113ece940, {{0.0, 776.0}, {402.0, 98.0}}
+                            Other, 0x113ecea80, {{0.0, 776.0}, {402.0, 98.0}}
+                              Other, 0x113ecebc0, {{0.0, 776.0}, {402.0, 98.0}}
+                                Other, 0x113eced00, {{0.0, 776.0}, {402.0, 98.0}}
+                                  Other, 0x113ecee40, {{0.0, 776.0}, {402.0, 98.0}}
+                                    Other, 0x113ecf340, {{0.0, 776.0}, {402.0, 98.0}}
+                                      Other, 0x113ecf480, {{0.0, 776.0}, {402.0, 98.0}}
+                                  Other, 0x113ecef80, {{0.0, 776.0}, {402.0, 98.0}}
+                                    Other, 0x113ecf0c0, {{0.0, 776.0}, {402.0, 98.0}}
+                            Other, 0x113ecf200, {{34.0, 792.0}, {48.0, 48.0}}
+                              Other, 0x113ecfe80, {{34.0, 792.0}, {48.0, 48.0}}
+                                Button, 0x113ece800, {{34.0, 792.0}, {48.0, 48.0}}, identifier: 'BackButton', label: 'Back', Disabled
+                            Other, 0x113ecfc00, {{90.0, 792.0}, {222.0, 48.0}}
+                              Other, 0x113ecfd40, {{90.0, 792.0}, {222.0, 48.0}}
+                                Other, 0x113ecf980, {{90.0, 792.0}, {222.0, 48.0}}
+                                  Other, 0x113ecfac0, {{90.0, 792.0}, {222.0, 48.0}}, identifier: 'CapsuleNavigationBar?isSelected=true&isDistractionControlOverlayUp=false', Selected
+                                    Button, 0x113ecf700, {{94.0, 796.0}, {40.0, 40.0}}, identifier: 'PageFormatMenuButton', label: 'Page Menu'
+                                      StaticText, 0x113ecf840, {{94.0, 796.0}, {0.0, 0.0}}
+                                    TextField, 0x113ecf5c0, {{165.7, 806.0}, {71.0, 20.3}}, identifier: 'TabBarItemTitle', label: 'Address', value: ‎localhost
+                                    Button, 0x10326f700, {{281.3, 805.7}, {17.7, 21.0}}, identifier: 'ReloadButton', label: 'refresh'
+                            Other, 0x113dcae40, {{320.0, 792.0}, {48.0, 48.0}}
+                              Other, 0x113dc8280, {{320.0, 792.0}, {48.0, 48.0}}
+                                Button, 0x113dcb480, {{320.0, 792.0}, {48.0, 48.0}}, identifier: 'MoreMenuButton', label: 'More'
+                  Other, 0x113dca1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x113dca080, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x113dc9e00, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x113dc9f40, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x113dc9b80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113dc9cc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x113dc8000, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x113eaabc0, pid: 12195, label: 'Safari'
+Query chain:
+ →Find: Application 'com.apple.mobilesafari'
+  Output: {
+    Application, 0x113dca440, pid: 12195, label: 'Safari'
+  }
+
+MARK install-FAILED
+    t =    96.69s Open com.apple.mobilesafari
+    t =    96.69s     Activate com.apple.mobilesafari
+    t =    96.89s         Wait for com.apple.mobilesafari to idle
+MARK shot-app
+    t =   103.26s Waiting 15.0s for Any (First Match) to exist
+    t =   104.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   104.34s         Checking existence of `Any (First Match)`
+    t =   104.51s Find the Any (First Match)
+    t =   104.72s Tap "Save songs" Button
+    t =   104.72s     Wait for com.apple.mobilesafari to idle
+    t =   104.76s     Find the "Save songs" Button
+    t =   104.87s     Check for interrupting elements affecting "Save songs" Button
+    t =   105.04s     Synthesize event
+    t =   105.39s     Wait for com.apple.mobilesafari to idle
+    t =   110.41s Waiting 15.0s for Any (First Match) to exist
+    t =   111.46s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   111.47s         Checking existence of `Any (First Match)`
+    t =   113.16s Find the Any (First Match)
+    t =   113.26s Tap "Timer only" Button
+    t =   113.26s     Wait for com.apple.mobilesafari to idle
+    t =   113.26s     Find the "Timer only" Button
+    t =   113.34s     Check for interrupting elements affecting "Timer only" Button
+    t =   113.46s     Synthesize event
+    t =   113.78s     Wait for com.apple.mobilesafari to idle
+MARK lock-idle
+    t =   120.10s Pressing lock button
+MARK wake-idle
+    t =   157.01s Pressing Home button
+MARK shot-idle
+MARK unlock-idle
+    t =   167.35s Pressing Home button
+    t =   169.91s Open com.apple.mobilesafari
+    t =   169.91s     Activate com.apple.mobilesafari
+    t =   169.98s         Wait for com.apple.mobilesafari to idle
+MARK unlocked-idle
+    t =   174.75s Waiting 15.0s for Any (First Match) to exist
+    t =   175.80s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   175.81s         Checking existence of `Any (First Match)`
+    t =   175.94s Find the Any (First Match)
+    t =   176.07s Tap "Play plain" Button
+    t =   176.07s     Wait for com.apple.mobilesafari to idle
+    t =   176.08s     Find the "Play plain" Button
+    t =   176.17s     Check for interrupting elements affecting "Play plain" Button
+    t =   176.29s     Synthesize event
+    t =   176.61s     Wait for com.apple.mobilesafari to idle
+MARK shot-playing
+MARK lock-plain
+    t =   186.25s Pressing lock button
+MARK wake-plain
+    t =   272.75s Pressing Home button
+MARK shot-plain
+    t =   281.42s Waiting 3.0s for Any (First Match) to exist
+    t =   282.51s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   282.53s         Checking existence of `Any (First Match)`
+    t =   284.70s             Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   284.72s         Capturing element debug description
+    t =   284.78s     Checking existence of `Any (First Match)`
+    t =   284.79s         Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   287.39s Find the Any (First Match)
+    t =   287.39s     Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   288.96s Tap "Next Track" Button
+    t =   288.98s     Wait for com.apple.springboard to idle
+    t =   289.28s     Find the "Next Track" Button
+    t =   289.28s         Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   289.73s     Check for interrupting elements affecting "Next Track" Button
+    t =   291.10s         Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   291.22s         Find: Descendants matching predicate identifier == "NotificationShortLookView" OR elementType == 7
+    t =   291.49s     Synthesize event
+    t =   292.09s     Wait for com.apple.springboard to idle
+MARK shot-plain-after-next
+    t =   299.69s Requesting snapshot of accessibility hierarchy for app with pid 4200
+    t =   301.70s Requesting snapshot of accessibility hierarchy for app with pid 4200
+LOCKSCREEN TREE
+Attributes: Application, 0x113de7700, pid: 4200, label: ' '
+Element subtree:
+ →Application, 0x113de7700, pid: 4200, label: ' '
+    Window, 0x113de5cc0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113de7c00, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x113de5b80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113de7e80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x113de7980, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x113de7d40, {{138.3, 14.0}, {125.3, 36.7}}
+            Other, 0x113de6080, {{138.3, 14.0}, {125.3, 36.7}}
+    Window, 0x113de66c0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113de5e00, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x113de5f40, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x113de7840, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x113de7ac0, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x113de6580, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x113de6440, {{138.3, 14.0}, {125.3, 36.7}}
+                Other, 0x113de70c0, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x113de61c0, {{139.3, 15.0}, {123.3, 34.7}}
+          Other, 0x113de5a40, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x113de6300, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x113ecc3c0, {{138.3, 14.0}, {125.3, 36.7}}
+            Other, 0x113ecda40, {{138.3, 14.0}, {125.3, 36.7}}
+              Other, 0x113ecde00, {{139.0, 14.7}, {124.0, 35.3}}
+          Other, 0x113ece300, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x113ecd680, {{138.3, 14.0}, {125.3, 36.7}}, identifier: 'jindo-container-view:1'
+              Other, 0x113ecc500, {{128.3, 10.0}, {145.3, 52.0}}
+              Other, 0x113ece580, {{138.3, 14.0}, {125.3, 36.7}}
+                Other, 0x113ecd7c0, {{138.3, 14.0}, {125.3, 36.7}}
+                  Other, 0x113ecd540, {{138.3, 14.0}, {125.3, 36.7}}
+          Other, 0x113ecdb80, {{218.0, 28.0}, {9.0, 9.0}}
+    Window, 0x113ecdf40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x113ece080, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x113ecd400, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x113ecdcc0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1144b4000, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4140, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4280, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b43c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4500, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4640, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4780, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b48c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4a00, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b4b40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b4c80, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1144b4dc0, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1144b4f00, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b5040, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b5180, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b52c0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1144b5400, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1144b5540, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b5680, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b57c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1144b5900, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1144b5a40, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1144b5b80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1144b5cc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b5e00, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1144b5f40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1144b6080, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b61c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1144b6300, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1144b6440, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b6580, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1144b66c0, {{0.0, 0.0}, {134.0, 291.3}}
+      Other, 0x1144b6800, {{0.0, 0.0}, {134.0, 291.3}}
+        Other, 0x1144b6940, {{0.0, 0.0}, {134.0, 291.3}}
+    Window (Main), 0x1144b6a80, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'SBCoverSheetWindow'
+      Other, 0x1144b6bc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1144b6d00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1144b6e40, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1144b6f80, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1144b70c0, {{0.0, 874.0}, {402.0, 874.0}}
+        Other, 0x1144b7200, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1144b7340, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1144b7480, {{0.0, 0.0}, {402.0, 1748.0}}
+              Other, 0x1144b75c0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1144b7700, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1144b7840, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1144b7980, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1144b7ac0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1144b7c00, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1144b7d40, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1144b7e80, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11447c000, {{0.0, 0.0}, {402.0, 100.0}}
+                Other, 0x11447c140, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11447c280, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x11447c3c0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x11447c500, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x11447c640, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x11447c780, {{0.0, 0.0}, {402.0, 874.0}}
+                            Other, 0x11447c8c0, {{0.0, 0.0}, {402.0, 874.0}}
+                              Other, 0x11447ca00, {{0.0, 0.0}, {402.0, 874.0}}
+                              Other, 0x11447cb40, {{0.0, 0.0}, {402.0, 874.0}}
+                              Other, 0x11447cc80, {{14.0, 165.7}, {374.0, 374.0}}, identifier: 'UIA.MediaControls.ArtworkView'
+                                Other, 0x11447cdc0, {{14.0, 165.7}, {374.0, 374.0}}
+                                Image, 0x11447cf00, {{14.0, 165.7}, {374.0, 374.0}}
+                  Other, 0x11447d040, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11447d180, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11447d2c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x11447d400, {{-145.7, 529.5}, {693.3, 490.2}}
+                  Other, 0x11447d540, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11447d680, {{0.0, 0.0}, {402.0, 874.0}}
+                  ScrollView, 0x11447d7c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x11447d900, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x11447da40, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x11447db80, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x11447dcc0, {{0.0, 0.0}, {402.0, 874.0}}
+                            ScrollView, 0x11447de00, {{0.0, 0.0}, {402.0, 874.0}}
+                              ScrollView, 0x11447df40, {{14.0, -0.0}, {374.0, 219.3}}
+                                ScrollView, 0x11447e080, {{14.0, -0.0}, {374.0, 219.3}}
+                                  Button, 0x11447e1c0, {{14.0, 0.2}, {374.0, 219.0}}, identifier: 'ListCell'
+                                    Other, 0x11447e300, {{14.0, 0.2}, {374.0, 219.0}}, identifier: 'ListCell.ContentView'
+                                      Other, 0x11447e440, {{14.0, 0.2}, {374.0, 219.0}}
+                                        Other, 0x11447e580, {{14.0, 0.2}, {374.0, 219.0}}
+                                          Other, 0x11447e6c0, {{14.0, 0.2}, {374.0, 219.0}}
+                                          Other, 0x11447e800, {{14.0, 0.2}, {374.0, 219.0}}
+                                          Other, 0x11447e940, {{14.0, 0.2}, {374.0, 219.0}}
+                                            Other, 0x11447ea80, {{14.0, 0.2}, {374.0, 219.0}}
+                                  Other, 0x11447ebc0, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                    Other, 0x11447ed00, {{382.0, 51.0}, {3.0, 165.3}}
+                                  Other, 0x11447ee40, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                    Other, 0x11447ef80, {{382.0, 51.0}, {3.0, 165.3}}
+                                Other, 0x11447f0c0, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x11447f200, {{382.0, 51.0}, {3.0, 165.3}}
+                                Other, 0x11447f340, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x11447f480, {{382.0, 51.0}, {3.0, 165.3}}
+                              ScrollView, 0x11447f5c0, {{14.0, 602.2}, {374.0, 143.7}}
+                                ScrollView, 0x11447f700, {{14.0, 602.3}, {374.0, 143.7}}
+                                  Button, 0x11447f840, {{14.0, 602.5}, {374.0, 143.7}}, identifier: 'ListCell'
+                                    Other, 0x11447f980, {{14.0, 602.5}, {374.0, 143.7}}, identifier: 'ListCell.ContentView'
+                                      Other, 0x11447fac0, {{14.0, 602.5}, {374.0, 143.7}}
+                                        Other, 0x11447fc00, {{14.0, 602.5}, {374.0, 143.7}}
+                                          Other, 0x11447fd40, {{14.0, 602.5}, {374.0, 143.7}}
+                                          Other, 0x11447fe80, {{14.0, 602.5}, {374.0, 143.7}}
+                                          Other, 0x1144a4000, {{14.0, 602.5}, {374.0, 143.7}}
+                                            Other, 0x1144a4140, {{14.0, 602.5}, {374.0, 143.7}}, identifier: 'activity-content-view'
+                                              Other, 0x1144a4280, {{14.0, 602.5}, {374.0, 143.7}}
+                                                Other, 0x1144a43c0, {{14.0, 602.5}, {374.0, 143.7}}
+                                                  Other, 0x1144a4500, {{14.0, 602.5}, {374.0, 143.7}}
+                                                    Other, 0x1144a4640, {{14.0, 602.5}, {374.0, 143.7}}
+                                                      Other, 0x1144a4780, {{14.0, 602.5}, {374.0, 143.7}}
+                                                        Other, 0x1144a48c0, {{14.0, 602.5}, {374.0, 143.7}}
+                                                          Other, 0x1144a4a00, {{14.0, 602.5}, {374.0, 143.7}}, identifier: 'UIA.MediaControls.LockscreenView'
+                                                            Other, 0x1144a4b40, {{28.0, 616.5}, {346.0, 40.7}}, label: 'Not Playing, Dreamin web test, Test song four'
+                                                              Button, 0x1144a4c80, {{288.0, 614.5}, {44.0, 44.0}}
+                                                            Other, 0x1144a4dc0, {{34.0, 657.2}, {334.0, 24.0}}, identifier: 'TrackPosition', label: 'Track position', value: zero seconds of ze...
+                                                              StaticText, 0x1144a4f00, {{34.0, 662.5}, {23.7, 13.3}}, label: '–:––'
+                                                              Slider, 0x1144a5040, {{65.7, 665.8}, {263.3, 7.0}}, value: zero seconds, Disabled
+                                                              StaticText, 0x1144a5180, {{337.0, 662.5}, {31.0, 13.3}}, label: '‎−–:––'
+                                                            Other, 0x1144a52c0, {{28.0, 688.2}, {346.0, 44.0}}, identifier: 'UIA.MediaControls.NowPlaying.TransportControlsView'
+                                                              Button, 0x1144a5400, {{103.7, 688.2}, {44.0, 44.0}}, label: 'Previous Track'
+                                                              Button, 0x1144a5540, {{179.0, 688.2}, {44.0, 44.0}}, label: 'Pause'
+                                                              Button, 0x1144a5680, {{254.7, 688.2}, {44.0, 44.0}}, label: 'Next Track'
+                                                              Button, 0x1144a57c0, {{330.0, 688.2}, {44.0, 44.0}}, identifier: 'UIA.MediaControls.NowPlaying.RoutingButton', label: 'Playback Destination'
+                                            Other, 0x1144a5900, {{14.0, 602.5}, {374.0, 143.7}}
+                                              Other, 0x1144a5a40, {{14.0, 602.5}, {374.0, 143.7}}
+                                                Other, 0x1144a5b80, {{14.0, 602.5}, {374.0, 143.7}}
+                                                  Other, 0x1144a5cc0, {{14.0, 602.5}, {374.0, 143.7}}
+                                                    Other, 0x1144a5e00, {{14.0, 602.5}, {374.0, 143.7}}
+                                                      Other, 0x1144a5f40, {{14.0, 602.5}, {374.0, 167.0}}
+                                                  Other, 0x1144a6080, {{14.0, 602.5}, {374.0, 143.7}}
+                                                    Other, 0x1144a61c0, {{14.0, 602.5}, {374.0, 167.0}}
+                                  Other, 0x1144a6300, {{355.0, 602.3}, {30.0, 143.7}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                    Other, 0x1144a6440, {{382.0, 563.3}, {3.0, 36.0}}
+                                  Other, 0x1144a6580, {{355.0, 602.3}, {30.0, 143.7}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                    Other, 0x1144a66c0, {{382.0, 563.3}, {3.0, 36.0}}
+                                Other, 0x1144a6800, {{355.0, 602.2}, {30.0, 143.7}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x1144a6940, {{382.0, 563.2}, {3.0, 36.0}}
+                                Other, 0x1144a6a80, {{355.0, 602.2}, {30.0, 143.7}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x
+MARK unlock-plain
+    t =   306.29s Pressing Home button
+    t =   309.06s Open com.apple.mobilesafari
+    t =   309.06s     Activate com.apple.mobilesafari
+    t =   310.05s         Wait for com.apple.mobilesafari to idle
+MARK unlocked-plain
+MARK away-plain
+    t =   314.70s Pressing Home button
+    t =   360.17s Open com.apple.mobilesafari
+    t =   360.17s     Activate com.apple.mobilesafari
+    t =   360.31s         Wait for com.apple.mobilesafari to idle
+MARK back-plain
+    t =   363.73s Waiting 15.0s for Any (First Match) to exist
+    t =   364.78s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   364.85s         Checking existence of `Any (First Match)`
+    t =   365.02s Find the Any (First Match)
+    t =   365.17s Tap "Play effects" Button
+    t =   365.17s     Wait for com.apple.mobilesafari to idle
+    t =   365.17s     Find the "Play effects" Button
+    t =   365.26s     Check for interrupting elements affecting "Play effects" Button
+    t =   365.44s     Synthesize event
+    t =   365.84s     Wait for com.apple.mobilesafari to idle
+MARK lock-fx
+    t =   372.16s Pressing lock button
+MARK wake-fx
+    t =   427.00s Pressing Home button
+MARK shot-fx
+MARK unlock-fx
+    t =   435.72s Pressing Home button
+    t =   438.36s Open com.apple.mobilesafari
+    t =   438.37s     Activate com.apple.mobilesafari
+    t =   438.45s         Wait for com.apple.mobilesafari to idle
+MARK unlocked-fx
+MARK away-fx
+    t =   443.41s Pressing Home button
+    t =   488.93s Open com.apple.mobilesafari
+    t =   488.93s     Activate com.apple.mobilesafari
+    t =   489.19s         Wait for com.apple.mobilesafari to idle
+MARK back-fx
+MARK server-down
+    t =   492.87s Waiting 15.0s for Any (First Match) to exist
+    t =   493.95s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   493.95s         Checking existence of `Any (First Match)`
+    t =   494.14s Find the Any (First Match)
+    t =   494.29s Tap "Play saved" Button
+    t =   494.30s     Wait for com.apple.mobilesafari to idle
+    t =   494.31s     Find the "Play saved" Button
+    t =   494.38s     Check for interrupting elements affecting "Play saved" Button
+    t =   494.55s     Synthesize event
+    t =   494.89s     Wait for com.apple.mobilesafari to idle
+MARK lock-saved
+    t =   501.24s Pressing lock button
+MARK wake-saved
+    t =   583.29s Pressing Home button
+MARK shot-saved
+MARK unlock-saved
+    t =   591.82s Pressing Home button
+    t =   594.39s Open com.apple.mobilesafari
+    t =   594.40s     Activate com.apple.mobilesafari
+    t =   594.84s         Wait for com.apple.mobilesafari to idle
+MARK unlocked-saved
+MARK server-up
+    t =   599.51s Waiting 8.0s for Any (First Match) to exist
+    t =   600.58s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   600.61s         Checking existence of `Any (First Match)`
+    t =   601.34s Find the Any (First Match)
+    t =   601.48s Tap "Stop all" Button
+    t =   601.48s     Wait for com.apple.mobilesafari to idle
+    t =   601.48s     Find the "Stop all" Button
+    t =   601.57s     Check for interrupting elements affecting "Stop all" Button
+    t =   601.74s     Synthesize event
+    t =   602.15s     Wait for com.apple.mobilesafari to idle
+MARK done
+    t =   604.51s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' passed (606.317 seconds).
+Test Suite 'WebAppTests' passed at 2026-12-28 22:57:45.412.
+	 Executed 1 test, with 0 failures (0 unexpected) in 606.317 (606.325) seconds
+Test Suite 'Tests.xctest' passed at 2026-12-28 22:57:45.413.
+	 Executed 1 test, with 0 failures (0 unexpected) in 606.317 (606.326) seconds
+Test Suite 'All tests' passed at 2026-12-28 22:57:45.414.
+	 Executed 1 test, with 0 failures (0 unexpected) in 606.317 (606.333) seconds
+2026-12-28 22:57:49.574 xcodebuild[5180:20773] [MT] IDETestOperationsObserverDebug: 805.084 elapsed -- Testing started completed.
+2026-12-28 22:57:49.574 xcodebuild[5180:20773] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 22:57:49.575 xcodebuild[5180:20773] [MT] IDETestOperationsObserverDebug: 805.084 sec, +805.084 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Dreamin/Dreamin/dd/Logs/Test/Test-Check-2026.12.28_22-43-44-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
