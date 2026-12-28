@@ -187,7 +187,7 @@ fun HomeScreen(
     }
 
     // Keep pinned to top (index 0, offset 0) as initial Room/network data populates
-    LaunchedEffect(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, trendingCharts.size) {
+    LaunchedEffect(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, recommendations.size, trendingCharts.size) {
         if (!userHasScrolled) {
             listState.scrollToItem(0, 0)
         }
@@ -1757,6 +1757,8 @@ fun SpotifyPlaylistPill(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
+    // Grows with the text, up to where both lines fit at the largest size.
+    val height = 52.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
     val menu = LocalItemMenu.current
     val haptic = rememberDreaminHaptics()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1769,7 +1771,7 @@ fun SpotifyPlaylistPill(
 
     Row(
         modifier = modifier
-            .height(52.dp)
+            .height(height)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1789,7 +1791,7 @@ fun SpotifyPlaylistPill(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PlaylistCover(playlist, 52.dp)
+        PlaylistCover(playlist, height)
 
         Spacer(modifier = Modifier.width(10.dp))
 
@@ -1864,6 +1866,8 @@ fun HomeFeedOnlyContent(
         value = false
         if (chosen.isEmpty()) {
             kotlinx.coroutines.delay(EMPTY_HOME_WAIT_MS)
+            // Otherwise the list stays where it is and the rest comes in above it, out of sight.
+            listState.requestScrollToItem(0)
             value = true
         }
     }
