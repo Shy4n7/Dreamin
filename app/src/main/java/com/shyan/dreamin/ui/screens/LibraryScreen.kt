@@ -14,6 +14,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -64,6 +65,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
@@ -127,7 +129,7 @@ private const val DOWNLOADS_ON_PAGE = 5
 
 /**
  * Everything the person keeps, on one page: playlists, favourites and downloads. [openList] shows one of
- * them in full, in place of the page.
+ * them in full, in place of the page. [isOnTop] is false while something else covers the Library.
  */
 @Composable
 fun LibraryScreen(
@@ -140,6 +142,7 @@ fun LibraryScreen(
     onPlaySongs: (List<Song>, Boolean) -> Unit = { _, _ -> },
     litHeader: LitHeader = remember { LitHeader() },
     isShown: Boolean = true,
+    isOnTop: Boolean = isShown,
     state: PlayerUiState,
     onCreatePlaylist: (String, android.net.Uri?) -> Unit = { _, _ -> },
     onPlayPlaylist: (Long) -> Unit = {},
@@ -245,26 +248,34 @@ fun LibraryScreen(
                 )
                 LibraryList.Favourites -> SongsPage(
                     title = "FAVOURITES",
+                    searchHint = "Search favourites",
                     line = songCount(state.favorites.size),
                     songs = state.favorites,
                     currentSong = state.currentSong,
+                    playColor = playColor,
                     litHeader = litHeader,
                     isShown = isListShown,
+                    isOnTop = isListShown && isOnTop,
                     bottomPadding = bottomPadding,
                     onBack = { onOpenList(null) },
                     onSongClick = { song -> onSongClickInList(song, state.favorites) },
+                    onPlay = onPlaySongs,
                     onAddToQueue = onAddToQueue
                 ) { NoFavourites() }
                 LibraryList.Downloads -> SongsPage(
                     title = "DOWNLOADS",
+                    searchHint = "Search downloads",
                     line = if (state.downloadedSongs.isEmpty()) songCount(0) else "${songCount(state.downloadedSongs.size)}, ready offline",
                     songs = state.downloadedSongs,
                     currentSong = state.currentSong,
+                    playColor = playColor,
                     litHeader = litHeader,
                     isShown = isListShown,
+                    isOnTop = isListShown && isOnTop,
                     bottomPadding = bottomPadding,
                     onBack = { onOpenList(null) },
                     onSongClick = { song -> onSongClickInList(song, state.downloadedSongs) },
+                    onPlay = onPlaySongs,
                     onAddToQueue = onAddToQueue
                 ) { NoDownloads() }
             }
@@ -427,7 +438,7 @@ private fun LibraryPage(
         }
 
         item(key = "favourites_title", contentType = "SectionHeader") {
-            LibrarySection("Favourites", favourites.size, hasMore = favourites.size > CARDS_IN_VIEW) { onOpenList(LibraryList.Favourites) }
+            LibrarySection("Favourites", favourites.size, hasMore = favourites.size > 1) { onOpenList(LibraryList.Favourites) }
         }
         item(key = "favourites", contentType = "FavouriteCards") {
             if (favourites.isEmpty()) {
@@ -442,7 +453,7 @@ private fun LibraryPage(
         }
 
         item(key = "downloads_title", contentType = "SectionHeader") {
-            LibrarySection("Downloads", downloads.size, hasMore = downloads.size > DOWNLOADS_ON_PAGE) { onOpenList(LibraryList.Downloads) }
+            LibrarySection("Downloads", downloads.size, hasMore = downloads.size > 1) { onOpenList(LibraryList.Downloads) }
         }
         if (downloads.isEmpty()) {
             item(key = "no_downloads", contentType = "Hint") { NoDownloads() }
@@ -453,35 +464,80 @@ private fun LibraryPage(
     }
 }
 
-/** All songs of one part of the Library. [empty] stands in for the list while there are none. */
+/**
+ * All songs of one part of the Library, with a search. Shuffle and Play take the songs the search leaves.
+ * [empty] stands in for the list while there are no songs.
+ */
 @Composable
 private fun SongsPage(
     title: String,
+    searchHint: String,
     line: String,
     songs: List<Song>,
     currentSong: Song?,
+    playColor: Color,
     litHeader: LitHeader,
     isShown: Boolean,
+    isOnTop: Boolean,
     bottomPadding: androidx.compose.ui.unit.Dp,
     onBack: () -> Unit,
     onSongClick: (Song) -> Unit,
+    onPlay: (List<Song>, Boolean) -> Unit,
     onAddToQueue: (Song) -> Unit,
     empty: @Composable () -> Unit
 ) {
     val listState = rememberLazyListState()
+    val focus = LocalFocusManager.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val finder = remember(songs) { SongFinder(songs) }
+    val found = remember(finder, query) { finder.find(query) }
+    val isSearching = query.isNotBlank()
+    val isDragged by listState.interactionSource.collectIsDraggedAsState()
+
     LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    BackHandler(enabled = isOnTop && query.isNotEmpty()) {
+        focus.clearFocus()
+        query = ""
+    }
+    // The keyboard covers the lower half of the songs, so it leaves when the list is moved or covered.
+    LaunchedEffect(isDragged, isOnTop) { if (isDragged || !isOnTop) focus.clearFocus() }
+    // The list would stay with the row it showed first, somewhere in the middle of what was found.
+    LaunchedEffect(query) { if (listState.firstVisibleItemIndex > SEARCH_ITEM) listState.scrollToItem(SEARCH_ITEM) }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
     ) {
-        item(key = "header", contentType = "Header") { PageHeader(title, line, onBack) }
+        item(key = "header", contentType = "Header") {
+            PageHeader(title, if (isSearching) "Found ${found.size} of ${songCount(songs.size)}" else line, onBack)
+        }
         if (songs.isEmpty()) {
             item(key = "empty", contentType = "Hint") { empty() }
+        } else {
+            stickyHeader(key = "search", contentType = "Search") {
+                SongSearchRow(
+                    query = query,
+                    onQueryChange = { query = it },
+                    hint = searchHint,
+                    playColor = playColor,
+                    canPlay = found.isNotEmpty(),
+                    onPlay = { isShuffled -> onPlay(found, isShuffled) },
+                    modifier = Modifier
+                        .coversRowsWhen(playColor) { listState.firstVisibleItemIndex >= SEARCH_ITEM }
+                        .padding(top = 8.dp, bottom = 10.dp)
+                )
+            }
+            if (found.isEmpty()) {
+                item(key = "nothing_found", contentType = "Hint") { Hint(Icons.Outlined.Search, "No song found", "Try another word from the title or the artist") }
+            }
         }
-        songRows(songs, currentSong, onSongClick, onAddToQueue)
+        songRows(found, currentSong, { song -> focus.clearFocus(); onSongClick(song) }, onAddToQueue)
         item(key = "bottom", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
     }
 }
+
+/** Where the search is in the list, right below the header. */
+private const val SEARCH_ITEM = 1
 
 private fun androidx.compose.foundation.lazy.LazyListScope.songRows(
     songs: List<Song>,
