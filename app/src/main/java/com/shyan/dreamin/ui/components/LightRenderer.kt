@@ -506,6 +506,7 @@ class LightRenderer(
             check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
             return true
         }
+        com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
         if (!target.hasFrame) {
             val error = GLES30.glGetError()
             check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }

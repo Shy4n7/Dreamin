@@ -1,0 +1,12 @@
+if [ "$1" = pictures ]; then adb shell wm size 1080x2400; adb shell wm density 400; T="HomeLightPictures#pictures"; S=1; else adb shell wm size 540x1200; adb shell wm density 200; T="HomeLightSpeed#speed SongSwitchLeakTest"; S=1; fi
+sleep 5
+adb shell settings put global hide_error_dialogs 1
+for a in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $a $S; done
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+timeout 20 adb logcat -G 16M; timeout 20 adb logcat -c; sleep 10
+(adb logcat -s GLASS:I SHOT:I LightRenderer:W AndroidRuntime:E > /tmp/live.log 2>&1 &)
+for t in $T; do echo "## start $t"; timeout -k 5 900 adb shell am instrument --no-hidden-api-checks -w -e class com.shyan.dreamin.$t com.shyan.dreamin.test/androidx.test.runner.AndroidJUnitRunner | sed 's/^/## /'; done
+sleep 3; grep -v SHOT /tmp/live.log | sed 's/^/## /'; grep SHOT /tmp/live.log
+echo "## crash lines $(timeout 20 adb logcat -b crash -d | wc -l)"; timeout 20 adb logcat -b crash -d | head -40 | sed 's/^/## /'
+pkill -9 -f 'adb logcat' ; true

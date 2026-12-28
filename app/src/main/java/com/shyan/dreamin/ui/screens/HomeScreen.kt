@@ -236,6 +236,8 @@ fun HomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         if (light != null) {
             HomeLight(light, dominantColor, bottomPadding)
+            if (com.shyan.dreamin.LightCount.waves) AmbientSoundwaveHeader(height = 280.dp, scrollOffsetProvider = { scrollOffset }, isPlaying = isPlaying,
+                dynamicColor = dominantColor, primaryGlow = dominantColor, midPurple = secondaryColor, deepIndigo = LocalDreaminColors.current.primaryDeep)
         } else {
         // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
         FluidMeshGradientBackground(
