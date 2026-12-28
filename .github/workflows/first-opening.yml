@@ -7,9 +7,9 @@ permissions:
 jobs:
   frames:
     if: "contains(github.event.head_commit.message, '[frames]')"
-    strategy: { fail-fast: false, matrix: { part: ['--tests *RoboTest'] } }
+    strategy: { fail-fast: false, matrix: { part: ['--tests *FirstPageRoboTest', '--tests *YourHomeRoboTest', '--tests *HomeLayoutTest --tests *FirstOpeningTest --tests *GreetingTest --tests *SpotifyImportServiceTest'] } }
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,8 +19,8 @@ jobs:
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --continue ${{ matrix.part }} > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
-          cut -c1-4000 out.txt; grep -q 'BUILD SUCCESSFUL' out.txt
+          (for i in $(seq 1 6); do sleep 75; p=$(pgrep -f 'Gradle Test Executor|worker.org.gradle.process' | tail -1); if [ -n "$p" ]; then sleep 100; if kill -0 $p 2>/dev/null; then for k in 1 2 3; do echo "STACK"; jstack $p | grep -A45 -E '"(Test worker|SDK 34 Main Thread|main)' ; sleep 5; done; kill -9 $p; fi; fi; done) &
+          bash ./gradlew testDebugUnitTest --continue ${{ matrix.part }} 2>&1 | tee out.txt | cut -c1-4000; grep -q 'BUILD SUCCESSFUL' out.txt
   device:
     if: "contains(github.event.head_commit.message, '[device]')"
     runs-on: ubuntu-latest
