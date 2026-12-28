@@ -38,22 +38,22 @@ object LyricLineMatch {
     /**
      * A song whose lyrics hold the line. [fit] is 0 to 1, [evidence] says how many videos carry its
      * title. [keys] has more than one name when the entry reads "Song - Movie" and either could be it.
+     * [credit] says how many videos name its artist or film too, which a cover does not have.
      */
-    data class Found(val title: String, val keys: Set<String>, val entry: LyricsEntry, val fit: Double, val evidence: Double) {
+    data class Found(val title: String, val keys: Set<String>, val entry: LyricsEntry, val fit: Double, val evidence: Double, val credit: Double) {
         /** Sure enough that looking up more names would not change the answer. */
-        val isCertain: Boolean get() = fit >= 0.95 && evidence >= 1.2
-        internal val score: Double get() = fit * 2 + evidence
+        val isCertain: Boolean get() = fit >= 0.95 && evidence >= 1.2 && credit >= 1.0
+        internal val score: Double get() = fit * 2 + evidence + credit.coerceAtMost(3.0) * 0.5
     }
 
     private const val MIN_WORDS = 3
     private const val HITS_USED = 8
     const val MAX_NAMES = 8
 
-    // Words that uploaders add around a song's name.
+    // Words that uploaders add around a song's name. Leave out any that a title can hold, like "in" or "new".
     private val FILLER = Regex(
         """(?i)\b(official|lyrics?|lyrical|video|full|songs?|audio|hd|uhd|4k|8k|1080p|music|movie|tamil|telugu|hindi|malayalam|""" +
-            """kannada|english|with|status|whatsapp|remastered|live|cover|version|slowed|reverb|title|track|feat|ft|from|in|""" +
-            """the best|best|new|high quality|karaoke)\b"""
+            """kannada|english|status|whatsapp|remastered|cover|version|slowed|reverb|title|track|feat|ft|high quality|karaoke)\b"""
     )
     private val GENERIC = Regex(
         """(?i)\b(evergreen|hits?|jukebox|remix|bgm|lofi|lo-fi|mashup|performance|dubbed|promo|episode|trailer|teaser|superhit|""" +
@@ -110,15 +110,17 @@ object LyricLineMatch {
         if (lineSounds.length < MIN_LINE_SOUNDS) return null
         val evidenceByKey = HashMap<String, Double>()
         // Videos name the film as well as the song, so a title that is also the film's says half as much.
-        val albums = entries.mapTo(HashSet()) { titleKey(it.album.split(AFTER_TITLE, limit = 2).first()) }
+        val films = entries.mapNotNullTo(HashSet()) { entry ->
+            titleKey(entry.album.split(AFTER_TITLE, limit = 2).first()).takeIf { film -> mainTitles(entry.title).none { it.second == film } }
+        }
         return entries.mapNotNull { entry ->
             val names = songNames(entry).associate { (text, key) ->
                 key to (text to evidenceByKey.getOrPut(key) {
-                    evidence(key, lineSounds, searches) * if (key in albums) 0.5 else 1.0
+                    evidence(key, lineSounds, searches) * if (key in films) 0.5 else 1.0
                 })
             }.filterValues { it.second >= MIN_EVIDENCE }
             val (title, evidence) = names.values.maxByOrNull { it.second } ?: return@mapNotNull null
-            Found(title, names.keys, entry, SoundKey.fit(lineSounds, SoundKey.of(entry.lyrics)), evidence)
+            Found(title, names.keys, entry, SoundKey.fit(lineSounds, SoundKey.of(entry.lyrics)), evidence, credit(entry, names.keys, searches))
                 .takeIf { isSure(it, lineSounds.length) }
         }.maxByOrNull { it.score }
     }
@@ -130,39 +132,52 @@ object LyricLineMatch {
     fun pickSong(found: Found, searches: List<List<VideoHit>>, candidates: List<Song>): Song? =
         candidates
             .filter { song -> mainTitles(song.title).any { it.second in found.keys } && !GENERIC.containsMatchIn(song.title) }
-            .maxByOrNull { song ->
+            .map { song ->
                 val album = titleKey(song.album.split(AFTER_TITLE, limit = 2).first())
                 val movie = FROM_MOVIE.find(song.title)?.let { titleKey(it.groupValues[1]) } ?: album
                 fun backed(name: String) = if (name.isEmpty() || name in found.keys) 0.0 else evidence(name, "", searches)
-                val artists = song.artist.split(',', '&').map { titleKey(it) }.filter { it.isNotEmpty() }.count { artist ->
-                    contains(artist, found.entry.artist) || searches.any { hits -> hits.take(HITS_USED).any { contains(artist, it.title) } }
-                }
+                // How much the videos talk about each artist: a cover's singer is in one title, the real one in most.
+                val artists = song.artist.split(',', '&').map { titleKey(it) }.filter { it.isNotEmpty() }.map { artist ->
+                    nameWeight(artist, found.keys, searches).coerceAtMost(3.0) + if (contains(artist, found.entry.artist)) 0.5 else 0.0
+                }.sortedDescending().take(2).sum()
                 val gapMs = abs(song.duration - found.entry.durationMs)
                 val hasSameLength = song.duration > 0 && found.entry.durationMs > 0 && gapMs <= SAME_LENGTH_MS
                 val fromMovie = backed(movie)
-                var score = fromMovie * 2 + artists.coerceAtMost(2) * 1.5 + log10(song.playCount.coerceAtLeast(1L).toDouble()) * 0.1
+                var score = fromMovie * 2 + artists * 0.75 + log10(song.playCount.coerceAtLeast(1L).toDouble()) * 0.1
                 if (backed(album) > 0) score += 0.5
-                // The same title alone is often another song altogether.
-                if (fromMovie == 0.0 && artists == 0) score -= 2.0
+                // The same title alone is often another song altogether. An upload was found by the line itself.
+                if (fromMovie == 0.0 && artists == 0.0 && song.album != UPLOAD) return@map song to -1.0
                 if (hasSameLength) score += 1.0
                 val dub = DUBBED.find(song.title)?.groupValues?.get(1)
                 if (dub != null && dub.lowercase() !in "${found.entry.title} ${found.entry.album}".lowercase()) score -= 1.0
                 if (REMAKE.containsMatchIn("${song.title} ${song.artist} ${song.album}")) score -= 2.0
                 if (!song.id.startsWith("yt_")) score += 0.5
                 if (song.album == UPLOAD) score -= 1.0
-                score
+                song to score.coerceAtLeast(0.0)
             }
+            .filter { it.second >= 0.0 }
+            .maxByOrNull { it.second }?.first
 
     /** Album name of a plain YouTube upload, as the rest of the app writes it. */
     const val UPLOAD = "YouTube"
 
-    /** What to add to the title when asking for the song: the artist, if the videos know them too. */
-    fun artistHint(found: Found, searches: List<List<VideoHit>>): String {
-        val key = titleKey(found.entry.artist)
-        val isKnown = key.isNotEmpty() && key !in found.keys &&
-            searches.any { hits -> hits.take(HITS_USED).any { contains(key, "${it.title} | ${it.artist}") } }
-        return if (isKnown) found.entry.artist else ""
-    }
+    /** What to look the recording up by: the title with the artist and with the film, whichever the videos know too. */
+    fun recordingQueries(found: Found, searches: List<List<VideoHit>>): List<String> =
+        listOf(found.entry.artist, found.entry.album.split(AFTER_TITLE, limit = 2).first().trim())
+            .filter { nameWeight(titleKey(it), found.keys, searches) > 0 }
+            .map { "${found.title} $it" }
+
+    private fun credit(entry: LyricsEntry, keys: Set<String>, searches: List<List<VideoHit>>): Double =
+        (entry.artist.split(',', '&') + entry.album.split(AFTER_TITLE, limit = 2).first())
+            .maxOf { nameWeight(titleKey(it), keys, searches) }
+
+    /** Like [evidence], for a name that may also stand in the artist line. */
+    private fun nameWeight(key: String, songKeys: Set<String>, searches: List<List<VideoHit>>): Double =
+        if (key.isEmpty() || key in songKeys) 0.0 else searches.sumOf { hits ->
+            hits.take(HITS_USED).withIndex().sumOf { (index, hit) ->
+                if (contains(key, "${hit.title} | ${hit.artist}")) weight(index, hit) else 0.0
+            }
+        }
 
     private val FROM_MOVIE = Regex("""(?i)from\s+["“”'‘’]*([^"“”'‘’)\]]+)""")
     private val DUBBED = Regex("""(?i)[(\[]\s*(tamil|telugu|hindi|malayalam|kannada)\s*[)\]]""")
@@ -173,11 +188,12 @@ object LyricLineMatch {
     private const val MIN_EVIDENCE = 0.3
     private const val SAME_LENGTH_MS = 4_000L
 
-    // The looser the line fits, the more videos must carry the title. Measured on 48 lines in five languages.
+    // The looser the line fits, the more videos must carry the title. Measured on 69 lines in five languages.
     private fun isSure(found: Found, lineLength: Int): Boolean = when {
         found.fit >= 0.9 -> true
-        found.fit >= 0.8 -> found.evidence >= 1.2
-        found.fit >= 0.74 -> found.evidence >= 2.4 && lineLength >= 8
+        found.fit >= 0.87 -> found.evidence >= 1.8
+        found.fit >= 0.8 -> found.evidence >= 3.0 && found.credit >= 1.0
+        found.fit >= 0.74 -> found.evidence >= 4.5 && found.credit >= 2.0 && lineLength >= 8
         else -> false
     }
 

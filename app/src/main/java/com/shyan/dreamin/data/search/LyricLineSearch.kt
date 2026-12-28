@@ -37,11 +37,11 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
      * The song [line] comes from, or null when there is no sure answer. [results] is what the normal
      * search found; a query that they already explain is not looked up at all.
      */
-    suspend fun find(line: String, results: List<Song>): Song? {
+    suspend fun find(line: String, results: List<Song>): Song? = withContext(Dispatchers.Default) {
         val key = line.trim().lowercase()
-        answers.get(key)?.let { return it.song }
-        if (!LyricLineMatch.couldBeLyrics(line) || LyricLineMatch.isExplainedBy(line, results)) return null
-        return try {
+        answers.get(key)?.let { return@withContext it.song }
+        if (!LyricLineMatch.couldBeLyrics(line) || LyricLineMatch.isExplainedBy(line, results)) return@withContext null
+        try {
             // A lookup that ran out of time says nothing about the line, so it is not remembered.
             withTimeoutOrNull(TIMEOUT_MS) { lookUp(line.trim()) }?.also { if (it.isFinal) answers.put(key, it) }?.song
         } catch (e: CancellationException) {
@@ -78,15 +78,20 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
     }
 
     private suspend fun playable(found: LyricLineMatch.Found, searches: List<List<VideoHit>>): Song? = coroutineScope {
-        val inCatalog = async { catalog.searchOnDevice(found.title, limit = 20) }
-        val onYouTubeMusic = async { YouTubeTrackResolver.searchYouTubeMusic("${found.title} ${LyricLineMatch.artistHint(found, searches)}") }
+        val queries = LyricLineMatch.recordingQueries(found, searches)
+        val inCatalog = (listOf(found.title) + queries.take(1)).map { async { catalog.searchOnDevice(it, limit = 20) } }
+        val onYouTubeMusic = async {
+            val query = queries.firstOrNull() ?: found.title
+            // YouTube Music now and then answers with an empty page and has the songs a moment later.
+            YouTubeTrackResolver.searchYouTubeMusic(query).ifEmpty { YouTubeTrackResolver.searchYouTubeMusic(query) }
+        }
         val uploads = searches.flatten().filter { it.id.isNotBlank() }.map {
             Song(
                 id = "yt_${it.id}", title = it.title, artist = it.artist.ifBlank { "YouTube" }, artworkUrl = it.artworkUrl,
-                duration = it.durationMs, language = "YouTube", album = LyricLineMatch.UPLOAD
+                duration = it.durationMs, language = "YouTube", album = if (it.isSong) "" else LyricLineMatch.UPLOAD
             )
         }
-        LyricLineMatch.pickSong(found, searches, inCatalog.await() + onYouTubeMusic.await() + uploads)
+        LyricLineMatch.pickSong(found, searches, inCatalog.awaitAll().flatten() + onYouTubeMusic.await() + uploads)
     }
 
     private suspend fun searchYouTubeMusic(query: String): List<VideoHit>? {
