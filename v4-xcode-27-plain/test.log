@@ -2,3 +2,4 @@ Command line invocation:
     /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ui/Check.xcodeproj -scheme Check -destination id=F852F897-E237-4900-A00E-504F5C61EED1 -derivedDataPath dd
 
 2026-12-28 23:17:58.781 xcodebuild[5381:21524] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:18:27.181950+0000 Tests-Runner[6185:24003] [Default] Running tests...
