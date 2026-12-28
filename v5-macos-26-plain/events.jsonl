@@ -17,3 +17,6 @@
 {"src": "test", "w": 1798500855740, "ev": "install-FAILED"}
 {"src": "page", "r": 1798500859793, "w": 1798500856416, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798500861578, "ev": "shot-app"}
+{"src": "test", "w": 1798500873779, "ev": "shot-playing"}
+{"src": "test", "w": 1798500877089, "ev": "lock-plain"}
+{"src": "page", "r": 1798500884194, "w": 1798500882710, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
