@@ -99,27 +99,27 @@ class ItemMenuTest {
     @Test
     fun aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere() {
         shot("home")
-        dotsOf("Alpha Song").click()
+        dotsOf("Beta Song").click()
         options("Add to playlist", "Play next", "Add to queue", "Add to favourites", "Download", "Go to album", "Go to artist")
         shot("home-song-menu")
         tapDesc("Add to Gym")
         see(By.text("Added to Gym"))
-        assertEquals(listOf("id-Gamma", "id-Delta", "id-Alpha"), songIds(gym))
+        assertEquals(listOf("id-Gamma", "id-Delta", "id-Beta"), songIds(gym))
 
-        see(By.text("Alpha Song")).longClick()
+        see(By.text("Beta Song")).longClick()
         tapDesc("Already in Gym")
         see(By.text("Already in Gym"))
         assertEquals(3, songIds(gym).size)
 
-        dotsOf("Beta Song").click()
+        dotsOf("Alpha Song").click()
         tapText("Add to favourites")
         see(By.text("Added to favourites"))
-        dotsOf("Beta Song").click()
+        dotsOf("Alpha Song").click()
         see(By.text("Remove from favourites"))
         device.pressBack()
     }
 
-    @Test
+    BetaTest
     fun aNewPlaylistCanBeMadeFromAnySong() {
         dotsOf("Alpha Song").click()
         tapText("Add to playlist")
@@ -177,7 +177,7 @@ class ItemMenuTest {
 
     @Test
     fun libraryRowsAndCards() {
-        tapText("Library")
+        tapDesc("Library")
         see(By.text("2 playlists"))
         dotsOf("Gym").click()
         options("Shuffle", "Rename", "Delete playlist")
@@ -280,6 +280,7 @@ class ItemMenuTest {
         val rowIcon = see(By.desc("Add to playlist"))
         rowIcon.click()
         see(By.text("New playlist"))
+        shot("picker-from-row")
         tapText("Chill")
         see(By.text("Added to Chill"))
         assertEquals(1, songIds(chill).size)

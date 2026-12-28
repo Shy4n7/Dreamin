@@ -195,9 +195,11 @@ internal fun PlaylistPickerSheet(
     onNewPlaylist: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
+    // A sheet takes its height from its first content, so it opens once the list is there.
+    val picks = rememberPlaylistPicks(songId) ?: return
+    val sorted = remember(playlists, picks) { picks.sort(playlists) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val run = rememberSheetRunner(sheetState, onDismiss)
-    val picks = rememberPlaylistPicks(songId)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -236,20 +238,17 @@ internal fun PlaylistPickerSheet(
                 },
                 onClick = onNewPlaylist
             )
-            if (picks != null) {
-                val sorted = remember(playlists, picks) { picks.sort(playlists) }
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    items(sorted, key = { it.id }) { playlist ->
-                        val hasSong = playlist.id in picks.containing
-                        PlaylistSheetRow(
-                            label = playlist.name,
-                            tint = colors.onSurface,
-                            detail = if (hasSong) "Already added" else songsLabel(playlist.songCount),
-                            isTicked = hasSong,
-                            leading = { SheetArtwork(playlist.coverUrl, size = 40.dp) },
-                            onClick = { run { onSelect(playlist.id) } }
-                        )
-                    }
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                items(sorted, key = { it.id }) { playlist ->
+                    val hasSong = playlist.id in picks.containing
+                    PlaylistSheetRow(
+                        label = playlist.name,
+                        tint = colors.onSurface,
+                        detail = if (hasSong) "Already added" else songsLabel(playlist.songCount),
+                        isTicked = hasSong,
+                        leading = { SheetArtwork(playlist.coverUrl, size = 40.dp) },
+                        onClick = { run { onSelect(playlist.id) } }
+                    )
                 }
             }
         }

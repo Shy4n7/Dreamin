@@ -338,7 +338,7 @@ private fun OptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onClosed,
         sheetState = sheetState,
-        containerColor = colors.surfaceHighest.copy(alpha = 0.92f),
+        containerColor = colors.surfaceHighest,
         contentColor = colors.onSurface,
         shape = DreaminShapes.sheet,
         modifier = Modifier.border(

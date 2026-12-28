@@ -1067,7 +1067,7 @@ fun SearchAlbumCard(
                 },
                 onClick = onClick
             )
-            .padding(bottom = 4.dp),
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -1163,7 +1163,7 @@ fun SearchAlbumCard(
             }
         }.ifBlank { "Movie soundtrack" }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = album.title,
@@ -1402,7 +1402,7 @@ fun HorizontalSongCard(
                     menu.openSong(song)
                 }
             )
-            .padding(bottom = 4.dp),
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -1443,7 +1443,7 @@ fun HorizontalSongCard(
             }
         }
         Spacer(modifier = Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.displayTitle,
