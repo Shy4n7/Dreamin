@@ -1031,3 +1031,28 @@ MARK shot-app
     t =   184.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
     t =   184.20s         Checking existence of `Any (First Match)`
     t =   184.26s         Capturing element debug description
+    t =   185.22s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   185.22s         Checking existence of `Any (First Match)`
+    t =   185.26s         Capturing element debug description
+    t =   186.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   186.20s         Checking existence of `Any (First Match)`
+    t =   186.26s         Capturing element debug description
+    t =   187.22s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   187.23s         Checking existence of `Any (First Match)`
+    t =   187.28s         Capturing element debug description
+    t =   188.22s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   188.22s         Checking existence of `Any (First Match)`
+    t =   188.27s         Capturing element debug description
+    t =   189.18s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   189.18s         Checking existence of `Any (First Match)`
+    t =   189.22s         Capturing element debug description
+    t =   189.22s     Checking existence of `Any (First Match)`
+    t =   189.26s Collecting debug information to assist test failure triage
+    t =   189.26s     Requesting snapshot of accessibility hierarchy for app with pid 7554
+MISSING Save songs
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:76: error: -[Tests.WebAppTests testWebApp] : XCTAssertTrue failed
+MARK server-down
+    t =   195.28s Waiting 15.0s for Any (First Match) to exist
+    t =   196.35s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   196.35s         Checking existence of `Any (First Match)`
+    t =   196.43s         Capturing element debug description
