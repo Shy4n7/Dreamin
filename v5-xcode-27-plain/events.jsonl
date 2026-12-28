@@ -32,3 +32,9 @@
 {"src": "test", "w": 1798501125342, "ev": "open-page"}
 {"src": "test", "w": 1798501137326, "ev": "shot-safari"}
 {"src": "test", "w": 1798501144344, "ev": "shot-menu0"}
+{"src": "test", "w": 1798501153064, "ev": "shot-share"}
+{"src": "test", "w": 1798501164573, "ev": "shot-add"}
+{"src": "page", "r": 1798501173331, "w": 1798501173258, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798501178628, "ev": "shot-added"}
+{"src": "test", "w": 1798501188409, "ev": "shot-page0"}
+{"src": "page", "r": 1798501196491, "w": 1798501195027, "ev": "visibility", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
