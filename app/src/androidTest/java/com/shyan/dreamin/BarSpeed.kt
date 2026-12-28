@@ -188,13 +188,17 @@ class BarSpeed {
             if (back) for (i in steps downTo 0) { touch(MotionEvent.ACTION_MOVE, w * .5f, from + by * i / steps, d); Thread.sleep(16) }
             touch(MotionEvent.ACTION_UP, w * .5f, if (back) from else from + by, d)
         }
+        fun labels(node: android.view.accessibility.AccessibilityNodeInfo?): List<String> = if (node == null) listOf("no window") else listOfNotNull(node.contentDescription?.toString(), node.text?.toString()) + (0 until node.childCount).flatMap { if (node.getChild(it) == null) emptyList() else labels(node.getChild(it)) }
         fun find(node: android.view.accessibility.AccessibilityNodeInfo?, label: String): android.graphics.Rect? {
             if (node == null) return null
             if (node.contentDescription?.toString()?.startsWith(label) == true || node.text?.toString()?.startsWith(label) == true) return android.graphics.Rect().also { node.getBoundsInScreen(it) }
             for (i in 0 until node.childCount) find(node.getChild(i), label)?.let { return it }
             return null
         }
-        fun press(label: String): Boolean { val r = find(ins.uiAutomation.rootInActiveWindow, label) ?: return false.also { Log.i("GLASS", "$name nothing called $label") }; tap(r.exactCenterX(), r.exactCenterY()); return true }
+        fun press(label: String): Boolean {
+            var r: android.graphics.Rect? = null; for (i in 0 until 10) { r = find(ins.uiAutomation.rootInActiveWindow, label); if (r != null) break; Thread.sleep(300) }
+            if (r == null) return false.also { Log.i("GLASS", "$name nothing called $label in ${labels(ins.uiAutomation.rootInActiveWindow).take(14)}") }; tap(r.exactCenterX(), r.exactCenterY()); return true
+        }
         fun back() { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }
         fun report(what: String, from: Long, end: Long = SystemClock.uptimeMillis()) {
             val seen = LightCount.shown.filter { it.place == com.shyan.dreamin.ui.components.LightPlace.Home && it.at in from..end }
@@ -211,7 +215,14 @@ class BarSpeed {
         fun state() = vm.uiState.value.playbackState::class.simpleName
         during("the first song ever starts", 12_000) { ins.runOnMainSync { vm.playSongFromList(songs[2], songs) } }
         repeat(3) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) }
-        for (page in listOf("Home", "Library")) {
+        run {
+            during("Home, listening page opens", 1000) { press("Recognize music") }; Thread.sleep(3000); during("Home, listening page closes", 3500) { back() }
+            for (n in 1..2) { var up = false
+                measure(activity, "scrolling the header in and out, $n", 10) { up = !up; drag(if (up) h * .6f else h * .45f, if (up) -h * .15f else h * .15f, 14, 0) }
+                repeat(2) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) } }
+            during("Home to Library", 3000) { press("Library") }; during("Library to Home", 3000) { press("Home") }
+        }
+        for (page in listOf("Library")) {
             if (page == "Library") { press(page); Thread.sleep(3000) }
             for (paused in listOf(false, true)) {
                 if ((state() != "Playing") != paused) { ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(4000) }
@@ -222,7 +233,7 @@ class BarSpeed {
                 for (i in 0 until 40) { if (!vm.uiState.value.isLoadingChart) break; Thread.sleep(1000) }
                 Thread.sleep(2000)
                 during("$at, pulled a little and put back", 3000) { drag(h * .4f, h * .1f, 20, 800, back = true) }
-                during("$at, header half folded, held", 1500) { drag(h * .6f, -h * .055f, 20, 1500, back = true) }
+                during("$at, header half folded, held", 1500) { drag(h * .6f, -h * .04f, 20, 1500, back = true) }
                 during("$at, scrolled away and back", 3500) { drag(h * .7f, -h * .35f, 16, 300); Thread.sleep(1500); drag(h * .35f, h * .5f, 16, 0) }
                 repeat(2) { drag(h * .35f, h * .4f, 20, 0); Thread.sleep(2500) }
             }
