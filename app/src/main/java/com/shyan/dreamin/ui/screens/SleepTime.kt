@@ -17,6 +17,8 @@ internal fun minutesLeft(endMs: Long, nowMs: Long): Int = ((endMs - nowMs + MINU
 /** The next or previous step of five minutes, as the timer has always had them: 5 to 100. */
 internal fun steppedMinutes(minutes: Int, isMore: Boolean): Int {
     val step = SLEEP_STEP_MINUTES
+    // Less time must never turn into more, when fewer than five minutes are left.
+    if (!isMore && minutes <= step) return minutes
     val next = if (isMore) (minutes / step + 1) * step else ((minutes + step - 1) / step - 1) * step
     return next.coerceIn(step, SLEEP_LONGEST_MINUTES)
 }
