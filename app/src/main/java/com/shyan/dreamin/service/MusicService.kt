@@ -121,6 +121,12 @@ class MusicService : MediaLibraryService() {
         const val CUSTOM_COMMAND_SET_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_SET_SLEEP_TIMER"
         const val CUSTOM_COMMAND_CANCEL_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_CANCEL_SLEEP_TIMER"
         const val CUSTOM_COMMAND_SLEEP_END_OF_SONG = "com.shyan.dreamin.COMMAND_SLEEP_END_OF_SONG"
+        /**
+         * The app's own skips. The player's next command is refused while the song after this one
+         * isn't lined up yet, so a second quick skip did nothing.
+         */
+        const val CUSTOM_COMMAND_NEXT = "com.shyan.dreamin.COMMAND_NEXT"
+        const val CUSTOM_COMMAND_PREVIOUS = "com.shyan.dreamin.COMMAND_PREVIOUS"
         const val EXTRA_SLEEP_TIMER_END_MS = "sleep_timer_end_ms"
         const val EXTRA_SLEEP_TIMER_END_OF_SONG = "sleep_timer_end_of_song"
     }
@@ -295,6 +301,8 @@ class MusicService : MediaLibraryService() {
                     .add(SessionCommand(CUSTOM_COMMAND_SET_SLEEP_TIMER, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_SLEEP_END_OF_SONG, Bundle.EMPTY))
+                    .add(SessionCommand(CUSTOM_COMMAND_NEXT, Bundle.EMPTY))
+                    .add(SessionCommand(CUSTOM_COMMAND_PREVIOUS, Bundle.EMPTY))
                     .build()
 
                 val availablePlayerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
@@ -323,6 +331,8 @@ class MusicService : MediaLibraryService() {
                     CUSTOM_COMMAND_SET_SLEEP_TIMER -> sleepTimer?.setEndTime(args.getLong(EXTRA_SLEEP_TIMER_END_MS, 0L))
                     CUSTOM_COMMAND_CANCEL_SLEEP_TIMER -> sleepTimer?.cancel()
                     CUSTOM_COMMAND_SLEEP_END_OF_SONG -> sleepTimer?.setEndOfSong()
+                    CUSTOM_COMMAND_NEXT -> queueController?.skipToNext()
+                    CUSTOM_COMMAND_PREVIOUS -> queueController?.skipToPrevious()
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }

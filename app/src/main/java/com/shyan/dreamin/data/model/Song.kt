@@ -1,6 +1,7 @@
 package com.shyan.dreamin.data.model
 
 import androidx.compose.runtime.Immutable
+import com.shyan.dreamin.data.local.DownloadIndex
 import com.google.gson.annotations.SerializedName
 
 private val FROM_SUFFIX_REGEX = Regex("""\s*[\(\[]?\s*[Ff][Rr][Oo][Mm]\s+.+[\)\]]?\s*$""")
@@ -236,6 +237,7 @@ data class PlayerUiState(
     val lyricsState: LyricsState = LyricsState.Idle,
     val isLyricsViewOpen: Boolean = false,
     val downloadedSongs: List<Song> = emptyList(),
+    val downloads: DownloadIndex = DownloadIndex.EMPTY,
     val downloadingSongIds: Set<String> = emptySet(),
     val selectedArtistProfile: ArtistProfile? = null,
     val spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
