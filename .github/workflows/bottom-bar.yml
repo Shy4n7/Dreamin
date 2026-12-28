@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['--tests *RoboTest.info*', '--tests *RoboTest.home*']
+        part: ['--tests *RoboTest.infoSheetLargeText']
     if: "contains(github.event.head_commit.message, '[frames]')"
     runs-on: ubuntu-latest
     timeout-minutes: 8

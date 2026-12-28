@@ -121,5 +121,5 @@ class BackupRoboTest {
     private fun info(scale: Float) = home(null, fontScale = 1f) { CompositionLocalProvider(LocalBackupActions provides BackupActions({ done += "save" }, { done += "restore" })) { DreaminInfoSheet { done += "closed" } } }
     private fun dialogWindow() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
     @Test fun infoSheet() { info(1f); shot("i1_info", dialogWindow()); rule.onNodeWithText("Save to a file").performClick(); rule.onNodeWithText("Restore").performClick(); assertEquals(listOf("closed", "save", "closed", "restore"), done) }
-    @org.robolectric.annotation.Config(fontScale = 1.8f) @Test fun infoSheetLargeText() { info(1.8f); shot("i2_info_large", dialogWindow()); rule.onNodeWithText("Restore").performScrollTo(); frames(20); shot("i3_info_large_end", dialogWindow()) }
+    @org.robolectric.annotation.Config(fontScale = 1.8f) @Test fun infoSheetLargeText() { info(1.8f); shot("i2_info_large", dialogWindow()); repeat(3) { rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }; frames(60) }; rule.onNodeWithText("Restore").assertIsDisplayed(); shot("i3_info_large_end", dialogWindow()) }
 }
