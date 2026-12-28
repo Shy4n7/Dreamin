@@ -624,3 +624,11 @@ MARK shot-app
     t =   248.60s             Wait for com.apple.webapp to idle
 MARK lock-swap
     t =   254.93s         Pressing lock button
+MARK wake-swap
+    t =   321.22s         Pressing Home button
+MARK shot-swap
+MARK unlock-swap
+    t =   329.89s         Pressing Home button
+    t =   332.66s         Open com.apple.webapp
+    t =   332.72s             Activate com.apple.webapp
+    t =   333.82s                 Wait for com.apple.webapp to idle
