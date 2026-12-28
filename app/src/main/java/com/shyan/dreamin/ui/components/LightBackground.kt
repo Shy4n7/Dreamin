@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.Coil
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.shyan.dreamin.R
@@ -189,7 +190,8 @@ fun LightBackground(
         },
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = shownAlpha.value }
+            .graphicsLayer { alpha = shownAlpha.value },
+        update = { it.post(it::requestHighestFrameRate) }
     )
 }
 
@@ -237,7 +239,9 @@ private fun Context.lightShaders(): LightShaders {
 private suspend fun loadCover(context: Context, url: String?): Bitmap? = withContext(Dispatchers.IO) {
     if (url.isNullOrBlank()) return@withContext null
     try {
-        val request = ImageRequest.Builder(context).data(url).allowHardware(false).size(COVER_PX * 2).build()
+        // Kept out of the memory cache, where this small copy would replace the full cover.
+        val request = ImageRequest.Builder(context).data(url).allowHardware(false).size(COVER_PX * 2)
+            .memoryCachePolicy(CachePolicy.DISABLED).build()
         val result = Coil.imageLoader(context).execute(request) as? SuccessResult
         (result?.drawable as? BitmapDrawable)?.bitmap?.let(::squareCover)
     } catch (e: CancellationException) {

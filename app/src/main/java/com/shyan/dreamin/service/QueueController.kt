@@ -345,8 +345,8 @@ class QueueController(
         preloadJob = scope.launch {
             try {
                 if (delayMs > 0L) delay(delayMs)
-                val url = streamResolver.resolve(next)
-                if (url.isBlank()) return@launch
+                val url = resolveUpcoming(next)
+                if (url.isNullOrBlank()) return@launch
                 val latest = store.state.value
                 if (latest.currentSong?.id != current.id) return@launch
                 if (QueueTransitions.upcomingSong(latest)?.id != next.id) return@launch
@@ -363,6 +363,24 @@ class QueueController(
                 android.util.Log.w(TAG, "Failed to preload '${next.title}': ${e.message}")
             }
         }
+    }
+
+    /**
+     * Tries again after a failed lookup, because the network can be away for a moment. A song that ends
+     * with nothing after it in the player lets Android stop the app while the screen is off.
+     */
+    private suspend fun resolveUpcoming(next: Song): String? {
+        repeat(PRELOAD_TRIES) { attempt ->
+            if (attempt > 0) delay(PRELOAD_RETRY_MS)
+            try {
+                return streamResolver.resolve(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "Failed to preload '${next.title}': ${e.message}")
+            }
+        }
+        return null
     }
 
     private fun pruneItemsBeforeCurrent() {
@@ -384,6 +402,8 @@ class QueueController(
     private companion object {
         const val TAG = "QueueController"
         const val PRELOAD_SETTLE_MS = 1_200L
+        const val PRELOAD_TRIES = 5
+        const val PRELOAD_RETRY_MS = 20_000L
         const val EXTENSION_WAIT_MS = 2_500L
         const val MAX_CONSECUTIVE_FAILURES = 3
         const val SKIP_DEBOUNCE_MS = 350L

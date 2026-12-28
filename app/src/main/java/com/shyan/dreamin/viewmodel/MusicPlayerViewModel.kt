@@ -42,6 +42,7 @@ import com.shyan.dreamin.data.recommendation.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -74,12 +75,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val MAX_LISTEN_TICK_MS = 3_000L
         const val SERVICE_CONNECT_DELAY_MS = 250L
         const val PAUSED_POLL_EXTRA_DELAY_MS = 400L
+        const val COVERS_AHEAD = 4
+        const val COVERS_BEHIND = 2
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val REPLAY_START_WINDOW_MS = 1_000L
         const val REPLAY_MIN_PLAYED_MS = 3_000L
     }
 
+    private val appVisible = MutableStateFlow(true)
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -200,6 +204,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 }
             }
         }
+        viewModelScope.launch { keepNearbyCoversLoaded() }
         viewModelScope.launch {
             PlaybackQueueStore.haltMessage.collect { message ->
                 if (message != null) _uiState.update { it.copy(playbackState = PlaybackState.Error(message)) }
@@ -1451,12 +1456,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private var positionPollerJob: Job? = null
 
-    @Volatile
-    private var appVisible = true
-
     /** Called from the activity: the progress bar only needs fast updates while it can be seen. */
     fun setAppVisible(visible: Boolean) {
-        appVisible = visible
+        if (appVisible.value == visible) return
+        appVisible.value = visible
+        if (visible) prefetchQueueArtworks(_uiState.value.queue, _uiState.value.currentSong?.id)
     }
 
     private fun startPositionPoller() {
@@ -1469,7 +1473,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 // Listen time is still counted while hidden, so stay under MAX_LISTEN_TICK_MS.
                 val pollDelay = when {
                     !isScreenOn -> 2500L
-                    !appVisible -> 1000L
+                    !appVisible.value -> 1000L
                     else -> 100L
                 }
                 delay(pollDelay)
@@ -1500,9 +1504,34 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Keeps the full covers around the playing song decoded, so a swipe either way shows its cover at
+     * once. Only a few at a time, and none while the app is hidden.
+     */
+    private suspend fun keepNearbyCoversLoaded() {
+        val context = getApplication<Application>()
+        val width = context.resources.displayMetrics.widthPixels
+        combine(_uiState, appVisible) { state, visible ->
+            if (visible) QueueOps.around(state.queue, state.resolvedCurrentIndex(), COVERS_BEHIND, COVERS_AHEAD).map { it.displayArtworkUrl }
+            else emptyList()
+        }.distinctUntilChanged().collect { urls ->
+            urls.filter { it.isNotBlank() }.forEach { url ->
+                coil.Coil.imageLoader(context).enqueue(
+                    coil.request.ImageRequest.Builder(context)
+                        .data(url)
+                        .size(width)
+                        .scale(coil.size.Scale.FILL)
+                        .precision(coil.size.Precision.INEXACT)
+                        .build()
+                )
+            }
+        }
+    }
+
+    /** Finds the official posters of the next songs. Their covers load in [keepNearbyCoversLoaded]. */
     fun prefetchQueueArtworks(queue: List<Song>, currentSongId: String?) {
+        if (!appVisible.value) return
         viewModelScope.launch(Dispatchers.IO) {
-            val context = getApplication<Application>()
             val currentIndex = queue.indexOfFirst { it.id == currentSongId }
             val nextSongs = if (currentIndex >= 0) {
                 queue.drop(currentIndex + 1).take(5)
@@ -1516,14 +1545,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         val official = com.shyan.dreamin.data.service.OfficialArtworkService.resolveOfficialMoviePoster(song, background = true)
                         if (!official.isNullOrBlank() && official != song.artworkUrl) {
                             updateSongArtworkAcrossApp(song.id, official)
-                        }
-                        val finalUrl = official ?: song.displayArtworkUrl
-                        if (finalUrl.isNotBlank()) {
-                            val req = coil.request.ImageRequest.Builder(context)
-                                .data(finalUrl)
-                                .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-                                .build()
-                            coil.Coil.imageLoader(context).enqueue(req)
                         }
                     } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
                 }
