@@ -23,6 +23,7 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   lyricscost*) [ $W = lyricscostbig ] && adb shell settings put system font_scale 2.0; sleep 3
     put .; t NewScreens#lyricscost 200 "-e label warmup -e blur 0"; for n in 1 2; do for b in 0 1; do t NewScreens#lyricscost 200 "-e label new-blur$b.$n -e blur $b"; done; [ $n = 1 ] && { put base; for m in 1 2; do t NewScreens#lyricscost 200 "-e label before$m"; done; put .; }; done;;
+  lyricsopen) for n in 1 2; do put .; t NewScreens#lyricsopen 200 "-e label new$n"; put base; t NewScreens#lyricsopen 200 "-e label before$n"; done;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
