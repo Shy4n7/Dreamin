@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -245,6 +246,8 @@ internal fun QuickScrollHandle(listState: LazyListState, songs: List<Song>, song
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
+                    // Wider than the strip that the handle moves in, so it reaches out over the songs.
+                    .wrapContentWidth(Alignment.End, unbounded = true)
                     .offset { IntOffset(-HANDLE_TOUCH.roundToPx(), (heldAt * (trackPx - HANDLE_HEIGHT.toPx())).roundToInt()) }
                     .clip(DreaminShapes.medium)
                     .background(colors.surfaceHighest)

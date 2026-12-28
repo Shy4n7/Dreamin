@@ -136,6 +136,8 @@ internal fun SongsPage(
         val remove by rememberUpdatedState {
             onRemove(chosen)
             stopSelecting()
+            query = ""
+            focus.clearFocus()
         }
         val count = if (isOnTop) chosen.size else 0
         LaunchedEffect(count) { onBottomAction(if (count == 0) null else BottomAction("Remove $count from this phone", Icons.Outlined.Delete) { remove() }) }
