@@ -18,7 +18,6 @@ import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.ceil
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -64,14 +63,17 @@ class LightFrame(
     val riseEnd: Float,
     val riseStart: Float,
     /** On Home, 1 while a song plays, less on pause and 0 without a song. */
-    val riseLight: Float
+    val riseLight: Float,
+    /** On Home, how much light there is in the waves behind the header, and the height where the header ends. */
+    val headerLight: Float,
+    val headerEnd: Float
 )
 
 /** The screens that show the light. Only one of them is drawn at a time. */
 enum class LightPlace { Home, NowPlaying }
 
-/** The size of a view's drawing surface. A view that covers only the bottom of the screen has a smaller [height]. */
-internal data class LightSurfaceSize(val width: Int, val height: Int, val screenHeight: Int)
+/** The size of a view's drawing surface. */
+internal data class LightSurfaceSize(val width: Int, val height: Int)
 
 /**
  * Draws the app's light on its own thread: a sheet of rays bends through a moving glass
@@ -117,7 +119,6 @@ class LightRenderer(
     private val targets = arrayOfNulls<Target>(LightPlace.entries.size)
     private var current: Target? = null
     private var failed = false
-    // The picture that would fill the whole screen. A view on the bottom part of it shows its lower rows.
     private var width = 0
     private var height = 0
 
@@ -138,7 +139,6 @@ class LightRenderer(
     private val lightTexture = IntArray(1)
     private val lightFramebuffer = IntArray(1)
     private var averagedFrames = 0
-    private var averagedPart = 1f
     private var stillFrames = 0
     private var frameNumber = 0
     private var lastStartMs = 0L
@@ -527,9 +527,9 @@ class LightRenderer(
     /** Both screens share one picture, so this only does something when the size of the screen changes. */
     private fun fitScreen(size: LightSurfaceSize): Boolean {
         if (size.width <= 0 || size.height <= 0) return false
-        if (size.width != width || size.screenHeight != height) {
+        if (size.width != width || size.height != height) {
             width = size.width
-            height = size.screenHeight
+            height = size.height
             createLightBuffer()
         }
         return true
@@ -549,9 +549,6 @@ class LightRenderer(
         }
         lastFrame = frame
         lastStartMs = startMs
-        val region = visiblePart(frame)
-        if (region != averagedPart) averagedFrames = 0
-        averagedPart = region
         // Eight bits per colour are too coarse to average without leaving traces.
         if (lightFormat != GLES30.GL_RGBA16F) averagedFrames = 0
         averagedFrames = minOf(averagedFrames + 1, maxOf(moving, stillFrames))
@@ -582,6 +579,8 @@ class LightRenderer(
         GLES30.glUniform2f(uniform("bend.uCoverCenter"), frame.coverX, frame.coverY)
         GLES30.glUniform1f(uniform("bend.uCoverSize"), frame.coverSize)
         GLES30.glUniform2f(uniform("bend.uSource"), frame.sourceX, frame.sourceY)
+        // The light behind the header belongs to Home. It leaves while Now Playing opens.
+        GLES30.glUniform1f(uniform("bend.uHeader"), if (frame.headerLight > 0f) 1f - frame.grown else 0f)
         GLES30.glUniform4fv(uniform("bend.uGlass"), 1, frame.glass, 0)
         GLES30.glUniform1i(uniform("bend.uCoverA"), 1)
         GLES30.glUniform1i(uniform("bend.uCoverB"), 2)
@@ -598,14 +597,6 @@ class LightRenderer(
         GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0)
     }
 
-    /** The part of the screen, from the bottom, that [frame] can light up. The rest is not drawn at all. */
-    private fun visiblePart(frame: LightFrame): Float {
-        if (frame.grown > 0f) return 1f
-        val aspect = height.toFloat() / width
-        // In steps, so a bottom bar that is still moving into place does not start the average anew each time.
-        return (ceil((aspect - frame.riseEnd + GLOW_REACH) / aspect * PART_STEPS) / PART_STEPS).coerceIn(0f, 1f)
-    }
-
     private fun drawRays(frame: LightFrame, share: Float) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
         GLES30.glViewport(0, 0, lightWidth, lightHeight)
@@ -614,8 +605,6 @@ class LightRenderer(
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
-        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
-        GLES30.glScissor(0, 0, lightWidth, ceil(lightHeight * visiblePart(frame)).toInt())
         if (share < 1f) {
             GLES30.glUseProgram(fadeProgram)
             GLES30.glUniform1f(uniform("fade.uKeep"), 1f - share)
@@ -642,7 +631,6 @@ class LightRenderer(
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, INDEX_COUNT, GLES30.GL_UNSIGNED_INT, 0)
         }
         GLES30.glDisable(GLES30.GL_BLEND)
-        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -666,6 +654,9 @@ class LightRenderer(
         GLES30.glUniform1f(uniform("screen.uGrown"), frame.grown)
         GLES30.glUniform2f(uniform("screen.uRise"), frame.riseEnd, frame.riseStart)
         GLES30.glUniform1f(uniform("screen.uRiseLight"), frame.riseLight)
+        GLES30.glUniform1f(uniform("screen.uHeaderLight"), frame.headerLight)
+        GLES30.glUniform1f(uniform("screen.uHeaderEnd"), frame.headerEnd)
+        GLES30.glUniform1f(uniform("screen.uTime"), frame.time)
         GLES30.glUniform1f(uniform("screen.uHeaderY"), frame.headerY)
         GLES30.glUniform1f(uniform("screen.uTextY"), frame.textY)
         GLES30.glBindVertexArray(quadVao)
@@ -684,9 +675,6 @@ class LightRenderer(
         const val NUDGES = 16
         const val SETTLE_FRAMES = 16
         const val SETTLE_DELAY_MS = 50L
-        /** How far the soft glow around a line reaches, in screen widths. */
-        const val GLOW_REACH = 0.15f
-        const val PART_STEPS = 8f
         const val RAY_COUNT = (GRID_X + 1) * (GRID_Y + 1)
         const val MAX_WAIT_NANOS = 1_000_000_000L
 
