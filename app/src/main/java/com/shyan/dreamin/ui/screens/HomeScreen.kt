@@ -105,8 +105,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
-import com.shyan.dreamin.ui.components.LightPlace
-import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
@@ -131,6 +129,8 @@ fun HomeScreen(
     secondaryColor: Color = LocalDreaminColors.current.meshSecondary,
     accentColor: Color = LocalDreaminColors.current.meshAccent,
     light: AppLight? = null,
+    litHeader: LitHeader = remember { LitHeader() },
+    isShown: Boolean = true,
     isSearchActive: Boolean,
     searchQuery: String,
     searchResults: List<Song>,
@@ -234,10 +234,13 @@ fun HomeScreen(
         { song: Song -> keyboard?.hide(); onSongClick(song) }
     }
 
+    val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
+    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) {
+        maxOf((scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f), hiddenBySearch)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        if (light != null) {
-            HomeLight(light, dominantColor, listState, isSearchActive) { (scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) }
-        } else {
+        if (light == null) {
             // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
             FluidMeshGradientBackground(
                 dominantColor = dominantColor,
@@ -2035,51 +2038,6 @@ fun HomeFeedOnlyContent(
         item(key = "home_bottom_spacer", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
     }
 }
-
-/**
- * The app's light on Home: it is behind the header, and fades out as the header folds away
- * ([folded] goes from 0 to 1) and during a search. A faint, still glow keeps the header from being plain
- * black then.
- */
-@Composable
-private fun HomeLight(
-    light: AppLight,
-    glowColor: Color,
-    listState: LazyListState,
-    isSearchActive: Boolean,
-    folded: () -> Float
-) {
-    LaunchedEffect(light, listState) {
-        try {
-            snapshotFlow { listState.isScrollInProgress }.collect(light::hold)
-        } finally {
-            light.hold(false)
-        }
-    }
-    val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
-    val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
-    val currentFolded by rememberUpdatedState(folded)
-    val hidden = { maxOf(currentFolded(), hiddenBySearch) }
-    LaunchedEffect(light) {
-        try {
-            snapshotFlow { hidden() == 1f }.collect { light.isHomeCovered = it }
-        } finally {
-            light.isHomeCovered = false
-        }
-    }
-    LightView(light, LightPlace.Home, Modifier.graphicsLayer { alpha = 1f - hidden() })
-    Spacer(
-        Modifier
-            .fillMaxWidth()
-            .height(HEADER_GLOW_HEIGHT)
-            .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.copy(alpha = HEADER_GLOW), Color.Transparent))) }
-    )
-}
-
-private val HEADER_GLOW_HEIGHT = 240.dp
-private const val HEADER_GLOW = 0.14f
-/** How far the list moves until the header has folded away. */
-private const val HEADER_FOLD_PX = 110f
 
 @Composable
 fun HomeHeader(

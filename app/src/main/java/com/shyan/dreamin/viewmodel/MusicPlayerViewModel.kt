@@ -46,12 +46,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
@@ -74,15 +78,13 @@ private fun List<Song>.withPoster(songId: String, poster: String): List<Song> {
 class MusicPlayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
-        const val MAX_LISTEN_TICK_MS = 3_000L
         const val SERVICE_CONNECT_DELAY_MS = 250L
         const val PAUSED_POLL_EXTRA_DELAY_MS = 400L
         const val COVERS_AHEAD = 4
         const val COVERS_BEHIND = 2
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
-        const val REPLAY_START_WINDOW_MS = 1_000L
-        const val REPLAY_MIN_PLAYED_MS = 3_000L
+        const val NIGHTS_KEPT_MS = 5_000L
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -101,13 +103,22 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val userPrefs = com.shyan.dreamin.data.local.UserPreferencesDataStore(getApplication<Application>())
     private val db = AppDatabase.getInstance(getApplication<Application>())
     private val historyRepo = PlayHistoryRepository(db.playHistoryDao())
+    private val rewindRepo = com.shyan.dreamin.data.rewind.RewindRepository(
+        db.playHistoryDao(), com.shyan.dreamin.data.local.PlayDetailsDatabase.getInstance(getApplication<Application>()).dao()
+    )
+
+    /** The nights with music, the newest first. Read only while the Library shows them. */
+    val nights: StateFlow<List<com.shyan.dreamin.data.rewind.Night>?> =
+        rewindRepo.nights.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), null)
+    val coverColors: StateFlow<Map<String, Int>> =
+        rewindRepo.coverColors.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), emptyMap())
+    private val colorSearch = Mutex()
     private val favoritesRepo = FavoritesRepository(db.favoriteDao())
     private val statsRepo = StatsRepository(db.playHistoryDao())
     private val playlistRepo = com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao())
     val downloadRepo = DownloadRepository(getApplication(), db.downloadDao())
     private val streamResolver = com.shyan.dreamin.service.StreamResolver(downloadRepo, api)
     private val importMatchDao = db.importMatchDao()
-    private val analyticsTracker = com.shyan.dreamin.data.local.PlaybackAnalyticsTracker(historyRepo, statsRepo)
 
     private var isListenerAttached = false
     private var currentPlayJob: Job? = null
@@ -137,11 +148,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val hasMore: Boolean
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
-
-    private var listenSong: Song? = null
-    private var listenedMs: Long = 0L
-    private var listenDurationMs: Long = 0L
-    private var lastListenTickMs: Long = 0L
 
     private fun PlayerUiState.resolvedCurrentIndex(): Int =
         QueueOps.resolveCurrentIndex(queue, currentSong?.id, currentQueueIndex)
@@ -1153,6 +1159,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Finds the colours of these covers, so the nights in Rewind can be drawn. */
+    fun findCoverColors(covers: List<String>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            colorSearch.withLock { runCatching { rewindRepo.findColors(getApplication(), covers) }.onFailure { it.logIgnored("Rewind") } }
+        }
+    }
+
     fun shuffleAndPlayList(songs: List<Song>) {
         if (songs.isEmpty()) return
         val shuffled = songs.shuffled()
@@ -1304,9 +1317,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY && listenSong == null) {
-                _uiState.value.currentSong?.let { beginListen(it) }
-            }
             val c = controller
             val isPlaying = c?.isPlaying == true
             val playWhenReady = c?.playWhenReady == true
@@ -1318,28 +1328,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     else -> PlaybackState.Paused
                 }
                 state == Player.STATE_ENDED -> {
-                    finishListen()
                     if (QueueTransitions.onAutoEnd(PlaybackQueueStore.state.value) == com.shyan.dreamin.data.queue.AutoEndAction.Stop) PlaybackState.Paused
                     else PlaybackState.Loading
                 }
                 else -> PlaybackState.Idle
             }
             _uiState.update { it.copy(playbackState = playbackState) }
-        }
-
-        override fun onPositionDiscontinuity(
-            oldPosition: Player.PositionInfo,
-            newPosition: Player.PositionInfo,
-            reason: Int
-        ) {
-            val isRestart = reason == Player.DISCONTINUITY_REASON_SEEK &&
-                oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
-                newPosition.positionMs < REPLAY_START_WINDOW_MS &&
-                oldPosition.positionMs >= REPLAY_MIN_PLAYED_MS
-            if (!isRestart) return
-            val song = _uiState.value.currentSong ?: return
-            finishListen()
-            beginListen(song)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1386,49 +1380,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
             _progress.value = PlaybackProgress(0L, duration)
             _uiState.value.currentSong?.let { activeSong ->
-                val isSameSongReload = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && listenSong?.id == activeSong.id
-                if (!isSameSongReload) {
-                    finishListen()
-                    beginListen(activeSong)
-                }
                 publishStreamSource(activeSong.id)
                 refreshArtworkAndColor(activeSong)
                 refreshLyricsForCurrentSong()
                 prefetchQueueArtworks(_uiState.value.queue, activeSong.id)
             }
         }
-    }
-
-    private fun beginListen(song: Song) {
-        listenSong = song
-        listenedMs = 0L
-        listenDurationMs = song.duration
-        lastListenTickMs = 0L
-    }
-
-    private fun finishListen() {
-        val song = listenSong ?: return
-        val listened = listenedMs
-        val duration = listenDurationMs
-        listenSong = null
-        listenedMs = 0L
-        viewModelScope.launch(Dispatchers.IO) {
-            analyticsTracker.recordTrackEnd(song, listened, duration)
-        }
-    }
-
-    private fun accumulateListenTime(c: MediaController, durationMs: Long) {
-        val song = listenSong ?: return
-        if (c.currentMediaItem?.mediaId != song.id) {
-            lastListenTickMs = 0L
-            return
-        }
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (lastListenTickMs > 0L) {
-            listenedMs += (now - lastListenTickMs).coerceIn(0L, MAX_LISTEN_TICK_MS)
-        }
-        lastListenTickMs = now
-        if (durationMs > 0L) listenDurationMs = durationMs
     }
 
     /** Shows where [songId] really streams from and what the player found in the file. */
@@ -1478,7 +1435,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         positionPollerJob = viewModelScope.launch {
             while (isActive) {
                 val isScreenOn = powerManager?.isInteractive ?: true
-                // Listen time is still counted while hidden, so stay under MAX_LISTEN_TICK_MS.
                 val pollDelay = when {
                     !isScreenOn -> 2500L
                     !appVisible.value -> 1000L
@@ -1487,14 +1443,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 delay(pollDelay)
                 val c = controller ?: continue
                 if (!c.isPlaying) {
-                    lastListenTickMs = 0L
                     delay(PAUSED_POLL_EXTRA_DELAY_MS)
                     publishPosition(c)
                     continue
                 }
                 val pos = c.currentPosition.coerceAtLeast(0L)
                 val dur = c.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
-                accumulateListenTime(c, dur)
                 val current = _progress.value
                 if (pos != current.currentPositionMs || dur != current.durationMs) {
                     _progress.value = PlaybackProgress(pos, dur)

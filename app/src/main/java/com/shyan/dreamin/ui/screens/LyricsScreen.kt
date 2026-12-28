@@ -70,10 +70,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -110,6 +114,7 @@ import kotlinx.coroutines.flow.StateFlow
 private const val BROWSE_REST_MS = 6_000L
 private const val SEEK_SETTLED_MS = 500L
 private const val SEEK_WAIT_MS = 2_000L
+private val LIST_EDGE = 20.dp
 private const val PAST_ALPHA = 0.66f
 private const val NEXT_ALPHA = 0.84f
 private const val LINES_BEFORE = 2
@@ -320,7 +325,7 @@ private fun SungLine(lines: List<LyricLine>, sung: Int, title: String, onLineCli
         ) { index ->
             val grown by transition.animateFloat({ DreaminMotion.standard() }, label = "sung_line_size") { if (it == EnterExitState.Visible) 1f else SMALL_SCALE }
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxWidth().height(height * SUNG_LINE_TOP).clipToBounds(), verticalArrangement = Arrangement.Bottom) {
+                WholeChildren(Modifier.height(height * SUNG_LINE_TOP), isFromBottom = true) {
                     for (i in (index - LINES_BEFORE).coerceAtLeast(0) until index) SmallLine(lines[i].text, PAST_ALPHA) { onLineClick(i) }
                 }
                 Box(
@@ -387,14 +392,14 @@ private fun largestStyle(text: String, width: Int, height: Int, measurer: TextMe
 
 /** A column that leaves out what does not fit any more, instead of cutting a line in half. */
 @Composable
-private fun WholeChildren(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { children, constraints ->
+private fun WholeChildren(modifier: Modifier, isFromBottom: Boolean = false, content: @Composable () -> Unit) = Layout(content, modifier) { children, constraints ->
     val placeables = children.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
     layout(constraints.maxWidth, constraints.maxHeight) {
-        var y = 0
-        for (placeable in placeables) {
-            if (y + placeable.height > constraints.maxHeight) break
-            placeable.place(0, y)
-            y += placeable.height
+        var used = 0
+        for (placeable in if (isFromBottom) placeables.asReversed() else placeables) {
+            if (used + placeable.height > constraints.maxHeight) break
+            placeable.place(0, if (isFromBottom) constraints.maxHeight - used - placeable.height else used)
+            used += placeable.height
         }
     }
 }
@@ -408,7 +413,15 @@ private fun AllLines(
         // The page around it takes the drags, because it also has to notice them while the list is hidden.
         userScrollEnabled = false,
         contentPadding = PaddingValues(top = 12.dp, bottom = 84.dp),
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            // Lines fade out at the edges, where the light goes on behind them.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val edge = LIST_EDGE.toPx() / size.height
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            }
     ) {
         itemsIndexed(lines, key = { index, _ -> index }, contentType = { _, _ -> "line" }) { index, line ->
             val color = if (index == sung) accent else Color.White

@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
@@ -83,6 +85,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -119,6 +122,8 @@ private const val REPEAT_MS = 130L
 private const val BLINK_EVERY_MS = 6_500L
 private const val EYES_AT_START = 0.56f
 private const val EYES_AT_END = 0.05f
+private val CLOCK = 124.dp
+private val CLOCK_SIDEWAYS = 100.dp
 private val ButtonGround = Color(0xE61C1C2A)
 
 /** The sleep timer as the player knows it. */
@@ -208,6 +213,66 @@ fun SleepScreen(
     val eyes = rememberEyes(if (isDone) 0f else EYES_AT_START + (EYES_AT_END - EYES_AT_START) * passed, blinks = !rests && !isDone)
     fun lit(rest: Float, full: Float = 1f) = rest + (full - rest) * awake.value
 
+    val header: @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).buttons(awake, rests), contentAlignment = Alignment.Center) {
+            IconButton(onClose, Modifier.size(44.dp).align(Alignment.CenterStart), enabled = !rests) {
+                Icon(Icons.Filled.KeyboardArrowDown, "Close sleep", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(28.dp))
+            }
+            Text("Sleep", color = Color.White, style = SonicNocturneTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    val clockAndMessage: @Composable (Dp) -> Unit = { size ->
+        val time = remember(now / MINUTE_MS) { clockText(context, now) }
+        // The size of the digits is part of the picture, so large text settings do not push them off the screen.
+        val digits = with(LocalDensity.current) { size.toSp() }
+        Text(
+            time, color = Color.White, maxLines = 1, softWrap = false,
+            style = SonicNocturneTypography.displayLarge.copy(fontSize = digits, lineHeight = 1.0.em, letterSpacing = (-0.035).em, fontWeight = FontWeight.Bold),
+            modifier = Modifier.graphicsLayer { alpha = lit(if (isDone) 0.36f else 0.78f - 0.32f * passed) }
+        )
+        val message = when {
+            isDone -> "Music stopped"
+            timer.isEndOfSong -> "Music stops after this song"
+            timer.endMs == null -> "Choose when the music stops"
+            rests -> "${minutesLeft(timer.endMs, now)} min left"
+            else -> "Music stops at ${clockText(context, timer.endMs)}"
+        }
+        Text(
+            message, color = Color.White, style = SonicNocturneTypography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp).graphicsLayer { alpha = lit(if (isDone) 0.46f else 0.60f, 0.86f) }
+        )
+    }
+    val cat: @Composable (Modifier) -> Unit = { modifier ->
+        val total = if (timer.endMs != null && !isDone) timer.endMs - (timer.startMs ?: now) else 0L
+        SleepCat(
+            passed = { tail.value }, eyesOpen = { eyes.value }, brightness = { lit(restBrightness) },
+            dots = remember(total) { sleepDots(total) },
+            modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)
+        )
+    }
+    val timerButtons: @Composable () -> Unit = {
+        TimerButtons(timer, now, Modifier.buttons(awake, rests), isEnabled = !rests, onSetMinutes, onSetEndOfSong, onTimerOff)
+    }
+    val songOrNote: @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp), contentAlignment = Alignment.Center) {
+            SongRow(song, playbackState, dominantColor, secondaryColor, !rests, onPlayPause, Modifier.buttons(awake, rests))
+            val note = when {
+                !isDone -> song?.displayTitle.orEmpty()
+                holdsScreen -> "Screen turns off after ${clockText(context, (timer.doneMs ?: now) + SCREEN_AFTER_MUSIC_MS)}"
+                else -> ""
+            }
+            if (rests) {
+                Text(
+                    note, color = Color.White, style = SonicNocturneTypography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer { alpha = (1f - awake.value) * 0.48f; translationX = shift.value.x.dp.toPx(); translationY = shift.value.y.dp.toPx() }
+                )
+            }
+        }
+    }
+    val moving = Modifier.graphicsLayer { translationX = shift.value.x.dp.toPx(); translationY = shift.value.y.dp.toPx() }
+
     Box(
         modifier
             .fillMaxSize()
@@ -227,64 +292,35 @@ fun SleepScreen(
                 }
             }
     ) {
-        Column(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
         ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).buttons(awake, rests), contentAlignment = Alignment.Center) {
-                IconButton(onClose, Modifier.size(44.dp).align(Alignment.CenterStart), enabled = !rests) {
-                    Icon(Icons.Filled.KeyboardArrowDown, "Close sleep", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(28.dp))
+            if (maxWidth > maxHeight) {
+                // A phone that stands sideways next to the bed: the cat on the left, all else beside it.
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        cat(moving.weight(1f))
+                        songOrNote()
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(moving, horizontalAlignment = Alignment.CenterHorizontally) { clockAndMessage(CLOCK_SIDEWAYS) }
+                        Spacer(Modifier.height(14.dp))
+                        timerButtons()
+                    }
                 }
-                Text("Sleep", color = Color.White, style = SonicNocturneTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            }
-            Column(
-                Modifier.weight(1f).graphicsLayer { translationX = shift.value.x.dp.toPx(); translationY = shift.value.y.dp.toPx() },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val time = remember(now / MINUTE_MS) { clockText(context, now) }
-                // The size of the digits is part of the picture, so large text settings do not push them off the screen.
-                val digits = with(LocalDensity.current) { 124.dp.toSp() }
-                Text(
-                    time, color = Color.White, maxLines = 1, softWrap = false,
-                    style = SonicNocturneTypography.displayLarge.copy(fontSize = digits, lineHeight = 1.0.em, letterSpacing = (-0.035).em, fontWeight = FontWeight.Bold),
-                    modifier = Modifier.graphicsLayer { alpha = lit(if (isDone) 0.36f else 0.78f - 0.32f * passed) }
-                )
-                val message = when {
-                    isDone -> "Music stopped"
-                    timer.isEndOfSong -> "Music stops after this song"
-                    timer.endMs == null -> "Choose when the music stops"
-                    rests -> "${minutesLeft(timer.endMs, now)} min left"
-                    else -> "Music stops at ${clockText(context, timer.endMs)}"
-                }
-                Text(
-                    message, color = Color.White, style = SonicNocturneTypography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp).graphicsLayer { alpha = lit(if (isDone) 0.46f else 0.60f, 0.86f) }
-                )
-                val total = if (timer.endMs != null && !isDone) timer.endMs - (timer.startMs ?: now) else 0L
-                SleepCat(
-                    passed = { tail.value }, eyesOpen = { eyes.value }, brightness = { lit(restBrightness) },
-                    dots = remember(total) { sleepDots(total) },
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp).widthIn(max = 420.dp)
-                )
-            }
-            TimerButtons(timer, now, Modifier.buttons(awake, rests), isEnabled = !rests, onSetMinutes, onSetEndOfSong, onTimerOff)
-            Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp), contentAlignment = Alignment.Center) {
-                SongRow(song, playbackState, dominantColor, secondaryColor, !rests, onPlayPause, Modifier.buttons(awake, rests))
-                val note = when {
-                    !isDone -> song?.displayTitle.orEmpty()
-                    holdsScreen -> "Screen turns off after ${clockText(context, (timer.doneMs ?: now) + SCREEN_AFTER_MUSIC_MS)}"
-                    else -> ""
-                }
-                if (rests) {
-                    Text(
-                        note, color = Color.White, style = SonicNocturneTypography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = (1f - awake.value) * 0.48f; translationX = shift.value.x.dp.toPx(); translationY = shift.value.y.dp.toPx() }
-                    )
+                header()
+            } else {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    header()
+                    Column(moving.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        clockAndMessage(minOf(CLOCK, this@BoxWithConstraints.maxWidth * 0.3f))
+                        cat(Modifier.weight(1f))
+                    }
+                    timerButtons()
+                    songOrNote()
                 }
             }
         }

@@ -19,7 +19,10 @@ data class SongSummary(
 interface PlayHistoryDao {
 
     @Insert
-    suspend fun insert(entry: PlayHistoryEntity)
+    suspend fun insert(entry: PlayHistoryEntity): Long
+
+    @Query("SELECT * FROM play_history ORDER BY playedAt, id")
+    fun getAll(): Flow<List<PlayHistoryEntity>>
 
     @Query("UPDATE play_history SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateArtwork(songId: String, artworkUrl: String)
