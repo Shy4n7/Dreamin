@@ -44,7 +44,7 @@ class LibraryReal {
         val c = (1..5).firstNotNullOfOrNull { runCatching { device.wait(Until.findObject(By.text(text)), 3000)?.visibleCenter }.getOrNull() } ?: run { log("NOT FOUND $text"); return }
         tap(c.x.toFloat(), c.y.toFloat()); Thread.sleep(restMs)
     }
-    private fun back(restMs: Long = 2500) { ins.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }; Thread.sleep(restMs) }
+    private fun back(restMs: Long = 2500) { device.pressBack(); Thread.sleep(restMs) }
 
     private fun start(playlists: Int) {
         Configurator.getInstance().waitForIdleTimeout = 0
@@ -87,7 +87,7 @@ class LibraryReal {
         frames("r_to_list") { tapText("All 24", 0) }; Thread.sleep(5000)
         frames("r_back") { back(0) }
         shell("settings put global animator_duration_scale 1"); Thread.sleep(3000)
-        ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("s_light_off"); tab(false); Thread.sleep(9000); shot("t_home_light_off")
+        ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("s_light_off"); swipe(.7f, .4f); shot("s_light_off_scrolled"); tab(false); Thread.sleep(9000); shot("t_home_light_off")
         ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("t_home_light_on_again", 540)
         log("change done")
     }

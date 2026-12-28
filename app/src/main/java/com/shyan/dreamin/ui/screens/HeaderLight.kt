@@ -25,15 +25,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
+import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.theme.DreaminMotion
+import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
 private val GLOW_HEIGHT = 240.dp
 private const val GLOW = 0.14f
 /** How far a list moves until the header above it has folded away. */
 internal const val HEADER_FOLD_PX = 110f
+/** What the mesh takes for a header that has folded away. */
+private const val MESH_FOLDED_PX = 400f
 
 /**
  * The header that has the app's light behind it. Home and Library share one light that stands still while
@@ -105,9 +110,43 @@ internal fun HeaderLight(light: AppLight, glowColor: Color, header: LitHeader, m
     }
 }
 
+/**
+ * The moving colours behind the [header] of Home and Library when the app's light is off or this phone
+ * can't draw it. They dim as the header folds away.
+ */
+@Composable
+internal fun HeaderMesh(
+    dominantColor: Color,
+    secondaryColor: Color,
+    accentColor: Color,
+    isPlaying: Boolean,
+    header: LitHeader,
+    modifier: Modifier = Modifier
+) {
+    val scrolled = { header.hidden * MESH_FOLDED_PX }
+    Box(modifier.fillMaxSize()) {
+        FluidMeshGradientBackground(
+            dominantColor = dominantColor,
+            secondaryColor = secondaryColor,
+            accentColor = accentColor,
+            backgroundColor = LocalDreaminColors.current.background,
+            isPlaying = isPlaying,
+            isHeaderMode = true,
+            scrollOffsetProvider = scrolled
+        )
+        AmbientSoundwaveHeader(
+            scrollOffsetProvider = scrolled,
+            isPlaying = isPlaying,
+            dynamicColor = dominantColor,
+            primaryGlow = dominantColor,
+            midPurple = secondaryColor
+        )
+    }
+}
+
 /** A faint glow from the top edge, in the colour of the playing song. */
 @Composable
-internal fun HeaderGlow(color: Color) {
+private fun HeaderGlow(color: Color) {
     val glow by animateColorAsState(color, DreaminMotion.ambient(), label = "header_glow")
     Spacer(
         Modifier

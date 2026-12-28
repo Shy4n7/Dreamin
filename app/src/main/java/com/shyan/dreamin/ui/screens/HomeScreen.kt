@@ -103,10 +103,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
 import com.shyan.dreamin.data.model.*
-import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
@@ -125,10 +123,6 @@ fun HomeScreen(
     recentlyPlayed: List<Song>,
     topSongs: List<Song>,
     currentSong: Song?,
-    isPlaying: Boolean = false,
-    dominantColor: Color = LocalDreaminColors.current.meshDominant,
-    secondaryColor: Color = LocalDreaminColors.current.meshSecondary,
-    accentColor: Color = LocalDreaminColors.current.meshAccent,
     light: AppLight? = null,
     litHeader: LitHeader = remember { LitHeader() },
     isShown: Boolean = true,
@@ -241,36 +235,6 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (light == null) {
-            // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
-            FluidMeshGradientBackground(
-                dominantColor = dominantColor,
-                secondaryColor = secondaryColor,
-                accentColor = accentColor,
-                backgroundColor = colors.background,
-                isPlaying = isPlaying,
-                isHeaderMode = true,
-                scrollOffsetProvider = {
-                    if (isSearchActive) 400f
-                    else scrollOffset
-                }
-            )
-
-            // High-Performance Ambient Violet Soundwave Header (Zero-GC, Parallax & Playback Resonance)
-            AmbientSoundwaveHeader(
-                height = 280.dp,
-                scrollOffsetProvider = {
-                    if (isSearchActive) 400f
-                    else scrollOffset
-                },
-                isPlaying = isPlaying,
-                dynamicColor = dominantColor,
-                primaryGlow = dominantColor,
-                midPurple = secondaryColor,
-                deepIndigo = LocalDreaminColors.current.primaryDeep
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
