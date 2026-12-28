@@ -152,9 +152,11 @@ private fun MainAppScaffold(
     // One light for Home, Library and Now Playing. It belongs to Now Playing from the tap that opens it
     // until it has left the screen again, and rests when none of them can be seen.
     val isNowPlayingGone = nowPlayingVisibility.isIdle && !nowPlayingVisibility.currentState
+    // The playlist page has the light behind its header too.
+    val isHeaderUncovered = !detailCovers
     val lightPlace = when {
         isNowPlayingOpen || !isNowPlayingGone -> LightPlace.NowPlaying
-        !detailCovers -> LightPlace.Home
+        isHeaderUncovered -> LightPlace.Home
         else -> null
     }
     var lastLightPage by remember { mutableStateOf<LightPage?>(null) }
@@ -170,7 +172,7 @@ private fun MainAppScaffold(
         isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
         place = lightPlace,
         isGrown = isNowPlayingOpen,
-        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers,
+        isHomeInView = isHeaderUncovered && !isNowPlayingGone && !nowPlayingCovers,
         page = lightPage
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
