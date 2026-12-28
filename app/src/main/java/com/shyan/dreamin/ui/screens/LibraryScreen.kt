@@ -50,8 +50,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -111,22 +109,35 @@ import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
+/** The parts of the Library that also open as a full list. */
+enum class LibraryList { Playlists, Favourites, Downloads }
+
+private val PAGE_PADDING = 16.dp
+/** As high as Home's header, so nothing moves when the pages change. */
+private val HEADER_HEIGHT = 76.dp
+private val CARD_SIZE = 135.dp
+/** How many cards fit next to each other. With more, a link opens the full list. */
+private const val CARDS_IN_VIEW = 2
+private const val CARDS_ON_PAGE = 10
+private const val DOWNLOADS_ON_PAGE = 5
+
+/**
+ * Everything the person keeps, on one page: playlists, favourites and downloads. [openList] shows one of
+ * them in full, in place of the page.
+ */
 @Composable
 fun LibraryScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    openDownloadsRequest: Int = 0,
+    openList: LibraryList? = null,
+    onOpenList: (LibraryList?) -> Unit = {},
+    litHeader: LitHeader = remember { LitHeader() },
+    isShown: Boolean = true,
+    hasLight: Boolean = false,
     state: PlayerUiState,
-    onSongClick: (Song) -> Unit,
     onCreatePlaylist: (String, android.net.Uri?) -> Unit = { _, _ -> },
     onPlayPlaylist: (Long) -> Unit = {},
     onOpenPlaylist: (Long) -> Unit = {},
-    onClosePlaylist: () -> Unit = {},
-    onRemoveSongFromPlaylist: (Long, String) -> Unit = { _, _ -> },
-    onRenamePlaylist: (Long, String) -> Unit = { _, _ -> },
-    onUpdatePlaylistCover: (Long, android.net.Uri?) -> Unit = { _, _ -> },
-    onSongClickFromPlaylist: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
-    onSongClickInList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
-    onShufflePlaylist: (List<Song>) -> Unit = {},
+    onSongClickInList: (Song, List<Song>) -> Unit,
     onDownloadPlaylist: (List<Song>) -> Unit = {},
     onImportSpotifyPlaylist: (String) -> Unit = {},
     onResetSpotifyImportState: () -> Unit = {},
@@ -140,127 +151,86 @@ fun LibraryScreen(
     onAddToQueue: (Song) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
-    val tabs = listOf("Playlists", "Favourites", "Downloads")
-    val tabPagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
-    val scope = rememberCoroutineScope()
+    // Kept here, so the page is where the person left it when they come back from a full list.
+    val pageState = rememberLazyListState()
+    var showCreateDialog by remember { mutableStateOf(false) }
+    val onNewPlaylist = { showCreateDialog = true }
 
     LaunchedEffect(Unit) {
         onCheckClipboard()
     }
-    LaunchedEffect(openDownloadsRequest) {
-        if (openDownloadsRequest > 0) tabPagerState.animateScrollToPage(tabs.indexOf("Downloads"))
+    LaunchedEffect(state.spotifyImportState) {
+        if (state.spotifyImportState !is SpotifyImportState.Idle) {
+            showCreateDialog = true
+        }
     }
-
-    var lastOpenPlaylistId by remember { mutableStateOf(state.openPlaylistId) }
-    var returnSpringKey by remember { mutableIntStateOf(0) }
-    if (lastOpenPlaylistId != null && state.openPlaylistId == null) {
-        returnSpringKey++
-    }
-    lastOpenPlaylistId = state.openPlaylistId
-
-    val playlistAlpha by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = DreaminMotion.standard(),
-        label = "library_playlist_alpha"
-    )
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .statusBarsPadding()
-        ) {
+        if (!hasLight) HeaderGlow(Color(state.dominantColor))
 
-            Text(
-                "Library",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
-            )
-
-            TabRow(
-                selectedTabIndex = tabPagerState.currentPage,
-                containerColor = colors.background,
-                contentColor = colors.primary
-            ) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = tabPagerState.currentPage == index,
-                        onClick = { scope.launch { tabPagerState.scrollToPage(index) } },
-                        text = {
-                            Text(
-                                title,
-                                color = if (tabPagerState.currentPage == index) colors.primary else colors.onSurfaceVariant,
-                                fontWeight = if (tabPagerState.currentPage == index) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
-                    )
-                }
-            }
-
-            HorizontalPager(
-                state = tabPagerState,
-                modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = true,
-                beyondViewportPageCount = 1,
-                key = { tabs[it] }
-            ) { page ->
-                val pageOffset = ((tabPagerState.currentPage - page) + tabPagerState.currentPageOffsetFraction)
-                val absOffset = kotlin.math.abs(pageOffset)
-                val pageScale = 1f - (absOffset * 0.05f).coerceIn(0f, 0.05f)
-                val pageAlpha = 1f - (absOffset * 0.40f).coerceIn(0f, 0.40f)
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = pageScale
-                            scaleY = pageScale
-                            alpha = pageAlpha
-                        }
-                ) {
-                    when (page) {
-                        0 -> PlaylistsTab(
-                            bottomPadding = bottomPadding,
-                            playlists = state.playlists,
-                            playlistArtworks = state.playlistArtworks,
-                            onCreatePlaylist = onCreatePlaylist,
-                            onPlayPlaylist = onPlayPlaylist,
-                            onOpenPlaylist = onOpenPlaylist,
-                            spotifyImportState = state.spotifyImportState,
-                            onImportSpotify = onImportSpotifyPlaylist,
-                            onResetSpotifyImport = onResetSpotifyImportState,
-                            onSearchOnline = onSearchOnline,
-                            onAddSuggestedTrack = onAddSuggestedTrack,
-                            onDownloadPlaylist = onDownloadPlaylist,
-                            initialSpotifyUrl = state.detectedSpotifyClipboardUrl,
-                            spotifySyncAlerts = state.spotifySyncAlerts,
-                            isSyncingSpotifyPlaylist = state.isSyncingSpotifyPlaylist,
-                            onSyncSpotifyPlaylist = onSyncSpotifyPlaylist,
-                            onDismissSpotifySyncAlert = onDismissSpotifySyncAlert,
-                            onUnlinkSpotifyPlaylist = onUnlinkSpotifyPlaylist,
-                            triggerKey = returnSpringKey
-                        )
-                        1 -> FavoritesTab(
-                            bottomPadding = bottomPadding,
-                            favorites = state.favorites,
-                            currentSong = state.currentSong,
-                            onSongClick = { song -> onSongClickInList(song, state.favorites) },
-                            onAddToQueue = onAddToQueue,
-                            triggerKey = returnSpringKey
-                        )
-                        else -> DownloadsTab(
-                            bottomPadding = bottomPadding,
-                            downloadedSongs = state.downloadedSongs,
-                            currentSong = state.currentSong,
-                            onSongClick = { song -> onSongClickInList(song, state.downloadedSongs) },
-                            onAddToQueue = onAddToQueue,
-                            triggerKey = returnSpringKey
-                        )
-                    }
-                }
+        // The pages have no background, so the light behind the header stays still while they change.
+        AnimatedContent(
+            targetState = openList,
+            transitionSpec = {
+                val side = if (targetState != null) 1 else -1
+                (slideInHorizontally(DreaminMotion.standard()) { side * it / 4 } + fadeIn(tween(DreaminMotion.DurationMedium))) togetherWith
+                    (slideOutHorizontally(DreaminMotion.standard()) { -side * it / 4 } + fadeOut(tween(DreaminMotion.DurationShort)))
+            },
+            label = "library_list"
+        ) { list ->
+            val isListShown = isShown && list == openList
+            when (list) {
+                null -> LibraryPage(
+                    state = state,
+                    listState = pageState,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onNewPlaylist = onNewPlaylist,
+                    onOpenList = onOpenList,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onPlayPlaylist = onPlayPlaylist,
+                    onSongClickInList = onSongClickInList,
+                    onAddToQueue = onAddToQueue,
+                    onSyncSpotifyPlaylist = onSyncSpotifyPlaylist,
+                    onDismissSpotifySyncAlert = onDismissSpotifySyncAlert,
+                    onUnlinkSpotifyPlaylist = onUnlinkSpotifyPlaylist
+                )
+                LibraryList.Playlists -> PlaylistsPage(
+                    playlists = state.playlists,
+                    playlistArtworks = state.playlistArtworks,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenList(null) },
+                    onNewPlaylist = onNewPlaylist,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onPlayPlaylist = onPlayPlaylist
+                )
+                LibraryList.Favourites -> SongsPage(
+                    title = "FAVOURITES",
+                    line = songCount(state.favorites.size),
+                    songs = state.favorites,
+                    currentSong = state.currentSong,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenList(null) },
+                    onSongClick = { song -> onSongClickInList(song, state.favorites) },
+                    onAddToQueue = onAddToQueue
+                ) { NoFavourites() }
+                LibraryList.Downloads -> SongsPage(
+                    title = "DOWNLOADS",
+                    line = if (state.downloadedSongs.isEmpty()) songCount(0) else "${songCount(state.downloadedSongs.size)}, ready offline",
+                    songs = state.downloadedSongs,
+                    currentSong = state.currentSong,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenList(null) },
+                    onSongClick = { song -> onSongClickInList(song, state.downloadedSongs) },
+                    onAddToQueue = onAddToQueue
+                ) { NoDownloads() }
             }
         }
 
@@ -314,252 +284,6 @@ fun LibraryScreen(
             }
         }
     }
-}
-
-@Composable
-fun DownloadsTab(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    downloadedSongs: List<Song>,
-    currentSong: Song?,
-    onSongClick: (Song) -> Unit,
-    onAddToQueue: (Song) -> Unit = {},
-    triggerKey: Any? = Unit
-) {
-    val colors = LocalDreaminColors.current
-    if (downloadedSongs.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                Icon(
-                    Icons.Outlined.Download,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("No offline downloads yet", style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Tap the download icon on any song to listen without internet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "${downloadedSongs.size} offline tracks",
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            "Ready offline",
-                            color = colors.primary,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-            itemsIndexed(
-                items = downloadedSongs,
-                key = { _, song -> song.id },
-                contentType = { _, _ -> "SongRow" }
-            ) { index, song ->
-                Box(modifier = Modifier.staggeredEntry(index, triggerKey = triggerKey)) {
-                    SongRow(
-                        song = song,
-                        isPlaying = currentSong?.id == song.id,
-                        onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) }
-                    )
-                }
-            }
-            item { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
-        }
-    }
-}
-
-@Composable
-fun FavoritesTab(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    favorites: List<Song>,
-    currentSong: Song?,
-    onSongClick: (Song) -> Unit,
-    onAddToQueue: (Song) -> Unit = {},
-    triggerKey: Any? = Unit
-) {
-    val colors = LocalDreaminColors.current
-    if (favorites.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Outlined.FavoriteBorder,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("No favorites yet", style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Tap \u2665 on any song to save it here",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-            }
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            itemsIndexed(
-                items = favorites,
-                key = { _, song -> song.id },
-                contentType = { _, _ -> "SongRow" }
-            ) { index, song ->
-                Box(modifier = Modifier.staggeredEntry(index, triggerKey = triggerKey)) {
-                    SongRow(
-                        song = song,
-                        isPlaying = currentSong?.id == song.id,
-                        onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) }
-                    )
-                }
-            }
-            item { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
-        }
-    }
-}
-
-@Composable
-fun PlaylistsTab(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    playlists: List<com.shyan.dreamin.data.local.Playlist>,
-    playlistArtworks: Map<Long, List<String>> = emptyMap(),
-    onCreatePlaylist: (String, android.net.Uri?) -> Unit,
-    onPlayPlaylist: (Long) -> Unit,
-    onOpenPlaylist: (Long) -> Unit = {},
-    spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
-    onImportSpotify: (String) -> Unit = {},
-    onResetSpotifyImport: () -> Unit = {},
-    onSearchOnline: (String) -> Unit = {},
-    onAddSuggestedTrack: (Long, Song, String) -> Unit = { _, _, _ -> },
-    onDownloadPlaylist: (List<Song>) -> Unit = {},
-    initialSpotifyUrl: String? = null,
-    spotifySyncAlerts: List<com.shyan.dreamin.data.model.SpotifySyncAlert> = emptyList(),
-    isSyncingSpotifyPlaylist: Boolean = false,
-    onSyncSpotifyPlaylist: (Long) -> Unit = {},
-    onDismissSpotifySyncAlert: (Long) -> Unit = {},
-    onUnlinkSpotifyPlaylist: (Long) -> Unit = {},
-    triggerKey: Any? = Unit
-) {
-    val colors = LocalDreaminColors.current
-    var showCreateDialog by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(spotifyImportState) {
-        if (spotifyImportState !is SpotifyImportState.Idle) {
-            showCreateDialog = true
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "${playlists.size} playlists",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier
-                    .clip(DreaminShapes.large)
-                    .background(colors.primary.copy(alpha = 0.15f))
-                    .clickable { showCreateDialog = true }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
-                Text("New", color = colors.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // In-App Smart Sync & Change Alerts (No Emojis)
-        spotifySyncAlerts.forEach { alert ->
-            SpotifySyncAlertBanner(
-                alert = alert,
-                onSync = { onSyncSpotifyPlaylist(alert.playlistId) },
-                onDismiss = { onDismissSpotifySyncAlert(alert.playlistId) },
-                onUnlink = { onUnlinkSpotifyPlaylist(alert.playlistId) },
-                isSyncing = isSyncingSpotifyPlaylist
-            )
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "create_new_playlist_card") {
-                Box(modifier = Modifier.staggeredEntry(0, baseDelayMs = 28, triggerKey = triggerKey)) {
-                    CreatePlaylistCard(onClick = { showCreateDialog = true })
-                }
-            }
-
-            itemsIndexed(
-                items = playlists,
-                key = { _, playlist -> playlist.id },
-                contentType = { _, _ -> "PlaylistCard" }
-            ) { index, playlist ->
-                Box(modifier = Modifier.staggeredEntry(index + 1, baseDelayMs = 28, triggerKey = triggerKey)) {
-                    PlaylistGridCard(
-                        playlist = playlist,
-                        artworkUrls = playlistArtworks[playlist.id] ?: emptyList(),
-                        onOpen = { onOpenPlaylist(playlist.id) },
-                        onPlay = { onPlayPlaylist(playlist.id) }
-                    )
-                }
-            }
-
-            item(span = { GridItemSpan(2) }) {
-                Spacer(modifier = Modifier.height(bottomPadding + 16.dp))
-            }
-        }
-    }
 
     if (showCreateDialog) {
         CreatePlaylistDialog(
@@ -568,16 +292,417 @@ fun PlaylistsTab(
                 onCreatePlaylist(name, coverUri)
                 showCreateDialog = false
             },
-            spotifyImportState = spotifyImportState,
-            onImportSpotify = onImportSpotify,
-            onResetSpotifyImport = onResetSpotifyImport,
+            spotifyImportState = state.spotifyImportState,
+            onImportSpotify = onImportSpotifyPlaylist,
+            onResetSpotifyImport = onResetSpotifyImportState,
             onSearchOnline = onSearchOnline,
             onAddSuggestedTrack = onAddSuggestedTrack,
             onDownloadAllOffline = onDownloadPlaylist,
-            initialSpotifyUrl = initialSpotifyUrl
+            initialSpotifyUrl = state.detectedSpotifyClipboardUrl
         )
     }
 }
+
+@Composable
+private fun LibraryPage(
+    state: PlayerUiState,
+    listState: LazyListState,
+    litHeader: LitHeader,
+    isShown: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    onNewPlaylist: () -> Unit,
+    onOpenList: (LibraryList) -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onPlayPlaylist: (Long) -> Unit,
+    onSongClickInList: (Song, List<Song>) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    onSyncSpotifyPlaylist: (Long) -> Unit,
+    onDismissSpotifySyncAlert: (Long) -> Unit,
+    onUnlinkSpotifyPlaylist: (Long) -> Unit
+) {
+    val playlists = state.playlists
+    val favourites = state.favorites
+    val downloads = state.downloadedSongs
+    val favouritesOnPage = remember(favourites) { favourites.take(CARDS_ON_PAGE) }
+    val downloadsOnPage = remember(downloads) { downloads.take(DOWNLOADS_ON_PAGE) }
+    val playColor by animateColorAsState(Color(state.dominantColor), DreaminMotion.ambient(), label = "library_play")
+
+    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
+    ) {
+        item(key = "header", contentType = "Header") {
+            PageHeader("LIBRARY", savedLine(playlists.size, favourites.size, downloads.size)) { NewPlaylistButton(onNewPlaylist) }
+        }
+
+        items(state.spotifySyncAlerts, key = { "alert_${it.playlistId}" }, contentType = { "SpotifySyncAlert" }) { alert ->
+            SpotifySyncAlertBanner(
+                alert = alert,
+                onSync = { onSyncSpotifyPlaylist(alert.playlistId) },
+                onDismiss = { onDismissSpotifySyncAlert(alert.playlistId) },
+                onUnlink = { onUnlinkSpotifyPlaylist(alert.playlistId) },
+                isSyncing = state.isSyncingSpotifyPlaylist
+            )
+        }
+
+        item(key = "playlists_title", contentType = "SectionHeader") {
+            LibrarySection("Playlists", playlists.size, hasMore = playlists.size > CARDS_IN_VIEW) { onOpenList(LibraryList.Playlists) }
+        }
+        item(key = "playlists", contentType = "PlaylistCards") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 6.dp)
+            ) {
+                items(playlists, key = { it.id }, contentType = { "PlaylistCard" }) { playlist ->
+                    PlaylistCard(
+                        playlist = playlist,
+                        artworkUrls = state.playlistArtworks[playlist.id] ?: emptyList(),
+                        playColor = playColor,
+                        onOpen = { onOpenPlaylist(playlist.id) },
+                        onPlay = { onPlayPlaylist(playlist.id) }
+                    )
+                }
+                item(key = "new_playlist", contentType = "NewPlaylistCard") { NewPlaylistCard(onNewPlaylist) }
+            }
+        }
+
+        item(key = "favourites_title", contentType = "SectionHeader") {
+            LibrarySection("Favourites", favourites.size, hasMore = favourites.size > CARDS_IN_VIEW) { onOpenList(LibraryList.Favourites) }
+        }
+        item(key = "favourites", contentType = "FavouriteCards") {
+            if (favourites.isEmpty()) {
+                NoFavourites()
+            } else {
+                HorizontalSongCardsRow(
+                    songs = favouritesOnPage,
+                    currentSongId = state.currentSong?.id,
+                    onSongClick = { song -> onSongClickInList(song, favourites) }
+                )
+            }
+        }
+
+        item(key = "downloads_title", contentType = "SectionHeader") {
+            LibrarySection("Downloads", downloads.size, hasMore = downloads.size > DOWNLOADS_ON_PAGE) { onOpenList(LibraryList.Downloads) }
+        }
+        if (downloads.isEmpty()) {
+            item(key = "no_downloads", contentType = "Hint") { NoDownloads() }
+        }
+        songRows(downloadsOnPage, state.currentSong, { song -> onSongClickInList(song, downloads) }, onAddToQueue)
+
+        item(key = "bottom", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
+    }
+}
+
+/** All songs of one part of the Library. [empty] stands in for the list while there are none. */
+@Composable
+private fun SongsPage(
+    title: String,
+    line: String,
+    songs: List<Song>,
+    currentSong: Song?,
+    litHeader: LitHeader,
+    isShown: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    onBack: () -> Unit,
+    onSongClick: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    empty: @Composable () -> Unit
+) {
+    val listState = rememberLazyListState()
+    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
+    ) {
+        item(key = "header", contentType = "Header") { PageHeader(title, line, onBack) }
+        if (songs.isEmpty()) {
+            item(key = "empty", contentType = "Hint") { empty() }
+        }
+        songRows(songs, currentSong, onSongClick, onAddToQueue)
+        item(key = "bottom", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.songRows(
+    songs: List<Song>,
+    currentSong: Song?,
+    onSongClick: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit
+) = items(songs, key = { "song_${it.id}" }, contentType = { "SongRow" }) { song ->
+    Box(Modifier.padding(bottom = 8.dp)) {
+        SongRow(
+            song = song,
+            isPlaying = currentSong?.id == song.id,
+            onClick = { onSongClick(song) },
+            onAddToQueue = { onAddToQueue(song) }
+        )
+    }
+}
+
+/** All playlists, two next to each other. */
+@Composable
+private fun PlaylistsPage(
+    playlists: List<com.shyan.dreamin.data.local.Playlist>,
+    playlistArtworks: Map<Long, List<String>>,
+    litHeader: LitHeader,
+    isShown: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    onBack: () -> Unit,
+    onNewPlaylist: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onPlayPlaylist: (Long) -> Unit
+) {
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LitHeaderPage(litHeader, isShown, isScrolling = { gridState.isScrollInProgress }) {
+        if (gridState.firstVisibleItemIndex == 0) (gridState.firstVisibleItemScrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) else 1f
+    }
+    LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "Header") {
+            PageHeader("PLAYLISTS", counted(playlists.size, "playlist"), onBack) { NewPlaylistButton(onNewPlaylist) }
+        }
+        items(playlists, key = { it.id }, contentType = { "PlaylistCard" }) { playlist ->
+            PlaylistGridCard(
+                playlist = playlist,
+                artworkUrls = playlistArtworks[playlist.id] ?: emptyList(),
+                onOpen = { onOpenPlaylist(playlist.id) },
+                onPlay = { onPlayPlaylist(playlist.id) }
+            )
+        }
+        item(key = "bottom", span = { GridItemSpan(maxLineSpan) }, contentType = "Spacer") {
+            Spacer(modifier = Modifier.height(bottomPadding + 16.dp))
+        }
+    }
+}
+
+/** A page's name in the style of Home, with one line below it. */
+@Composable
+private fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    val colors = LocalDreaminColors.current
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = HEADER_HEIGHT)) {
+        Row(modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp).size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.onSurface, modifier = Modifier.size(24.dp))
+                }
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                letterSpacing = 2.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            actions()
+        }
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun NewPlaylistButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Icon(Icons.Filled.Add, contentDescription = "New playlist", tint = LocalDreaminColors.current.onSurface, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** The title of a part of the page. With [hasMore], all of it is a link to the full list. */
+@Composable
+private fun LibrarySection(title: String, count: Int, hasMore: Boolean, onShowAll: () -> Unit) {
+    val colors = LocalDreaminColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 2.dp)
+            .clip(DreaminShapes.small)
+            .then(if (hasMore) Modifier.clickable(onClickLabel = "Show all", onClick = onShowAll) else Modifier)
+            .heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        if (hasMore) {
+            Text("All $count", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun PlaylistCard(
+    playlist: com.shyan.dreamin.data.local.Playlist,
+    artworkUrls: List<String>,
+    playColor: Color,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit
+) {
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
+    LibraryCard(
+        title = playlist.name,
+        line = playlistSongCount(playlist, artworkUrls),
+        onClick = onOpen,
+        onLongClick = { haptic.longPress(); menu.openPlaylist(playlist) },
+        onMore = { menu.openPlaylist(playlist) }
+    ) {
+        PlaylistCoverArt(
+            artworkUrls = artworkUrls,
+            coverUrl = playlist.coverUrl,
+            shape = DreaminShapes.large,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(playColor)
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = "Play ${playlist.name}",
+                tint = readableOn(playColor),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewPlaylistCard(onClick: () -> Unit) {
+    val colors = LocalDreaminColors.current
+    LibraryCard(title = "New playlist", line = "Create or import", onClick = onClick) {
+        Box(Modifier.fillMaxSize().background(colors.surfaceHighest.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(34.dp))
+        }
+    }
+}
+
+/** A picture with two lines below it, the size of Home's song cards. */
+@Composable
+private fun LibraryCard(
+    title: String,
+    line: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onMore: (() -> Unit)? = null,
+    picture: @Composable BoxScope.() -> Unit
+) {
+    val colors = LocalDreaminColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (isPressed) 0.94f else 1f, DreaminMotion.standard(), label = "library_card_press")
+    Column(
+        modifier = Modifier
+            .width(CARD_SIZE)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(DreaminShapes.large)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = colors.primary),
+                onLongClickLabel = if (onLongClick != null) "More options" else null,
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
+            .padding(bottom = 8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(CARD_SIZE)
+                .clip(DreaminShapes.large)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), DreaminShapes.large),
+            content = picture
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    line,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onMore != null) MoreOptionsButton(onClick = onMore, size = 28.dp, iconSize = 18.dp)
+        }
+    }
+}
+
+@Composable
+private fun NoFavourites() = Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song to save it here")
+
+@Composable
+private fun NoDownloads() = Hint(Icons.Outlined.Download, "No downloads yet", "Tap the download icon on any song to listen without internet")
+
+/** Says how to fill a part of the Library that is still empty. */
+@Composable
+private fun Hint(icon: ImageVector, title: String, text: String) {
+    val colors = LocalDreaminColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clip(DreaminShapes.large)
+            .background(colors.surfaceHighest.copy(alpha = 0.35f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(52.dp).clip(DreaminShapes.medium).background(colors.surfaceHighest.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(title, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun counted(count: Int, word: String): String = if (count == 1) "1 $word" else "$count ${word}s"
+
+private fun songCount(count: Int): String = counted(count, "song")
+
+private fun playlistSongCount(playlist: com.shyan.dreamin.data.local.Playlist, artworkUrls: List<String>): String =
+    songCount(if (playlist.songCount > 0) playlist.songCount else artworkUrls.size)
+
+/** The line below the Library's name, which leaves out what there is none of. */
+internal fun savedLine(playlists: Int, favourites: Int, downloads: Int): String =
+    listOf(playlists to "playlist", favourites to "favourite", downloads to "download")
+        .filter { (count, _) -> count > 0 }
+        .joinToString { (count, word) -> counted(count, word) }
+        .ifEmpty { "Nothing saved yet" }
 
 @Composable
 fun PlaylistCoverArt(
@@ -675,86 +800,6 @@ fun PlaylistCoverArt(
 }
 
 @Composable
-fun CreatePlaylistCard(
-    onClick: () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(DreaminShapes.large)
-            .border(
-                1.5.dp,
-                Brush.linearGradient(
-                    listOf(
-                        colors.primary.copy(alpha = 0.55f),
-                        colors.secondary.copy(alpha = 0.35f),
-                        Color.Transparent
-                    )
-                ),
-                DreaminShapes.large
-            )
-            .background(colors.surfaceHigh.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = colors.primary)
-            ) { onClick() }
-            .padding(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(DreaminShapes.large)
-                .background(colors.surfaceHighest.copy(alpha = 0.4f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(colors.primary.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = "New playlist",
-                        tint = colors.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                Text(
-                    "New playlist",
-                    color = colors.primary,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = "Create or Import",
-            color = colors.onSurface,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1
-        )
-        Text(
-            text = "Spotify & local",
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
 fun PlaylistGridCard(
     playlist: com.shyan.dreamin.data.local.Playlist,
     artworkUrls: List<String> = emptyList(),
@@ -835,12 +880,7 @@ fun PlaylistGridCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = when {
-                        playlist.songCount == 1 -> "1 track"
-                        playlist.songCount > 1 -> "${playlist.songCount} tracks"
-                        artworkUrls.isNotEmpty() -> "${artworkUrls.size} tracks"
-                        else -> "0 tracks"
-                    },
+                    text = playlistSongCount(playlist, artworkUrls),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1
@@ -955,7 +995,7 @@ fun SpotifySyncAlertBanner(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(vertical = 6.dp),
         shape = DreaminShapes.medium,
         color = colors.surfaceHigh,
         border = BorderStroke(1.dp, if (alert.isUnavailable) colors.surfaceHighest else colors.primary.copy(alpha = 0.35f))
