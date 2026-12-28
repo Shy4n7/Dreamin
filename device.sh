@@ -5,7 +5,7 @@ S=1; [ $W = menu ] && S=0
 [ $W = home ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
 [ $W = pages ] && { adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; adb shell cmd overlay list | grep navbar | sed 's/^/## /'; }
 sleep 5
-adb shell settings put global dreamin_quiet 1
+[ $W = headerscroll ] || adb shell settings put global dreamin_quiet 1
 adb shell settings put global hide_error_dialogs 1
 for a in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $a $S; done
 put() { adb install -r -g $1/$A/debug/app-debug.apk; adb install -r -g $1/$A/androidTest/debug/app-debug-androidTest.apk; adb shell dumpsys deviceidle whitelist +com.shyan.dreamin; }

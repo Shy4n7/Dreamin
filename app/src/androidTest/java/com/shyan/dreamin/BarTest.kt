@@ -89,22 +89,40 @@ class BarPictures {
         return up
     }
 
-    /** The light behind the header, in the waves (b) and plain (a). */
+    /** Songs that turn up above the list push it down, so go back to the header. */
+    private fun toTop() { repeat(3) { drag(.4f, .8f) }; run(1500); Thread.sleep(700); run(300) }
+    private fun both(name: String, width: Int) { for (waves in listOf(true, false)) { LightCount.waves = waves; run(900); Thread.sleep(700); run(64); Thread.sleep(300); shot("${name}_${if (waves) "waves" else "plain"}", width) }; LightCount.waves = true }
+
+    /** The light behind the header, in the waves and plain. */
     @org.junit.Test
     fun header() {
-        start(); shot("a_no_song", 720)
-        fun both(name: String, width: Int) { for (waves in listOf(true, false)) { LightCount.waves = waves; run(900); Thread.sleep(700); run(64); Thread.sleep(300); shot("${name}_${if (waves) "waves" else "plain"}", width) }; LightCount.waves = true }
-        play(4); both("b_playing", 1080)
+        start(); play(4); toTop(); both("b_playing", 1080)
         ins.runOnMainSync { vm.togglePlayPause() }; run(4500); Thread.sleep(900)
         both("c_paused", 1080)
-        val still = LightCount.drawn.get(0); run(2000); Thread.sleep(1500); log("light frames in 2 s of pause ${LightCount.drawn.get(0) - still}")
-        ins.runOnMainSync { vm.togglePlayPause() }; run(2500)
-        val held = LightCount.drawn.get(0); val up = drag(.6f, .57f, lift = false); shot("d_folding", 720); up()
-        drag(.7f, .4f); Thread.sleep(500); run(300); shot("e_folded", 720); log("light on Home after the scroll ${LightCount.drawn.get(0) - held}")
-        repeat(3) { drag(.4f, .8f) }; run(900); Thread.sleep(500); shot("f_back_at_top", 720)
-        for (k in listOf(0, 2, 6)) { play(k); both("g_song$k", 720) }
+        run(2000); Thread.sleep(4000); val still = LightCount.drawn.get(0); run(2000); Thread.sleep(1500); log("light frames in 2 s of pause ${LightCount.drawn.get(0) - still}")
+    }
+
+    @org.junit.Test
+    fun headerscroll() {
+        start(); play(4); toTop(); shot("d_top", 720)
+        val up = drag(.6f, .57f, lift = false); shot("d_folding", 720); up()
+        drag(.7f, .4f); Thread.sleep(500); run(300); shot("e_folded", 720)
+        toTop(); shot("f_back_at_top", 720)
         runCatching { rule.onAllNodes(hasSetTextAction()).onFirst().performClick(); run(900); Thread.sleep(600); shot("h_search", 720) }.onFailure { log("search: $it") }
-        log("header done")
+    }
+
+    @org.junit.Test
+    fun headersongs() { start(); for (k in listOf(2, 0, 6)) { play(k); toTop(); both("g_song$k", 720) } }
+
+    @org.junit.Test
+    fun headeropening() {
+        start(); play(2); toTop()
+        val d = SystemClock.uptimeMillis(); val y = barY()
+        touch(MotionEvent.ACTION_DOWN, w * .45f, y, d); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .45f, y, d); Thread.sleep(400)
+        for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(1, 5, 9, 12, 16, 22)) shot("o_open_%02d".format(f)) }
+        run(2500); Thread.sleep(300)
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(700)
+        for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(4, 10, 17, 28)) shot("q_close_%02d".format(f)) }
     }
 
     @org.junit.Test
