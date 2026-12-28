@@ -1,0 +1,65 @@
+package com.shyan.dreamin.data.search
+
+import com.shyan.dreamin.data.model.AlbumItem
+import com.shyan.dreamin.data.model.BestResult
+import com.shyan.dreamin.data.model.Song
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class BestMatchTest {
+    private val spoken = listOf("tamil", "malayalam", "hindi")
+
+    private fun song(title: String, album: String = title, plays: Long = 0, language: String = "tamil", id: String = title + album) =
+        Song(id = id, title = title, album = album, playCount = plays, language = language)
+
+    private fun film(title: String, songs: Int = 8, language: String = "tamil", year: String = "2018", artist: String = "Composer") =
+        AlbumItem(id = title + language + year, title = title, songCount = songs, language = language, year = year, artist = artist)
+
+    private fun titleOf(best: BestResult?) = when (best) {
+        is BestResult.Movie -> "movie ${best.album.title}"
+        is BestResult.Track -> "song ${best.song.title}"
+        null -> null
+    }
+
+    @Test
+    fun `a film's name finds the film and not its score`() {
+        val albums = listOf(film("96 (Original Background Score)", songs = 18), film("96 (Original Motion Picture Soundtrack)", songs = 10), film("96 Medley", songs = 1))
+        val songs = listOf(song("96 Medley", plays = 90_000), song("96 Get Together", plays = 20_000))
+        assertEquals("movie 96 (Original Motion Picture Soundtrack)", titleOf(BestMatch.of("96", songs, albums, spoken)))
+    }
+
+    @Test
+    fun `a film in many languages opens in the one the person listens to`() {
+        val albums = listOf(film("Leo (Telugu)", language = "telugu"), film("Leo", language = "tamil"), film("Leo (Kannada)", language = "kannada"))
+        assertEquals("movie Leo", titleOf(BestMatch.of("leo", emptyList(), albums, spoken)))
+        assertEquals("movie Leo (Telugu)", titleOf(BestMatch.of("leo", emptyList(), albums, listOf("telugu"))))
+    }
+
+    @Test
+    fun `a song's name finds the most played song`() {
+        val songs = listOf(song("Selfie Pulla", "Kaththi", 4_757_706), song("Selfie Pulla (Remix)", "Party", 9_000_000))
+        assertEquals("song Selfie Pulla", titleOf(BestMatch.of("selfie pulla", songs, listOf(film("Anirudh Love Anthems", songs = 20)), spoken)))
+    }
+
+    @Test
+    fun `other spellings of the same sound count`() {
+        assertEquals("movie Kadhal Kondaen", titleOf(BestMatch.of("kadhal kondein", emptyList(), listOf(film("Kadhal Kondaen")), spoken)))
+    }
+
+    @Test
+    fun `a name of an artist, one letter or a word in many songs is no sure answer`() {
+        val songs = listOf(song("Birthday", plays = 271_103), song("Birthday Bash", plays = 22_852_286))
+        assertNull(BestMatch.of("birthday", songs, emptyList(), spoken))
+        assertNull(BestMatch.of("a", listOf(song("A", plays = 50_000_000)), emptyList(), spoken))
+        assertNull(BestMatch.of("yuvan shankar raja hits", listOf(song("Pogathey", plays = 9_000_000)), emptyList(), spoken))
+        assertNull(BestMatch.of("", emptyList(), emptyList()))
+    }
+
+    @Test
+    fun `a little known song counts when it is one of their own`() {
+        val songs = listOf(song("Luxury", plays = 4_000, id = "own"))
+        assertNull(BestMatch.of("luxury", songs, emptyList(), spoken))
+        assertEquals("song Luxury", titleOf(BestMatch.of("luxury", songs, emptyList(), spoken, mine = setOf("own"))))
+    }
+}

@@ -33,6 +33,10 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
 
     private val answers = LruCache<String, Answer>(30)
 
+    /** Whether [find] would ask anyone about [line], so the page can keep room for the answer. */
+    fun isWorthLookingUp(line: String, results: List<Song>): Boolean =
+        LyricLineMatch.couldBeLyrics(line) && !LyricLineMatch.asksForMany(line) && !LyricLineMatch.isExplainedBy(line, results)
+
     /**
      * The song [line] comes from, or null when there is no sure answer. [results] is what the normal
      * search found; a query that they already explain is not looked up at all.
@@ -40,7 +44,7 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
     suspend fun find(line: String, results: List<Song>): Song? = withContext(Dispatchers.Default) {
         val key = line.trim().lowercase()
         answers.get(key)?.let { return@withContext it.song }
-        if (!LyricLineMatch.couldBeLyrics(line) || LyricLineMatch.isExplainedBy(line, results)) return@withContext null
+        if (!isWorthLookingUp(line, results)) return@withContext null
         try {
             // A lookup that ran out of time says nothing about the line, so it is not remembered.
             withTimeoutOrNull(TIMEOUT_MS) { lookUp(line.trim()) }?.also { if (it.isFinal) answers.put(key, it) }?.song

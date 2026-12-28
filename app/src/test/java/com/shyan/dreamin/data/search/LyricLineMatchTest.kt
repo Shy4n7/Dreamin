@@ -78,4 +78,10 @@ class LyricLineMatchTest {
         assertFalse(LyricLineMatch.isExplainedBy(line, results))
         assertFalse(LyricLineMatch.isExplainedBy(line, emptyList()))
     }
+
+    @Test
+    fun `someone who asks for many songs did not type a line`() {
+        listOf("sid sriram hits", "new malayalam songs 2026", "90s tamil hits", "late night drive songs").forEach { assertTrue(it, LyricLineMatch.asksForMany(it)) }
+        listOf("sing me to sleep tonight", "nee paartha vizhigal").forEach { assertFalse(it, LyricLineMatch.asksForMany(it)) }
+    }
 }

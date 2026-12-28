@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
+import com.shyan.dreamin.ui.components.LightPage
 import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.theme.DreaminMotion
@@ -49,6 +50,11 @@ class LitHeader {
     private var hiddenByPage: () -> Float by mutableStateOf({ 0f })
     private var hiddenBefore by mutableFloatStateOf(0f)
     private val change = Animatable(1f)
+
+    /** The page whose cover gives the light its colours, in place of the playing song's. */
+    var page by mutableStateOf<LightPage?>(null)
+    /** True while the light should keep the picture that it has, so that nothing competes with typing. */
+    var isStill by mutableStateOf(false)
 
     /** From 0, all of the light can be seen, to 1, the header has folded away. */
     val hidden: Float
@@ -87,7 +93,7 @@ internal fun LazyListState.headerFold(): Float =
 internal fun HeaderLight(light: AppLight, glowColor: Color, header: LitHeader, modifier: Modifier = Modifier) {
     LaunchedEffect(light, header) {
         try {
-            snapshotFlow { header.hidden == 1f }.collect { light.isHomeCovered = it }
+            snapshotFlow { header.isStill || header.hidden == 1f }.collect { light.isHomeCovered = it }
         } finally {
             light.isHomeCovered = false
         }

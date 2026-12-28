@@ -83,6 +83,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val COVERS_AHEAD = 4
         const val COVERS_BEHIND = 2
         const val LYRIC_LOOKUP_PAUSE_MS = 400L
+        const val SEARCH_PAUSE_MS = 220L
+        /** A filter waits a little longer than the search, so it never competes with typing. */
+        const val FILTER_PAUSE_MS = 450L
+        const val MOVIES_LISTED = 30
+        const val SMALLEST_MOVIE = 2
+        const val MOST_SEARCH_PAGES = 8
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val NIGHTS_KEPT_MS = 5_000L
@@ -146,10 +152,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     data class SearchCacheEntry(
         val songs: List<Song>,
         val albums: List<AlbumItem>,
-        val hasMore: Boolean
+        val hasMore: Boolean,
+        val top: SearchTop
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
     private val lyricLines = com.shyan.dreamin.data.search.LyricLineSearch(catalog)
+    private val artists = com.shyan.dreamin.data.repository.ArtistCatalog(catalog)
+    private val heardLanguages = com.shyan.dreamin.data.local.HeardLanguages(getApplication<Application>())
+    private val movieLists = android.util.LruCache<String, List<AlbumItem>>(20)
+    private val artistLists = android.util.LruCache<String, List<ArtistItem>>(20)
+    private var filterJob: Job? = null
 
     private fun PlayerUiState.resolvedCurrentIndex(): Int =
         QueueOps.resolveCurrentIndex(queue, currentSong?.id, currentQueueIndex)
@@ -1659,6 +1671,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         _progress.value = PlaybackProgress(0L, 0L)
+        heardLanguages.add(song.language)
         refreshArtworkAndColor(song)
         refreshLyricsForCurrentSong()
 
@@ -1967,7 +1980,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val songList = root.optJSONArray("list") ?: org.json.JSONArray()
             val songs = mutableListOf<Song>()
             val albumTitle = catalog.unescapeHtml(root.optString("title").ifBlank { album.title })
-            val albumYear = root.optString("year").ifBlank { album.year }
+            // The catalog gives a film that was put up again the year of that day. Its songs know better.
+            val firstYear = (0 until songList.length()).mapNotNull {
+                songList.optJSONObject(it)?.optJSONObject("more_info")?.optString("release_date")?.take(4)?.toIntOrNull()
+            }.minOrNull()
+            val albumYear = firstYear?.toString() ?: root.optString("year").ifBlank { album.year }
             val albumImage = catalog.cleanArtworkUrl(root.optString("image").ifBlank { album.artworkUrl })
 
             for (i in 0 until songList.length()) {
@@ -2296,12 +2313,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 searchError = null,
                 didYouMeanQuery = didYouMean,
                 isSearching = trimmed.isNotEmpty(),
-                searchLyricMatch = null,
+                searchTop = if (trimmed.isEmpty()) SearchTop() else it.searchTop,
                 searchResults = if (trimmed.isEmpty()) emptyList() else it.searchResults,
                 searchAlbumResults = if (trimmed.isEmpty()) emptyList() else it.searchAlbumResults
             )
         }
         searchJob?.cancel()
+        loadSearchFilter(FILTER_PAUSE_MS)
         if (trimmed.isNotEmpty()) {
             val cacheKey = trimmed.lowercase()
             val cached = searchCache.get(cacheKey)
@@ -2311,10 +2329,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         searchResults = cached.songs,
                         searchAlbumResults = cached.albums,
                         hasMoreSearchResults = cached.hasMore,
+                        searchTop = cached.top,
                         isSearching = false
                     )
                 }
-                searchJob = viewModelScope.launch { showLyricMatch(trimmed, cached.songs) }
+                searchJob = viewModelScope.launch { completeSearch(cached) }
                 return
             }
 
@@ -2330,6 +2349,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     it.copy(
                                         searchResults = listOf(ytTrack),
                                         searchAlbumResults = emptyList(),
+                                        searchTop = SearchTop(trimmed),
                                         hasMoreSearchResults = false,
                                         isSearching = false
                                     )
@@ -2339,6 +2359,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     it.copy(
                                         searchResults = emptyList(),
                                         searchAlbumResults = emptyList(),
+                                        searchTop = SearchTop(trimmed),
                                         isSearching = false,
                                         searchError = "Could not resolve YouTube track. Please check the video link."
                                     )
@@ -2350,6 +2371,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             _uiState.update {
                                 it.copy(
                                     searchResults = emptyList(),
+                                    searchTop = SearchTop(trimmed),
                                     isSearching = false,
                                     searchError = "Error loading YouTube video: ${e.message}"
                                 )
@@ -2361,7 +2383,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             searchJob = viewModelScope.launch {
-                delay(220)
+                delay(SEARCH_PAUSE_MS)
                 try {
                     val songsDeferred = async(Dispatchers.IO) {
                         var songs = catalog.searchOnDevice(trimmed, page = 1)
@@ -2391,23 +2413,19 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     val rawSongs = songsDeferred.await()
                     val albums = albumsDeferred.await()
 
-                    val rankedSongs = withContext(Dispatchers.Default) {
-                        com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(trimmed, rawSongs)
-                    }
+                    val found = withContext(Dispatchers.Default) { sortSearch(trimmed, rawSongs, albums, didYouMean) }
                     if (trimmed.length >= 2) userPrefs.addRecentSearch(trimmed)
-                    val hasMore = rankedSongs.size >= 15
-                    if (rankedSongs.isNotEmpty() || albums.isNotEmpty()) {
-                        searchCache.put(trimmed.lowercase(), SearchCacheEntry(rankedSongs, albums, hasMore))
-                    }
+                    if (found.songs.isNotEmpty() || albums.isNotEmpty()) searchCache.put(cacheKey, found)
                     _uiState.update {
                         it.copy(
-                            searchResults = rankedSongs,
+                            searchResults = found.songs,
                             searchAlbumResults = albums,
-                            hasMoreSearchResults = hasMore,
+                            hasMoreSearchResults = found.hasMore,
+                            searchTop = found.top,
                             isSearching = false
                         )
                     }
-                    showLyricMatch(trimmed, rankedSongs)
+                    completeSearch(found)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -2416,6 +2434,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         it.copy(
                             searchResults = emptyList(),
                             searchAlbumResults = emptyList(),
+                            searchTop = SearchTop(trimmed),
                             isSearching = false,
                             searchError = "Couldn't reach search. Check your connection."
                         )
@@ -2434,14 +2453,152 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Puts the best result on top and takes out the songs that are there twice. */
+    private fun sortSearch(query: String, found: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
+        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, found)
+        val state = _uiState.value
+        val saved = state.favorites + state.downloadedSongs
+        val mine = (saved + state.recentlyPlayed + state.topSongs).mapTo(HashSet()) { it.id }
+        val languages = com.shyan.dreamin.data.local.HeardLanguages.ranked(
+            heard = heardLanguages.counts(),
+            saved = saved.map { it.language },
+            charts = state.trendingCharts.map { it.language }
+        )
+        val best = com.shyan.dreamin.data.search.BestMatch.of(query, ranked, albums, languages, mine)
+        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine + listOfNotNull((best as? BestResult.Track)?.song?.id))
+        val top = SearchTop(
+            query = query,
+            best = best,
+            isMovieLoading = when (best) {
+                is BestResult.Movie -> true
+                is BestResult.Track -> movieOf(best.song) != null
+                null -> false
+            },
+            lyrics = if (best == null && lyricLines.isWorthLookingUp(query, songs)) LyricLookup.Looking else LyricLookup.None,
+            didYouMean = didYouMean
+        )
+        return SearchCacheEntry(songs, albums, hasMore = songs.isNotEmpty(), top = top)
+    }
+
+    /** The film that [song] is from, or null when it is a single or was found on a collection. */
+    private fun movieOf(song: Song): AlbumItem? {
+        val id = catalog.albumIdOf(song.id) ?: return null
+        val isSingle = song.album.contains("(From", ignoreCase = true) || song.album.equals(song.title, ignoreCase = true) ||
+            song.album.contains("single", ignoreCase = true)
+        val isMix = com.shyan.dreamin.data.service.OfficialArtworkService.COMPILATION_REGEX.containsMatchIn(song.album)
+        return if (song.album.isBlank() || isSingle || isMix) null
+        else AlbumItem(id = id, title = song.album, artworkUrl = song.artworkUrl, language = song.language)
+    }
+
     /**
-     * Looks [line] up as a line of lyrics once the normal results are on screen, so they never wait
-     * for it. Part of the search job: the next letter typed cancels it.
+     * Gets what takes longer than the results: the songs of the movie at the top, and the song that the
+     * typed line of lyrics is from. Part of the search job, so the next letter typed cancels it.
      */
-    private suspend fun showLyricMatch(line: String, results: List<Song>) {
-        delay(LYRIC_LOOKUP_PAUSE_MS)
-        val match = lyricLines.find(line, results) ?: return
-        _uiState.update { if (it.searchQuery.trim() == line) it.copy(searchLyricMatch = match) else it }
+    private suspend fun completeSearch(entry: SearchCacheEntry) {
+        val top = entry.top
+        val movie = when (val best = top.best) {
+            is BestResult.Movie -> best.album
+            is BestResult.Track -> movieOf(best.song)
+            null -> null
+        }
+        if (top.isMovieLoading) {
+            val loaded = movie?.let { withContext(Dispatchers.IO) { fetchAlbumOrNull(it) } }?.takeIf { it.songs.size > 1 || top.best is BestResult.Movie }
+            val songs = com.shyan.dreamin.data.search.SameSongs.merge(loaded?.songs.orEmpty()).sortedByDescending { it.playCount }
+            showSearchTop(entry, top.copy(movie = loaded?.takeIf { songs.isNotEmpty() }?.copy(songs = songs), isMovieLoading = false), isFinal = loaded != null)
+        } else if (top.lyrics == LyricLookup.Looking) {
+            delay(LYRIC_LOOKUP_PAUSE_MS)
+            val match = lyricLines.find(top.query, entry.songs)
+            val next = if (match == null) top.copy(lyrics = LyricLookup.NotFound) else top.copy(best = BestResult.Track(match, isByLyrics = true), lyrics = LyricLookup.None)
+            showSearchTop(entry, next, isFinal = match != null)
+        }
+    }
+
+    /** Only an [isFinal] answer is remembered. The others may be better the next time. */
+    private fun showSearchTop(entry: SearchCacheEntry, top: SearchTop, isFinal: Boolean) {
+        if (isFinal) searchCache.put(top.query.lowercase(), entry.copy(top = top))
+        _uiState.update { if (it.searchQuery.trim() == top.query) it.copy(searchTop = top) else it }
+    }
+
+    fun setSearchFilter(filter: SearchFilter) {
+        if (_uiState.value.searchFilter == filter) return
+        _uiState.update { it.copy(searchFilter = filter) }
+        loadSearchFilter(pauseMs = 0L)
+    }
+
+    /** Loads what the open filter shows. All and Songs come with every search, so there is nothing to load. */
+    private fun loadSearchFilter(pauseMs: Long) {
+        filterJob?.cancel()
+        val query = _uiState.value.searchQuery.trim()
+        when (_uiState.value.searchFilter) {
+            SearchFilter.All, SearchFilter.Songs -> Unit
+            SearchFilter.Movies -> filterJob = loadList(query, pauseMs, movieLists, _uiState.value.searchMovies, ::findMovies) { list ->
+                _uiState.update { it.copy(searchMovies = list) }
+            }
+            SearchFilter.Artists -> filterJob = loadList(query, pauseMs, artistLists, _uiState.value.searchArtists, artists::search) { list ->
+                _uiState.update { it.copy(searchArtists = list) }
+            }
+        }
+    }
+
+    private fun <T> loadList(
+        query: String,
+        pauseMs: Long,
+        known: android.util.LruCache<String, List<T>>,
+        shown: SearchList<T>,
+        find: suspend (String) -> List<T>,
+        show: (SearchList<T>) -> Unit
+    ): Job? {
+        val key = query.lowercase()
+        known.get(key)?.let { items ->
+            show(SearchList(query, items))
+            return null
+        }
+        if (query.isEmpty()) {
+            show(SearchList())
+            return null
+        }
+        show(shown.copy(isLoading = true, hasFailed = false))
+        return viewModelScope.launch {
+            delay(pauseMs)
+            try {
+                val items = find(query)
+                known.put(key, items)
+                show(SearchList(query, items))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicVM", "Search filter failed: ${e.message}")
+                show(SearchList(query, hasFailed = true))
+            }
+        }
+    }
+
+    /** Films and other albums. The catalog lists every single as an album too, and those are left out. */
+    private suspend fun findMovies(query: String): List<AlbumItem> {
+        val albums = catalog.searchAlbumsOnDevice(query, limit = MOVIES_LISTED).distinctBy { it.id }
+        return albums.filter { it.songCount >= SMALLEST_MOVIE }.ifEmpty { albums }
+    }
+
+    fun retrySearchFilter() = loadSearchFilter(pauseMs = 0L)
+
+    fun openArtist(artist: ArtistItem) {
+        _uiState.update { it.copy(selectedArtistProfile = ArtistProfile(name = artist.name, artworkUrl = artist.artworkUrl, isLoading = true)) }
+        artistJob?.cancel()
+        artistJob = viewModelScope.launch {
+            val page = try {
+                artists.open(artist)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicVM", "Artist page failed: ${e.message}")
+                null
+            }
+            val songs = page?.topSongs ?: catalog.searchOnDevice("${artist.name} hits", limit = 20)
+            _uiState.update {
+                if (it.selectedArtistProfile?.name != artist.name) it
+                else it.copy(selectedArtistProfile = it.selectedArtistProfile.copy(topSongs = songs, isLoading = false))
+            }
+        }
     }
 
     fun retrySearch() {
@@ -2455,22 +2612,24 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun loadMoreSearchResults() {
         val state = _uiState.value
         if (!state.hasMoreSearchResults || state.isLoadingMoreSearch || state.searchQuery.length < 2) return
-        if (state.searchResults.any { it.id.startsWith("yt_") }) return
+        if (state.isSearching || state.searchResults.any { it.id.startsWith("yt_") }) return
         val nextPage = state.searchPage + 1
         _uiState.update { it.copy(isLoadingMoreSearch = true) }
         viewModelScope.launch {
             try {
                 val songs = catalog.searchOnDevice(state.searchQuery, page = nextPage)
-                val combined = state.searchResults + songs
-                val rankedCombined = withContext(Dispatchers.Default) {
-                    com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(state.searchQuery, combined)
+                val all = withContext(Dispatchers.Default) {
+                    val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(state.searchQuery, songs)
+                    com.shyan.dreamin.data.search.SameSongs.append(state.searchResults, ranked)
                 }
                 _uiState.update {
-                    it.copy(
-                        searchResults = rankedCombined,
+                    // Another search may have started while this page was loading.
+                    if (it.searchQuery != state.searchQuery) it.copy(isLoadingMoreSearch = false)
+                    else it.copy(
+                        searchResults = all,
                         searchPage = nextPage,
                         isLoadingMoreSearch = false,
-                        hasMoreSearchResults = songs.size >= 15
+                        hasMoreSearchResults = all.size > state.searchResults.size && nextPage < MOST_SEARCH_PAGES
                     )
                 }
             } catch (e: CancellationException) {
@@ -2484,6 +2643,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun closeSearch() {
         searchJob?.cancel()
+        filterJob?.cancel()
         _uiState.update {
             it.copy(
                 searchQuery = "",
@@ -2491,7 +2651,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 isSearching = false,
                 searchResults = emptyList(),
                 searchAlbumResults = emptyList(),
-                searchLyricMatch = null,
+                searchTop = SearchTop(),
+                searchFilter = SearchFilter.All,
+                searchMovies = SearchList(),
+                searchArtists = SearchList(),
                 didYouMeanQuery = null
             )
         }

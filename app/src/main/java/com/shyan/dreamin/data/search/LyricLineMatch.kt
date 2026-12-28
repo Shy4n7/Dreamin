@@ -66,6 +66,13 @@ object LyricLineMatch {
     private val NOT_WORD = Regex("""[^\p{L}\p{M}\p{N}' ]+""")
     private val SPACES = Regex("""\s+""")
 
+    /** Words of someone who wants many songs, as in "sid sriram hits" or "new tamil songs". */
+    private val ASKS_FOR_MANY = Regex(
+        """(?i)\b(songs|hits|mix|playlist|jukebox|melody|melodies|collection|album|movie|bgm|tamil|telugu|hindi|malayalam|kannada|punjabi|(19|20)\d\d|\d0s)\b"""
+    )
+
+    fun asksForMany(query: String): Boolean = ASKS_FOR_MANY.containsMatchIn(query)
+
     /** Only a phrase can be a line of lyrics; shorter searches are titles and names. */
     fun couldBeLyrics(query: String): Boolean {
         val sounds = SoundKey.of(query).length
