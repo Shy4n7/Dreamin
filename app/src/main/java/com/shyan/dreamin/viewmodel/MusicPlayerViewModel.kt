@@ -1844,9 +1844,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url, original = song) }
                 if (result.isFailure) {
                     android.util.Log.e("MusicVM", "Download failed for ${song.title}")
+                    notify("Couldn't download ${song.displayTitle}")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("MusicVM", "Download failed: ${e.message}")
+                notify("Couldn't download ${song.displayTitle}")
             } finally {
                 _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds - song.id) }
             }
