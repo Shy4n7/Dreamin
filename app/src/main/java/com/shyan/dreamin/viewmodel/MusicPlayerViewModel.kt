@@ -125,6 +125,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val playlistRepo = com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao())
     val downloadRepo = DownloadRepository(getApplication(), db.downloadDao())
     private val streamResolver = com.shyan.dreamin.service.StreamResolver(downloadRepo, api)
+    val downloadSizes: StateFlow<Map<String, Long>> =
+        downloadRepo.observeSizes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), emptyMap())
     private val importMatchDao = db.importMatchDao()
     private val backupRepo = BackupRepository(getApplication(), db)
 
@@ -216,6 +218,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             launch { userPrefs.userName.distinctUntilChanged().collect { n -> _uiState.update { it.copy(userName = n) } } }
             launch { userPrefs.lastSession.distinctUntilChanged().collect { s -> if (_uiState.value.currentSong == null) _uiState.update { it.copy(lastSession = s) } } }
             launch { userPrefs.recentSearches.distinctUntilChanged().collect { r -> _uiState.update { it.copy(recentSearches = r) } } }
+            launch { userPrefs.seenNeeds.distinctUntilChanged().collect { seen -> _uiState.update { it.copy(seenNeeds = seen) } } }
+            launch { userPrefs.lastBackupAt.distinctUntilChanged().collect { at -> _uiState.update { it.copy(lastBackupAt = at) } } }
             launch { userPrefs.lightBackground.distinctUntilChanged().collect { on -> _uiState.update { it.copy(lightBackgroundEnabled = on) } } }
         }
 
@@ -265,6 +269,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleLightBackground() {
         val enabled = !_uiState.value.lightBackgroundEnabled
         viewModelScope.launch { userPrefs.saveLightBackground(enabled) }
+    }
+
+    /** What the person has just seen on the page behind Home's cat. */
+    fun saveSeenNeeds(needs: List<Need>) {
+        val keys = needs.map { it.key }.toSet()
+        if (keys != _uiState.value.seenNeeds) viewModelScope.launch { userPrefs.saveSeenNeeds(keys) }
     }
 
     /** Moves, hides or brings back the parts of Home. */
@@ -1409,7 +1419,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun saveBackup(file: android.net.Uri) {
         viewModelScope.launch {
             val text = try {
-                backupRepo.saveTo(file).let { savedToFileText(it.playlists.size, it.favourites.size) }
+                backupRepo.saveTo(file).let {
+                    if (!it.isEmpty) userPrefs.saveLastBackup(System.currentTimeMillis())
+                    savedToFileText(it.playlists.size, it.favourites.size)
+                }
             } catch (e: Exception) {
                 e.logIgnored("Backup")
                 "Couldn't save the backup. Try another place."
@@ -2362,6 +2375,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
         notify("Added to queue")
         queueSongs(listOf(song))
+    }
+
+    /** From the menu of a row that a swipe also adds to the queue. The first time, the message says so. */
+    fun addToQueueFromMenu(song: Song) {
+        if (song.id == PlaybackQueueStore.state.value.currentSong?.id) return addToQueue(song)
+        queueSongs(listOf(song))
+        viewModelScope.launch {
+            notify(if (userPrefs.isSwipeTipDue()) "Added to queue. Next time, swipe the song to the right." else "Added to queue")
+        }
     }
 
     private fun queueSongs(songs: List<Song>) {

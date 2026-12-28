@@ -181,6 +181,9 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                 SoundAutoEqSection(active = eq.activeAutoEqProfile, deviceName = deviceName)
             }
 
+            SoundSectionTitle("VOLUME")
+            SoundCard { SoundVolumeBoost(isOn = eq.isLoudnessNormalizationEnabled, gainMb = eq.loudnessGainMb) }
+
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -308,6 +311,48 @@ private fun SoundStrengthSlider(label: String, value: Int, onChange: (Int) -> Un
             inactiveTrackColor = colors.surfaceHighest
         )
     )
+}
+
+/** Works on its own, also while the effects above are off. */
+@Composable
+private fun SoundVolumeBoost(isOn: Boolean, gainMb: Int) {
+    val colors = LocalDreaminColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Volume boost", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text("Plays every song louder", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
+        Switch(
+            checked = isOn,
+            onCheckedChange = { AudioFxManager.setLoudnessNormalization(it) },
+            modifier = Modifier.semantics { contentDescription = "Volume boost" },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = colors.primary,
+                uncheckedThumbColor = colors.onSurfaceVariant,
+                uncheckedTrackColor = colors.surfaceHighest
+            )
+        )
+    }
+    if (!isOn) return
+    val gain = String.format(Locale.US, "+%.1f dB", gainMb / 100f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = gainMb.toFloat(),
+            onValueChange = { AudioFxManager.setLoudnessGain(it.toInt()) },
+            valueRange = 0f..600f,
+            modifier = Modifier.weight(1f).semantics {
+                contentDescription = "Volume boost"
+                stateDescription = gain
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = colors.primary,
+                activeTrackColor = colors.primary,
+                inactiveTrackColor = colors.surfaceHighest
+            )
+        )
+        Text(gain, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 10.dp))
+    }
 }
 
 @Composable

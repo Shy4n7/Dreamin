@@ -66,6 +66,8 @@ import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.SongSource
+import com.shyan.dreamin.data.model.hasNews
+import com.shyan.dreamin.data.model.needsOf
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -129,6 +131,8 @@ private fun MainAppScaffold(
     val isOnline by com.shyan.dreamin.ui.components.rememberIsOnline()
     var openLibraryList by remember { mutableStateOf<LibraryList?>(null) }
     var openNight by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    var isYourDreaminOpen by remember { mutableStateOf(false) }
+    val homeLayoutOpen = rememberSaveable { mutableStateOf(false) }
     val litHeader = remember { LitHeader() }
     val colors = LocalDreaminColors.current
 
@@ -179,6 +183,15 @@ private fun MainAppScaffold(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
         vm.onAppForegrounded()
     }
+    // Looked up again each time the app comes back, because it is changed in the phone's settings.
+    var isBatteryLimited by remember { mutableStateOf(false) }
+    var wasAskedToRun by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        isBatteryLimited = !com.shyan.dreamin.ui.components.isRunningUnrestricted(context)
+        wasAskedToRun = com.shyan.dreamin.ui.components.wasAskedForBackgroundPlayback(context)
+    }
+    val needs = remember(state.updateVersion, isBatteryLimited) { needsOf(state.updateVersion, isBatteryLimited) }
+    LaunchedEffect(isYourDreaminOpen, needs) { if (isYourDreaminOpen) vm.saveSeenNeeds(needs) }
     val keyboard = LocalSoftwareKeyboardController.current
     val hazeState = remember { HazeState() }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
@@ -228,6 +241,9 @@ private fun MainAppScaffold(
     BackHandler(enabled = (openLibraryList != null || openNight != null) && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
         if (openNight != null) openNight = null else openLibraryList = null
     }
+    BackHandler(enabled = isYourDreaminOpen && currentScreen == Screen.Home && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+        isYourDreaminOpen = false
+    }
     BackHandler(enabled = state.selectedAlbum != null && !isNowPlayingOpen && !isRecognizeMusicOpen) {
         vm.closeAlbum()
     }
@@ -268,6 +284,7 @@ private fun MainAppScaffold(
                                 if (state.openPlaylistId != null) vm.closePlaylist()
                                 if (state.selectedAlbum != null) vm.closeAlbum()
                                 onScreenChange(Screen.Library)
+                                isYourDreaminOpen = false
                                 openNight = null
                                 openLibraryList = LibraryList.Downloads
                             }
@@ -286,6 +303,7 @@ private fun MainAppScaffold(
                             }
                             openLibraryList = null
                             openNight = null
+                            isYourDreaminOpen = false
                             onScreenChange(screen)
                         },
                         playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
@@ -307,6 +325,7 @@ private fun MainAppScaffold(
             val isPlaylistOpen = openPlaylist != null
             val isHome = currentScreen == Screen.Home
             val isLibrary = currentScreen == Screen.Library
+            val isHomeInFront = isHome && !isYourDreaminOpen
 
             var isLibraryPreWarmed by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
@@ -315,7 +334,7 @@ private fun MainAppScaffold(
             }
 
             val homeAlpha by animateFloatAsState(
-                targetValue = if (isHome) 1f else 0f,
+                targetValue = if (isHomeInFront) 1f else 0f,
                 animationSpec = tween(durationMillis = DreaminMotion.DurationShort),
                 label = "home_tab_alpha"
             )
@@ -369,7 +388,7 @@ private fun MainAppScaffold(
                                 alpha = tabAlpha(homeAlpha)
                                 translationX = homeParallaxX * size.width
                             }
-                            .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
+                            .zIndex(if (isHomeInFront && !isPlaylistOpen) 1f else 0f)
                     ) {
                         CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HomeScreen(
@@ -381,7 +400,7 @@ private fun MainAppScaffold(
                             currentSong              = state.currentSong,
                             light                    = headerLight,
                             litHeader                = litHeader,
-                            isShown                  = isHome,
+                            isShown                  = isHomeInFront,
                             isSearchActive           = state.isSearchActive,
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
@@ -422,10 +441,48 @@ private fun MainAppScaffold(
                             onOpenRecognizeMusic     = { isRecognizeMusicOpen = true },
                             homeLayout               = state.homeLayout,
                             onHomeLayoutChange       = vm::setHomeLayout,
-                            updateVersion            = state.updateVersion
+                            homeLayoutOpen           = homeLayoutOpen,
+                            updateVersion            = state.updateVersion,
+                            hasNews                  = hasNews(needs, state.seenNeeds, wasAskedToRun),
+                            onOpenYourDreamin        = { isYourDreaminOpen = true }
                         )
                         }
                     }
+                }
+
+                // The page behind Home's cat. Home stays below it, where the person left it.
+                AnimatedVisibility(
+                    visible = isYourDreaminOpen && isHome,
+                    enter = slideInHorizontally(DreaminMotion.standard()) { it / 4 } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = slideOutHorizontally(DreaminMotion.standard()) { it / 4 } + fadeOut(tween(DreaminMotion.DurationShort)),
+                    modifier = Modifier.fillMaxSize().zIndex(if (isPlaylistOpen) 0f else 1f)
+                ) {
+                    val downloadSizes by vm.downloadSizes.collectAsStateWithLifecycle()
+                    YourDreaminScreen(
+                        state = YourDreaminState(
+                            name = state.userName.orEmpty(),
+                            needs = needs,
+                            isLightOn = state.lightBackgroundEnabled.takeIf { light?.isAvailable != false },
+                            homeLayout = state.homeLayout,
+                            downloads = state.downloadedSongs.size,
+                            downloadedBytes = state.downloadedSongs.sumOf { downloadSizes[it.id] ?: 0L },
+                            lastBackupAt = state.lastBackupAt
+                        ),
+                        accent = remember(state.dominantColor) { Color(state.dominantColor).readableOnDark() },
+                        litHeader = litHeader,
+                        isShown = isYourDreaminOpen && isHome,
+                        bottomPadding = padding.calculateBottomPadding(),
+                        onBack = { isYourDreaminOpen = false },
+                        onSaveName = vm::saveUserName,
+                        onToggleLight = vm::toggleLightBackground,
+                        onEditHome = { homeLayoutOpen.value = true },
+                        onOpenDownloads = {
+                            isYourDreaminOpen = false
+                            openNight = null
+                            openLibraryList = LibraryList.Downloads
+                            onScreenChange(Screen.Library)
+                        }
+                    )
                 }
 
                 // 2. Library Screen (Pre-warmed on launch, stays warm in memory)

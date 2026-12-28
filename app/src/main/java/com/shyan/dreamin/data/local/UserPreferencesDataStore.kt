@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.shyan.dreamin.data.model.HomeLayout
@@ -42,6 +43,9 @@ class UserPreferencesDataStore(private val context: Context) {
         private val LAST_POSITION_KEY = longPreferencesKey("last_position_ms")
         private val NEWEST_VERSION_KEY = stringPreferencesKey("newest_version")
         private val UPDATE_CHECKED_AT_KEY = longPreferencesKey("update_checked_at")
+        private val SEEN_NEEDS_KEY = stringSetPreferencesKey("seen_needs")
+        private val LAST_BACKUP_KEY = longPreferencesKey("last_backup_at")
+        private val SWIPE_TIP_SHOWN_KEY = booleanPreferencesKey("swipe_tip_shown")
         private val CACHED_CHART_KEY = stringPreferencesKey("cached_chart")
         // Shared by every instance (the ViewModel and the service each create one) so they agree on
         // what is on disk and never write the same file at once.
@@ -128,6 +132,29 @@ class UserPreferencesDataStore(private val context: Context) {
             prefs[NEWEST_VERSION_KEY] = check.newestVersion
             prefs[UPDATE_CHECKED_AT_KEY] = check.checkedAt
         }
+    }
+
+    val seenNeeds: Flow<Set<String>> = context.dataStore.data.map { prefs -> prefs[SEEN_NEEDS_KEY] ?: emptySet() }
+
+    /** Only the needs that are there now are kept, so one that comes back counts as new. */
+    suspend fun saveSeenNeeds(keys: Set<String>) {
+        context.dataStore.edit { prefs -> prefs[SEEN_NEEDS_KEY] = keys }
+    }
+
+    val lastBackupAt: Flow<Long?> = context.dataStore.data.map { prefs -> prefs[LAST_BACKUP_KEY] }
+
+    suspend fun saveLastBackup(at: Long) {
+        context.dataStore.edit { prefs -> prefs[LAST_BACKUP_KEY] = at }
+    }
+
+    /** True the first time only. */
+    suspend fun isSwipeTipDue(): Boolean {
+        var isDue = false
+        context.dataStore.edit { prefs ->
+            isDue = prefs[SWIPE_TIP_SHOWN_KEY] != true
+            prefs[SWIPE_TIP_SHOWN_KEY] = true
+        }
+        return isDue
     }
 
     data class LastSession(val song: Song, val positionMs: Long)

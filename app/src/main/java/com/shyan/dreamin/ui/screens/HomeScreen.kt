@@ -94,6 +94,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
@@ -170,7 +174,11 @@ fun HomeScreen(
     onOpenRecognizeMusic: () -> Unit = {},
     homeLayout: HomeLayout = HomeLayout(),
     onHomeLayoutChange: (HomeLayout) -> Unit = {},
-    updateVersion: String? = null
+    /** Whether the sheet that arranges Home is open. The page behind Home's cat opens it too. */
+    homeLayoutOpen: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
+    updateVersion: String? = null,
+    hasNews: Boolean = false,
+    onOpenYourDreamin: () -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     val menu = LocalItemMenu.current
@@ -214,7 +222,7 @@ fun HomeScreen(
         }
     }
     var showEditNameDialog by remember { mutableStateOf(false) }
-    var showHomeLayout by rememberSaveable { mutableStateOf(false) }
+    var showHomeLayout by homeLayoutOpen
     val timeOfDay = remember {
         when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Good morning"
@@ -293,22 +301,7 @@ fun HomeScreen(
                             )
                         }
 
-                        var showInfoSheet by remember { mutableStateOf(false) }
-                        IconButton(
-                            onClick = { showInfoSheet = true },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Info,
-                                contentDescription = "App info",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        if (showInfoSheet) {
-                            DreaminInfoSheet(onDismiss = { showInfoSheet = false }, onEditHome = { showHomeLayout = true })
-                        }
+                        YourDreaminButton(hasNews, onOpenYourDreamin)
                     }
 
                     // Greeting
@@ -559,6 +552,25 @@ fun HomeScreen(
                 showEditNameDialog = false
             }
         )
+    }
+}
+
+/** The cat on Home. It opens the page with everything of one's own, and has a dot while something there is new. */
+@Composable
+private fun YourDreaminButton(hasNews: Boolean, onClick: () -> Unit) {
+    val colors = LocalDreaminColors.current
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 36.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = "Your Dreamin"
+                if (hasNews) stateDescription = "Something needs you"
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        com.shyan.dreamin.ui.components.DreaminCat(Modifier.width(34.dp), isSmall = true)
+        if (hasNews) Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp).size(9.dp).clip(CircleShape).background(colors.error))
     }
 }
 
@@ -2008,74 +2020,5 @@ fun HomeFeedOnlyContent(
         }
 
         item(key = "home_bottom_spacer", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
-    }
-}
-
-@Composable
-fun HomeHeader(
-    titleProgress: () -> Float,
-    timeOfDay: String,
-    userName: String,
-    onLongPressName: () -> Unit,
-    searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    onClearSearch: () -> Unit,
-    onActivateSearch: () -> Unit,
-    recentSearches: List<String>,
-    onClearRecentSearches: () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    var showInfoSheet by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "DREAMIN",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                letterSpacing = 2.5.sp,
-                modifier = Modifier.weight(1f)
-            )
-
-            IconButton(
-                onClick = { showInfoSheet = true },
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = "App info",
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        if (showInfoSheet) {
-            DreaminInfoSheet(onDismiss = { showInfoSheet = false })
-        }
-
-        // Greeting (clean text without emojis, long click to edit name)
-        Text(
-            greeting(timeOfDay, userName),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier
-                .graphicsLayer { alpha = (1f - titleProgress() * 2.5f).coerceIn(0f, 1f) }
-                .combinedClickable(onClick = {}, onLongClick = onLongPressName)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        DreaminSearchBar(
-            query = searchQuery,
-            onQueryChange = onSearchChange,
-            onClear = onClearSearch,
-            onActivate = onActivateSearch,
-            recentSearches = recentSearches,
-            onRecentSearchClick = onSearchChange,
-            onClearRecentSearches = onClearRecentSearches
-        )
     }
 }
