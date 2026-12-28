@@ -137,8 +137,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     )
     val messages: kotlinx.coroutines.flow.SharedFlow<UiMessage> = _messages
     private var searchJob: Job? = null
-    /** What was pasted on the first opening. Library doesn't offer the same link again. */
-    private var broughtText: String? = null
+    /** The link from the first opening. Library doesn't offer the same one again. */
+    private var broughtLink: String? = null
     private var bringJob: Job? = null
     private var openPlaylistJob: Job? = null
     private var colorExtractJob: Job? = null
@@ -497,11 +497,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val clip = clipboard.primaryClip
             if (clip != null && clip.itemCount > 0) {
                 val text = clip.getItemAt(0)?.text?.toString()?.trim()
-                if (!text.isNullOrBlank() && text != broughtText && com.shyan.dreamin.data.service.SpotifyImportService.looksLikePlaylistLink(text)) {
+                if (!text.isNullOrBlank() && com.shyan.dreamin.data.service.SpotifyImportService.looksLikePlaylistLink(text)) {
                     if (text != _uiState.value.detectedSpotifyClipboardUrl) {
                         viewModelScope.launch {
                             val service = com.shyan.dreamin.data.service.SpotifyImportService
-                            val id = if (service.isShortLink(text)) null else service.resolvePlaylistId(service.linkIn(text))
+                            val link = service.linkIn(text)
+                            if (link == broughtLink) return@launch
+                            val id = if (service.isShortLink(link)) null else service.resolvePlaylistId(link)
                             if (id == null || !playlistRepo.hasSpotifyPlaylist(id)) _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
                         }
                     }
@@ -649,7 +651,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             else -> null
         }
         if (problem != null) return showBringProblem(problem)
-        broughtText = copied.trim()
         bring(link, isCarryingOn = false)
     }
 
@@ -659,6 +660,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
      */
     private fun bring(link: String, isCarryingOn: Boolean) {
         if (bringJob?.isActive == true) return
+        broughtLink = link
         bringJob = viewModelScope.launch {
             val app = getApplication<Application>()
             if (isCarryingOn) {
