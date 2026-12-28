@@ -366,7 +366,7 @@ private fun LibraryPage(
     val downloadsOnPage = remember(downloads) { downloads.take(DOWNLOADS_ON_PAGE) }
     val playlistRow = rememberLazyListState()
 
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
 
     // A row stays with the card it showed first, which would hide playlists that turn up in front of it.
     LaunchedEffect(playlists.firstOrNull()?.id) { playlistRow.scrollToItem(0) }
@@ -469,7 +469,7 @@ private fun SongsPage(
     empty: @Composable () -> Unit
 ) {
     val listState = rememberLazyListState()
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
@@ -514,7 +514,7 @@ private fun PlaylistsPage(
     onPlayPlaylist: (Long) -> Unit
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LitHeaderPage(litHeader, isShown, isScrolling = { gridState.isScrollInProgress }) {
+    LitHeaderPage(litHeader, isShown) {
         if (gridState.firstVisibleItemIndex == 0) (gridState.firstVisibleItemScrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) else 1f
     }
     LazyVerticalGrid(
