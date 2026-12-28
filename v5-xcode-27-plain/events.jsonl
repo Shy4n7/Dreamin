@@ -25,3 +25,10 @@
 {"src": "page", "r": 1798501092495, "w": 1798501092228, "ev": "sw-ok", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "page", "r": 1798501093855, "w": 1798501093208, "ev": "stop", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798501094860, "ev": "done"}
+{"src": "test", "w": 1798501097770, "ev": "test-started"}
+{"src": "page", "r": 1798501112187, "w": 1798501112003, "ev": "visibility", "mode": "none", "home": true, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "page", "r": 1798501119725, "w": 1798501119248, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798501120564, "w": 1798501119313, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798501125342, "ev": "open-page"}
+{"src": "test", "w": 1798501137326, "ev": "shot-safari"}
+{"src": "test", "w": 1798501144344, "ev": "shot-menu0"}
