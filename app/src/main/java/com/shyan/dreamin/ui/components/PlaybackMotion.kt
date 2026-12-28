@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -101,12 +102,14 @@ class PlaybackClock internal constructor(
 
 /**
  * Runs at full speed while [isPlaying] and eases to [restSpeed] otherwise, which is a stop unless you
- * give one. At rest speed it ticks only [SLOW_TICK_MS] apart, to be kind to the battery.
+ * give one. At rest speed it ticks only [SLOW_TICK_MS] apart, to be kind to the battery. It stands still
+ * while nobody sees what it moves, and goes on at the same speed the moment that [isSeen] is true again.
  */
 @Composable
-fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200, restSpeed: Float = 0f): PlaybackClock {
+fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200, restSpeed: Float = 0f, isSeen: Boolean = true): PlaybackClock {
     val target = if (!LocalAmbientMotionEnabled.current) 0f else if (isPlaying) 1f else restSpeed
     val currentTarget by rememberUpdatedState(target)
+    val isSeenNow by rememberUpdatedState(isSeen)
     val speed = animateFloatAsState(
         targetValue = target,
         animationSpec = tween(durationMillis = rampMillis, easing = FastOutSlowInEasing),
@@ -116,6 +119,10 @@ fun rememberPlaybackClock(isPlaying: Boolean, rampMillis: Int = 1200, restSpeed:
     LaunchedEffect(Unit) {
         var lastFrameNanos = 0L
         while (true) {
+            if (!isSeenNow) {
+                snapshotFlow { isSeenNow }.first { it }
+                lastFrameNanos = 0L
+            }
             if (currentTarget <= STOPPED_SPEED && speed.value <= STOPPED_SPEED) {
                 delay(IDLE_POLL_MS)
                 lastFrameNanos = 0L
