@@ -84,6 +84,24 @@ object TestReadout {
         }
     }
 
+    private val history = ArrayList<String>()
+    private var ticks = 0
+
+    private fun memory(): String = runCatching {
+        val rss = File("/proc/self/status").readLines().first { it.startsWith("VmRSS") }.filter { it.isDigit() }.toLong() / 1024
+        val native = android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000
+        val maps = File("/proc/self/maps").useLines { it.count() }
+        val line = "Memory: $rss MB, native $native MB, maps $maps, threads ${File("/proc/self/task").list()?.size}, files ${File("/proc/self/fd").list()?.size}"
+        if (ticks++ % 10 == 0) { history.add("${time(System.currentTimeMillis())} $line"); if (history.size > 60) history.removeAt(0) }
+        line
+    }.getOrElse { "Memory: ${it.message}" }
+
+    private fun screen(activity: Activity): String = runCatching {
+        val display = activity.window.decorView.display
+        val power = activity.getSystemService(android.os.PowerManager::class.java)
+        "Screen modes: ${display.supportedModes.joinToString { "%.0f".format(Locale.US, it.refreshRate) }}, now %.0f, asked ${activity.window.attributes.preferredDisplayModeId}, battery saver ${if (power.isPowerSaveMode) "ON" else "off"}, heat ${if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else -1}".format(Locale.US, display.mode.refreshRate)
+    }.getOrElse { "Screen: ${it.message}" }
+
     fun attach(activity: Activity) {
         val text = TextView(activity).apply {
             textSize = 10f
@@ -116,9 +134,10 @@ object TestReadout {
                     total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
                 }
                 val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
-                numbers = "TEST 2 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                numbers = "TEST 3 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
+                    "${memory()}\n${screen(activity)}\n" +
                     "Last crash: ${exits(activity, false)}"
                 text.text = "$numbers\n(tap to copy everything)"
                 Log.i("READOUT", numbers)
@@ -127,7 +146,7 @@ object TestReadout {
         }
         text.setOnClickListener {
             val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
-            val all = "$numbers\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            val all = "$numbers\n\n== Memory\n${history.joinToString("\n")}\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }

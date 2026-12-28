@@ -218,4 +218,52 @@ class GlassLightDeviceTest {
         Log.i("GLASS", "threads " + Thread.getAllStackTraces().keys.groupingBy { it.name.replace(Regex("[0-9]+"), "#") }.eachCount().entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}=${it.value}" })
         activity.finish()
     }
+
+    private fun songs(n: Int) = (0 until n).map { i ->
+        Song(id = "syn$i", title = "Song number $i of the evening (From \"Movie $i\")", artist = "Artist ${i % 40}, Singer ${i % 23}", duration = 200_000L)
+    }
+
+    /** What one check of a linked playlist does with [n] tracks and [n] saved songs, a few checks at once. */
+    @Test
+    fun e_compare() {
+        val n = 300
+        val saved = songs(n)
+        mem("compare start")
+        val began = android.os.SystemClock.elapsedRealtime()
+        val busy = java.util.concurrent.atomic.AtomicInteger(3)
+        repeat(3) {
+            Thread {
+                saved.forEach { com.shyan.dreamin.data.recommendation.IntelliMatchEngine.isSameSongAsAny("New " + it.title.reversed(), it.artist, saved) }
+                busy.decrementAndGet()
+            }.start()
+        }
+        for (i in 0 until 12) { Thread.sleep(3000); mem("compare ${i * 3 + 3}s busy ${busy.get()}"); if (busy.get() == 0) break }
+        Log.i("GLASS", "compare took ${android.os.SystemClock.elapsedRealtime() - began} ms, still busy ${busy.get()}")
+    }
+
+    /** A linked Spotify playlist in the real app: open it, then change covers as playing songs does. */
+    @Test
+    fun f_spotify() {
+        val ctx = ins.targetContext
+        var details: com.shyan.dreamin.data.service.SpotifyPlaylistDetails? = null
+        var id = ""
+        for (p in listOf("37i9dQZF1DWXRqgorJj26U", "37i9dQZF1DX5Ejj0EkURtP", "37i9dQZF1DX4UtSsGT1Sbe", "37i9dQZF1DXcBWIGoYBM5M")) {
+            val d = kotlinx.coroutines.runBlocking { com.shyan.dreamin.data.service.SpotifyImportService.fetchPlaylistDetails(p, ctx) }
+            Log.i("GLASS", "playlist $p: ${d?.tracks?.size} tracks")
+            if ((d?.tracks?.size ?: 0) > (details?.tracks?.size ?: 0)) { details = d; id = p }
+        }
+        val found = details ?: return
+        val repo = com.shyan.dreamin.data.local.PlaylistRepository(com.shyan.dreamin.data.local.AppDatabase.getInstance(ctx).playlistDao())
+        kotlinx.coroutines.runBlocking {
+            val pl = repo.createPlaylist("Linked", null, id)
+            repo.addSongs(pl, found.tracks.mapIndexed { i, t -> Song(id = "sp$i", title = t.title, artist = t.artist, artworkUrl = t.artworkUrl) })
+        }
+        mem("before the app opens")
+        val intent = android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        watch("opened", 20, 5)
+        watch("covers changing", 60, 5) { k -> kotlinx.coroutines.runBlocking { repo.updateSongArtwork("sp$k", "https://i.scdn.co/image/x$k") } }
+        watch("after", 20, 5)
+        activity.finish()
+    }
 }
