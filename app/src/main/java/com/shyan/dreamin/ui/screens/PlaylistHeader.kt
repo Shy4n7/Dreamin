@@ -242,7 +242,7 @@ internal fun QuickScrollHandle(listState: LazyListState, songs: List<Song>, song
 
     Box(modifier.width(HANDLE_TOUCH).onSizeChanged { trackPx = it.height.toFloat() }) {
         if (isHeld) {
-            val index by remember { derivedStateOf { (heldAt * hideable).roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0)) } }
+            val index by remember { derivedStateOf { (heldAt * hideable).toInt().coerceIn(0, (count - 1).coerceAtLeast(0)) } }
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
