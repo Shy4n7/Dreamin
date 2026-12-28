@@ -17,9 +17,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for REF in origin/fix/glass-light-lag 5fd113a; do
+          for REF in origin/fix/glass-light-lag; do
           rm -rf app/src/main app/src/test; git checkout $REF -- app/src/main app/src/test
           rm -rf app/src/test/java/com/shyan/dreamin/*; cp frames/CoverFramesRoboTest.kt app/src/test/java/com/shyan/dreamin/
           python3 frames/gradle.py
-          for n in 1 2 3 4 5 6; do bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' > out.txt 2>&1 || true; grep -q '429' out.txt || break; sleep 30; done
+          for n in 1 2 3 4 5 6; do bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' > out.txt 2>&1 || true; grep -q 'code: 429\|code 429' out.txt || break; sleep 30; done
           echo "## REF $REF"; cut -c1-4000 out.txt; done
