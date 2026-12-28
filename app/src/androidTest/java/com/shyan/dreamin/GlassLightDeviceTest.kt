@@ -626,7 +626,8 @@ class GlassLightDeviceTest {
             if (kind == "mobile") ctx.cacheDir.resolve("media3_audio_cache").let { log("audio cache ${it.walk().filter { f -> f.isFile }.sumOf { f -> f.length() } / 1024} KB") }
         }
         com.shyan.dreamin.data.service.AudioStreamResolver.clearCache()
-        play(0); Thread.sleep(8_000)
+        com.shyan.dreamin.service.ExoPlayerCacheManager.getSimpleCache(ctx).let { c -> c.keys.toList().forEach { k -> c.removeResource(k) } }
+        play(0); Thread.sleep(1_000)
         go(false, false); log("offline: ${state()}")
         end("offline"); end("offline"); end("offline")
         ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3000); log("offline previous: ${state()}")
