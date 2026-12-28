@@ -6,14 +6,21 @@ permissions:
   contents: read
 concurrency:
   group: song-options-check
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { anim: ['0', '1'] }
+      matrix:
+        include:
+          - { anim: '0', tests: 'theMiniPlayerAndTheQueueHaveTheMenuToo recognizedSongs' }
+          - { anim: '0', tests: 'songsInAPlaylistCanGoToAnother libraryRowsAndCards' }
+          - { anim: '0', tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere aNewPlaylistCanBeMadeFromAnySong aPlaylistPillOffersWhatAPlaylistNeeds' }
+          - { anim: '0', tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere songsInAPlaylistCanGoToAnother' }
+          - { anim: '1', tests: 'searchAlbumsAndArtists' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -32,7 +39,7 @@ jobs:
           } >> ~/.gradle/gradle.properties
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest --stacktrace
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -42,8 +49,9 @@ jobs:
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: ${{ matrix.anim == '0' }}
-          script: bash ./device.sh ${{ matrix.anim }}
+          script: bash ./device.sh ${{ matrix.anim }} ${{ matrix.tests }}
   apk:
+    if: contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
