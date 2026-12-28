@@ -598,3 +598,26 @@ MARK server-down
     t =   243.68s     Wait for com.apple.webapp to idle
 MARK lock-saved
     t =   250.15s Pressing lock button
+MARK wake-saved
+    t =   333.58s Pressing Home button
+MARK shot-saved
+MARK unlock-saved
+    t =   342.33s Pressing Home button
+    t =   344.96s Open com.apple.webapp
+    t =   345.01s     Activate com.apple.webapp
+    t =   345.25s         Wait for com.apple.webapp to idle
+MARK unlocked-saved
+MARK server-up
+    t =   349.97s Waiting 8.0s for Any (First Match) to exist
+    t =   351.02s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   351.02s         Checking existence of `Any (First Match)`
+    t =   351.50s Find the Any (First Match)
+    t =   351.56s Tap "Stop all" Button
+    t =   351.56s     Wait for com.apple.webapp to idle
+    t =   351.56s     Find the "Stop all" Button
+    t =   351.61s     Check for interrupting elements affecting "Stop all" Button
+    t =   351.74s     Synthesize event
+    t =   352.06s     Wait for com.apple.webapp to idle
+MARK done
+    t =   354.40s Tear Down
+    t =   354.87s Checking for crash reports corresponding to unexpected termination of com.apple.mobilesafari
