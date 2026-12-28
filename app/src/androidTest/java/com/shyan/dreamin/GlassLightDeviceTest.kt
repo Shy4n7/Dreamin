@@ -367,4 +367,45 @@ class GlassLightDeviceTest {
         phase("switching", true)
         activity.finish()
     }
+
+    /** Many old-style checks at once, as a fast phone with eight cores runs them after a few song switches. */
+    @Test
+    fun j_storm() {
+        val saved = songs(300)
+        mem("storm start")
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        repeat(32) {
+            Thread { while (!stop.get()) for (t in saved) { if (stop.get()) break; com.shyan.dreamin.data.recommendation.IntelliMatchEngine.isSameSongAsAny("New " + t.title.reversed(), t.artist, saved) } }.start()
+        }
+        for (i in 1..20) { Thread.sleep(2000); mem("storm ${i * 2}s") }
+        stop.set(true)
+        Thread.sleep(3000); mem("storm over")
+    }
+
+    /** A linked playlist of 200 songs whose covers change quickly, as during song switches. */
+    @Test
+    fun k_covers() {
+        val ctx = ins.targetContext
+        val id = "37i9dQZF1DWXRqgorJj26U"
+        val found = kotlinx.coroutines.runBlocking { com.shyan.dreamin.data.service.SpotifyImportService.fetchPlaylistDetails(id, ctx) } ?: return
+        val repo = com.shyan.dreamin.data.local.PlaylistRepository(com.shyan.dreamin.data.local.AppDatabase.getInstance(ctx).playlistDao())
+        kotlinx.coroutines.runBlocking {
+            val pl = repo.createPlaylist("Linked", null, id)
+            repo.addSongs(pl, found.tracks.mapIndexed { i, t -> Song(id = "sp$i", title = t.title, artist = t.artist, artworkUrl = t.artworkUrl) })
+        }
+        val intent = android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        Thread.sleep(8000)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        fun cpuMs() = android.os.Process.getElapsedCpuTime()
+        var at = cpuMs()
+        repeat(6) { round ->
+            repeat(10) { k -> kotlinx.coroutines.runBlocking { repo.updateSongArtwork("sp${round * 10 + k}", "https://i.scdn.co/image/x$round$k") }; Thread.sleep(300) }
+            fun jobs(j: kotlinx.coroutines.Job): Int = j.children.sumOf { 1 + jobs(it) }
+            Log.i("GLASS", "COVERS after ${(round + 1) * 10}: app jobs ${jobs(vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!)}, processor ${cpuMs() - at} ms")
+            at = cpuMs()
+            mem("covers ${(round + 1) * 10}")
+        }
+        activity.finish()
+    }
 }

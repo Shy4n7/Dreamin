@@ -3,7 +3,7 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell dumpsys deviceidle whitelist +com.shyan.dreamin
 adb logcat -G 8M; adb logcat -c
-for t in i_profile; do
+for t in k_covers j_storm; do
 adb shell am instrument --no-hidden-api-checks -w -e class com.shyan.dreamin.GlassLightDeviceTest#$t com.shyan.dreamin.test/androidx.test.runner.AndroidJUnitRunner | sed 's/^/## /'
 done
 adb logcat -d -s GLASS:I LightRenderer:V SpotifyImport:W | sed 's/^/## /'
