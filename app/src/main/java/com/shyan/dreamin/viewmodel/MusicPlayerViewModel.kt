@@ -82,10 +82,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val PAUSED_POLL_EXTRA_DELAY_MS = 400L
         const val COVERS_AHEAD = 4
         const val COVERS_BEHIND = 2
+        const val LYRIC_LOOKUP_PAUSE_MS = 400L
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val NIGHTS_KEPT_MS = 5_000L
-        const val LYRIC_LOOKUP_PAUSE_MS = 400L
     }
 
     private val appVisible = MutableStateFlow(true)
