@@ -48,54 +48,69 @@ class HomeLightPictures {
 
     private fun run(ms: Int, restMs: Long = 4) = repeat(ms / 16) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(restMs) }
 
-    @org.junit.Test
-    fun pictures() {
+    private lateinit var vm: MusicPlayerViewModel
+
+    private fun start(plays: List<Int>, noSong: Boolean = false) {
         rule.mainClock.autoAdvance = false
-        val vm = ViewModelProvider(rule.activity)[MusicPlayerViewModel::class.java]
+        vm = ViewModelProvider(rule.activity)[MusicPlayerViewModel::class.java]
         ins.runOnMainSync { vm.saveUserName("Shyan") }
         var songs = emptyList<Song>()
         for (i in 0 until 40) { run(480); songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(700) }
         log("songs ${songs.size}")
-        run(2000); Thread.sleep(1500); run(300)
-        shot("a_nosong")
-        log("no song, ${counts()}")
-        for (k in listOf(4, 3, 2, 1, 0)) {
+        if (noSong) { run(2000); Thread.sleep(1500); run(300); shot("a_nosong") }
+        for (k in plays) {
             ins.runOnMainSync { vm.playSongFromList(songs[k], songs) }
             for (i in 0 until 25) { run(160); if (vm.uiState.value.playbackState is PlaybackState.Playing) break; Thread.sleep(400) }
-            run(800); Thread.sleep(300)
+            run(600); Thread.sleep(1200)
         }
-        run(4500); log("playing ${vm.uiState.value.playbackState::class.simpleName}, ${counts()}")
-        Thread.sleep(400); shot("b_playing")
+        run(4500); Thread.sleep(400)
+        log("playing ${vm.uiState.value.playbackState::class.simpleName} ${vm.uiState.value.currentSong?.title}, ${counts()}")
+    }
+
+    private fun away() {
+        ins.targetContext.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(6000)
+        val back = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        ins.targetContext.startActivity(back); Thread.sleep(2500); run(1200); Thread.sleep(900)
+    }
+
+    @org.junit.Test
+    fun home() {
+        start(listOf(2, 11, 3, 6, 0, 4), noSong = true)
+        shot("b_playing")
         LightCount.waves = true; run(400); Thread.sleep(300); shot("c_playing_waves"); LightCount.waves = false
-        run(2500); Thread.sleep(300); shot("b_playing_later")
         ins.runOnMainSync { vm.togglePlayPause() }; run(4500); Thread.sleep(900)
         shot("d_paused")
-        val before = LightCount.drawn.get(0); run(3000); Thread.sleep(500); log("frames in 3 s of pause: ${LightCount.drawn.get(0) - before}")
+        val before = LightCount.drawn.get(0); run(2000); Thread.sleep(500); log("frames in 2 s of pause: ${LightCount.drawn.get(0) - before}")
+        away(); shot("k_paused_after_background")
         ins.runOnMainSync { vm.togglePlayPause() }; run(3500); Thread.sleep(300)
-        shot("e_again")
         val w = rule.activity.window.decorView.width; val h = rule.activity.window.decorView.height
-        var bar: Rect? = null
-        for (r in ins.uiAutomation.windows.mapNotNull { it.root }) find(r, "Skip to next track")?.let { bar = it }
-        if (bar == null) bar = find(ins.uiAutomation.rootInActiveWindow, "Next track") ?: find(ins.uiAutomation.rootInActiveWindow, "Skip to next track")
-        log("next button $bar, screen $w x $h")
-        val y = bar?.exactCenterY() ?: (h * 0.89f)
-        val down = SystemClock.uptimeMillis()
-        touch(MotionEvent.ACTION_DOWN, w * .3f, y, down); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .3f, y, down); Thread.sleep(400)
-        val homeBefore = LightCount.drawn.get(0)
-        for (f in 0 until 36) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(90); if (f % 3 == 2 || f < 4) shot("f_open_%02d".format(f)) }
-        log("home frames while opening ${LightCount.drawn.get(0) - homeBefore}, ${counts()}")
-        run(2500); Thread.sleep(300); shot("g_nowplaying")
-        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(500)
-        for (f in 0 until 36) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(90); if (f % 3 == 2) shot("h_close_%02d".format(f)) }
-        run(1500); Thread.sleep(300); shot("i_home_again"); log("closed, ${counts()}")
         val d2 = SystemClock.uptimeMillis()
         touch(MotionEvent.ACTION_DOWN, w * .02f, h * .7f, d2)
-        for (i in 1..14) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (.7f - i * .03f), d2); run(16); Thread.sleep(20) }
-        touch(MotionEvent.ACTION_UP, w * .02f, h * .28f, d2); run(1200); Thread.sleep(300); shot("j_scrolled")
-        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(6000)
-        val back = ins.targetContext.packageManager.getLaunchIntentForPackage(ins.targetContext.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        ins.targetContext.startActivity(back); Thread.sleep(2500); run(1500); Thread.sleep(500); shot("k_after_background")
-        log("done ${counts()}")
+        for (i in 1..4) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
+        val held = LightCount.drawn.get(0)
+        for (i in 5..18) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
+        log("light frames while scrolling ${LightCount.drawn.get(0) - held}")
+        touch(MotionEvent.ACTION_UP, w * .02f, h * .34f, d2); run(1500); Thread.sleep(300); shot("j_scrolled")
+        away(); shot("k_playing_after_background"); log("done ${counts()}")
+    }
+
+    @org.junit.Test
+    fun opening() {
+        start(listOf(2, 4))
+        val w = rule.activity.window.decorView.width; val h = rule.activity.window.decorView.height
+        val down = SystemClock.uptimeMillis()
+        val home = LightCount.drawn.get(0)
+        touch(MotionEvent.ACTION_DOWN, w * .3f, h * .888f, down); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .3f, h * .888f, down); Thread.sleep(400)
+        for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(1, 3, 5, 7, 9, 11, 14, 18, 22, 28)) { shot("f_open_%02d".format(f)); log("open $f: ${counts()}") } }
+        log("home frames while opening ${LightCount.drawn.get(0) - home}, ${counts()}")
+        run(2500); Thread.sleep(300); shot("g_nowplaying")
+        val near = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, w * .5f, h * .2f, near)
+        for (i in 1..12) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.2f + i * .02f), near); run(16); Thread.sleep(40) }
+        run(100); Thread.sleep(300); shot("g_pulled")
+        touch(MotionEvent.ACTION_UP, w * .5f, h * .44f, near); Thread.sleep(200)
+        for (f in 0 until 30) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(150); if (f in listOf(1, 5, 9, 13, 18, 24)) { shot("h_close_%02d".format(f)); log("close $f: ${counts()}") } }
+        run(1500); Thread.sleep(300); shot("i_home_again"); log("closed, ${counts()}")
     }
 }
 

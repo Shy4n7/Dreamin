@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { what: [pictures, speed], gpu: [swangle_indirect, host, lavapipe] }
+      matrix: { what: [home, opening, speed], gpu: [host] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -40,7 +40,7 @@ jobs:
           (Xvfb :99 -screen 0 1280x1024x24 +extension GLX >/dev/null 2>&1 &); sleep 2; echo "DISPLAY=:99" >> $GITHUB_ENV; echo "LIBGL_ALWAYS_SOFTWARE=1" >> $GITHUB_ENV; DISPLAY=:99 glxinfo -B | grep -i renderer | sed 's/^/## /'
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.what == 'speed' && 34 || 35 }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
