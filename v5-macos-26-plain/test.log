@@ -770,3 +770,6 @@ MARK shot-app
 MARK shot-playing
 MARK lock-plain
     t =   202.31s Pressing lock button
+MARK wake-plain
+    t =   285.04s Pressing Home button
+MARK shot-plain
