@@ -55,6 +55,7 @@ fun AlbumDetailScreen(
     onSongClick: (Song) -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = true) { onBack() }
@@ -70,7 +71,7 @@ fun AlbumDetailScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Hero Header Section

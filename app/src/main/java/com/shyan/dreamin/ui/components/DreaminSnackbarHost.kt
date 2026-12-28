@@ -34,12 +34,19 @@ fun CollectUiMessages(messages: Flow<UiMessage>, hostState: SnackbarHostState) {
         messages.collect { message ->
             launch {
                 hostState.currentSnackbarData?.dismiss()
-                val result = hostState.showSnackbar(
-                    message = message.text,
-                    actionLabel = message.actionLabel,
-                    duration = SnackbarDuration.Short
-                )
-                if (result == SnackbarResult.ActionPerformed) message.onAction?.invoke()
+                var isActionTaken = false
+                try {
+                    val result = hostState.showSnackbar(
+                        message = message.text,
+                        actionLabel = message.actionLabel,
+                        // Something is about to be gone for good, so there is more time to change one's mind.
+                        duration = if (message.onGone != null) SnackbarDuration.Long else SnackbarDuration.Short
+                    )
+                    isActionTaken = result == SnackbarResult.ActionPerformed
+                    if (isActionTaken) message.onAction?.invoke()
+                } finally {
+                    if (!isActionTaken) message.onGone?.invoke()
+                }
             }
         }
     }

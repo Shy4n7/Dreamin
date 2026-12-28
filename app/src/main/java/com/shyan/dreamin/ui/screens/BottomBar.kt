@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -208,6 +210,32 @@ fun BottomBar(
                 libraryButton.placeRelative(width - side, 0)
             }
         }
+    }
+}
+
+/** Takes the place of the [BottomBar] while songs are selected, with one button as wide as the bar. */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+internal fun BottomActionBar(action: BottomAction, hazeState: HazeState, modifier: Modifier = Modifier) {
+    val colors = LocalDreaminColors.current
+    val systemBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val shape = RoundedCornerShape(BAR_HEIGHT / 2)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = BAR_MARGIN, end = BAR_MARGIN, top = GAP_ABOVE, bottom = (systemBar + GAP_BELOW).coerceAtLeast(BAR_MARGIN))
+            .clip(shape)
+            .hazeEffect(state = hazeState, style = HazeMaterials.ultraThin())
+            .background(colors.surfaceContainer.copy(alpha = 0.66f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), shape)
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .heightIn(min = BAR_HEIGHT)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(action.icon, contentDescription = null, tint = colors.error, modifier = Modifier.size(24.dp))
+        Text(action.label, color = colors.error, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
     }
 }
 

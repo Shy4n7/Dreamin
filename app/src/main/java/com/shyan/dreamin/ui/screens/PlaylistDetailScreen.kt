@@ -17,6 +17,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -108,7 +109,7 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
-import com.shyan.dreamin.ui.components.designPx
+import com.shyan.dreamin.ui.components.LightPage
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -150,13 +151,13 @@ private val ROW_SWIPE_ACTION = 42.dp
 private val ROW_SWIPE_MAX = 56.dp
 /** Shadow under a row being dragged (was 24 px on a 440 dpi screen). */
 private val ROW_DRAG_ELEVATION = 8.7.dp
-private const val HERO_SCROLLED_DESIGN_PX = 310f
+/** A list this long gets a handle for moving through it quickly. */
+private const val QUICK_SCROLL_FROM = 20
+
+private enum class PlaylistBarState { Browsing, Searching, Editing }
 
 // Header scroll effects (were raw pixels tuned on a ~3x screen).
 private val HEADER_ROW_STEP = 73.dp
-private val HEADER_TITLE_FADE = 93.dp
-private val HEADER_ART_COLLAPSE = 150.dp
-private val HEADER_ART_SCROLLED = 133.dp
 
 @Composable
 fun PlaylistDetailScreen(
@@ -168,9 +169,8 @@ fun PlaylistDetailScreen(
     downloadedSongIds: Set<String> = emptySet(),
     downloadingSongIds: Set<String> = emptySet(),
     onBack: () -> Unit,
-    onSongClick: (Song) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
+    onSongClick: (Song, List<Song>) -> Unit,
+    onPlaySongs: (songs: List<Song>, isShuffled: Boolean) -> Unit,
     onDownloadAll: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
     onRemoveSong: (String) -> Unit,
@@ -189,18 +189,20 @@ fun PlaylistDetailScreen(
     quickPickSongs: List<Song> = emptyList(),
     initialArtworkUrl: String? = null,
     ambientDominantColor: Color = Color.Unspecified,
+    isShown: Boolean = true,
+    isLit: Boolean = false,
+    litHeader: LitHeader = remember { LitHeader() },
+    onLight: (LightPage) -> Unit = {},
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val colors = LocalDreaminColors.current
     val context = LocalContext.current
     val haptic = rememberDreaminHaptics()
     val menu = LocalItemMenu.current
-    var showRenameDialog by remember { mutableStateOf(false) }
     var showAddSongsSheet by remember { mutableStateOf(false) }
     var selectedSongForPosterPicker by remember { mutableStateOf<Song?>(null) }
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val songCount = remember(songs.size) { songs.size }
     val playingId = remember(currentSong?.id) { currentSong?.id }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -237,8 +239,10 @@ fun PlaylistDetailScreen(
 
     var sortOrder by remember { mutableStateOf(PlaylistSortOrder.Custom) }
     var sortAscending by remember { mutableStateOf(true) }
-    var showSortDropdown by remember { mutableStateOf(false) }
-    var isMultiSelectMode by remember { mutableStateOf(false) }
+    // Selecting songs, moving them, and changing the name and the cover are one mode, behind the pencil.
+    var isEditing by remember { mutableStateOf(false) }
+    var editedName by remember { mutableStateOf("") }
+    var placeBeforeSearch by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val selectedSongIds = remember { mutableStateListOf<String>() }
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
@@ -247,16 +251,28 @@ fun PlaylistDetailScreen(
     val itemHeightPx = remember { mutableFloatStateOf(defaultRowHeightPx) }
     val headerDensity = LocalDensity.current
     val headerRowStepPx = with(headerDensity) { HEADER_ROW_STEP.toPx() }
-    val headerTitleFadePx = with(headerDensity) { HEADER_TITLE_FADE.toPx() }
-    val headerArtCollapsePx = with(headerDensity) { HEADER_ART_COLLAPSE.toPx() }
-    val headerArtScrolledPx = with(headerDensity) { HEADER_ART_SCROLLED.toPx() }
+    val focus = LocalFocusManager.current
 
-    BackHandler(enabled = isMultiSelectMode) {
-        isMultiSelectMode = false
+    val startEditing = {
+        editedName = playlist.name
+        isEditing = true
+    }
+    val stopEditing = {
+        focus.clearFocus()
+        isEditing = false
         selectedSongIds.clear()
     }
-    BackHandler(enabled = !isMultiSelectMode) {
-        onBack()
+    val closeSearch = {
+        focus.clearFocus()
+        isSearchActive = false
+        searchQuery = ""
+    }
+    BackHandler(enabled = isShown) {
+        when {
+            isEditing -> stopEditing()
+            isSearchActive -> closeSearch()
+            else -> onBack()
+        }
     }
 
     // Guard against flash of empty-state while DB flow delivers first emission
@@ -334,14 +350,20 @@ fun PlaylistDetailScreen(
         animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
         label = "playlist_ambient_dominant"
     )
-    val animatedSecondary by animateColorAsState(
-        targetValue = Color(extractedTriad.secondary),
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "playlist_ambient_secondary"
-    )
 
     // 🔍 2. In-Playlist Sorting & Instant Search
     val listState = rememberLazyListState()
+    val isListDragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(isListDragged) { if (isListDragged) focus.clearFocus() }
+    // What was found starts at the top. After the search the list is back where it was.
+    LaunchedEffect(isSearchActive, searchQuery) {
+        if (isSearchActive) {
+            listState.scrollToItem(0)
+        } else {
+            placeBeforeSearch?.let { (item, offset) -> listState.scrollToItem(item, offset) }
+            placeBeforeSearch = null
+        }
+    }
     val sortedSongs = remember(songs, sortOrder, sortAscending) {
         when (sortOrder) {
             PlaylistSortOrder.Custom -> songs
@@ -350,16 +372,11 @@ fun PlaylistDetailScreen(
             PlaylistSortOrder.Duration -> if (sortAscending) songs.sortedBy { it.duration } else songs.sortedByDescending { it.duration }
         }
     }
-    val filteredSongs = remember(sortedSongs, searchQuery) {
-        if (searchQuery.isBlank()) sortedSongs
-        else {
-            val q = searchQuery.trim().lowercase()
-            sortedSongs.filter {
-                it.title.lowercase().contains(q) ||
-                it.artist.lowercase().contains(q)
-            }
-        }
-    }
+    val finder = remember(sortedSongs) { SongFinder(sortedSongs) }
+    val filteredSongs = remember(finder, searchQuery) { finder.find(searchQuery) }
+    val searchWords = remember(searchQuery) { SongFinder.wordsOf(searchQuery) }
+    // A song that was found keeps the number it has in the whole list.
+    val numbers = remember(sortedSongs) { HashMap<String, Int>(sortedSongs.size).also { all -> sortedSongs.forEachIndexed { i, song -> all.putIfAbsent(song.id, i + 1) } } }
 
     val playlistSongKeys = remember(filteredSongs) {
         val countMap = HashMap<String, Int>(filteredSongs.size)
@@ -367,13 +384,6 @@ fun PlaylistDetailScreen(
             val count = countMap[song.id] ?: 0
             countMap[song.id] = count + 1
             if (count == 0) song.id else "${song.id}#$count"
-        }
-    }
-
-    val heroScrolledPx = with(LocalDensity.current) { designPx(HERO_SCROLLED_DESIGN_PX) }
-    val isScrolledPastHero by remember(heroScrolledPx) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > heroScrolledPx
         }
     }
 
@@ -404,287 +414,131 @@ fun PlaylistDetailScreen(
         currentSong != null && songs.any { it.id == currentSong.id } && playbackState == PlaybackState.Playing
     }
 
-    // Compute readable text colour on top of the dynamic dominant button background
-    val playAllContentColor = remember(animatedDominant) { readableOn(animatedDominant) }
+    val artworkUrls = remember(songs) { songs.take(4).map { it.displayArtworkUrl } }
+    val countLine = if (durationLabel.isBlank()) songCount(songs.size) else "${songCount(songs.size)}, $durationLabel"
+    val showsPause = isPlayingThisPlaylist && searchQuery.isBlank()
+    val play: (Boolean) -> Unit = { isShuffled ->
+        if (showsPause && !isShuffled) onPlayPause() else onPlaySongs(filteredSongs, isShuffled)
+    }
+    val pickCover = {
+        detailCoverPickerLauncher.launch(
+            androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+    val openSearch = {
+        placeBeforeSearch = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        isSearchActive = true
+    }
+    // The title moves into the bar once the header has scrolled away, and the buttons once theirs have.
+    val isTitleGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 1 } }
+    val areButtonsGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+
+    if (isLit) LitHeaderPage(litHeader, isShown) { listState.headerFold() }
+    LaunchedEffect(playlist.id, heroArt, extractedTriad) {
+        onLight(LightPage(playlist.id, heroArt, Color(extractedTriad.dominant), Color(extractedTriad.secondary)))
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            // With the app's light behind it the page has no background of its own.
+            .then(if (isLit) Modifier else Modifier.background(colors.background))
+            // Keeps taps between the songs from reaching the page below.
+            .pointerInput(Unit) {}
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 🌌 Dynamic Fluid Liquid Mesh Background with Lissajous Harmonic Motion & Scroll Parallax
-            FluidMeshGradientBackground(
-                dominantColor = Color(extractedTriad.dominant),
-                secondaryColor = Color(extractedTriad.secondary),
-                accentColor = Color(extractedTriad.accent),
-                backgroundColor = colors.background,
-                isPlaying = isPlayingThisPlaylist,
-                isHeaderMode = true,
-                scrollOffsetProvider = {
-                    listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * headerRowStepPx)
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+            if (!isLit) {
+                FluidMeshGradientBackground(
+                    dominantColor = Color(extractedTriad.dominant),
+                    secondaryColor = Color(extractedTriad.secondary),
+                    accentColor = Color(extractedTriad.accent),
+                    backgroundColor = colors.background,
+                    isPlaying = isPlayingThisPlaylist,
+                    isHeaderMode = true,
+                    scrollOffsetProvider = {
+                        listState.firstVisibleItemScrollOffset.toFloat() + (listState.firstVisibleItemIndex * headerRowStepPx)
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(top = 8.dp)
+                    .padding(top = 4.dp)
             ) {
-                // Top App Bar with MultiSelect, Sticky Mini Header & Search
-                if (isMultiSelectMode) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        IconButton(
-                            onClick = {
-                                isMultiSelectMode = false
-                                selectedSongIds.clear()
-                            },
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close selection", tint = colors.onSurface)
-                        }
-                        Text(
-                            text = "${selectedSongIds.size} selected",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.onSurface,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp)
-                        )
-                        TextButton(
-                            onClick = {
-                                if (selectedSongIds.size == filteredSongs.size) {
-                                    selectedSongIds.clear()
-                                } else {
-                                    selectedSongIds.clear()
-                                    selectedSongIds.addAll(filteredSongs.map { it.id })
-                                }
-                            }
-                        ) {
-                            Text(
-                                if (selectedSongIds.size == filteredSongs.size) "Deselect" else "Select all",
-                                color = animatedDominant,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                } else {
-                    AnimatedContent(
-                        targetState = isSearchActive,
-                        transitionSpec = {
-                            fadeIn(tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(tween(DreaminMotion.DurationShort))
-                        },
-                        label = "playlist_search_bar"
-                    ) { searchActive ->
-                        if (searchActive) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconButton(onClick = {
-                                    isSearchActive = false
-                                    searchQuery = ""
-                                }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = colors.onSurface
-                                    )
-                                }
-                                OutlinedTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    placeholder = { Text("Filter tracks in playlist...", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) },
-                                    singleLine = true,
-                                    shape = DreaminShapes.medium,
-                                    trailingIcon = {
-                                        if (searchQuery.isNotEmpty()) {
-                                            IconButton(onClick = { searchQuery = "" }) {
-                                                Icon(Icons.Filled.Close, contentDescription = "Clear", tint = colors.onSurfaceVariant)
-                                            }
-                                        }
+                AnimatedContent(
+                    targetState = when {
+                        isEditing -> PlaylistBarState.Editing
+                        isSearchActive -> PlaylistBarState.Searching
+                        else -> PlaylistBarState.Browsing
+                    },
+                    transitionSpec = {
+                        fadeIn(tween(DreaminMotion.DurationMedium)) togetherWith fadeOut(tween(DreaminMotion.DurationShort))
+                    },
+                    label = "playlist_bar"
+                ) { bar ->
+                    PlaylistBar {
+                        when (bar) {
+                            PlaylistBarState.Editing -> {
+                                BarButton(Icons.Filled.Close, "Stop editing", onClick = stopEditing)
+                                Text(
+                                    if (isTitleGone && selectedSongIds.isNotEmpty()) "${selectedSongIds.size} selected" else "Edit playlist",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f).padding(start = 4.dp)
+                                )
+                                Button(
+                                    onClick = {
+                                        val name = editedName.trim()
+                                        if (name.isNotEmpty() && name != playlist.name) onRename(name)
+                                        stopEditing()
                                     },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = animatedDominant,
-                                        unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.35f),
-                                        focusedContainerColor = colors.surfaceHighest.copy(alpha = 0.85f),
-                                        unfocusedContainerColor = colors.surfaceHighest.copy(alpha = 0.65f),
-                                        cursorColor = animatedDominant
-                                    ),
-                                    modifier = Modifier.weight(1f).height(50.dp)
+                                    colors = ButtonDefaults.buttonColors(containerColor = animatedDominant, contentColor = readableOn(animatedDominant)),
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    modifier = Modifier.height(44.dp)
+                                ) { Text("Done", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
+                            }
+                            PlaylistBarState.Searching -> {
+                                val field = remember { FocusRequester() }
+                                LaunchedEffect(Unit) { if (searchQuery.isEmpty()) runCatching { field.requestFocus() } }
+                                BarButton(Icons.AutoMirrored.Filled.ArrowBack, "Close search", onClick = closeSearch)
+                                SongSearchRow(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    hint = "Search ${songCount(songs.size)}",
+                                    playColor = animatedDominant,
+                                    canPlay = filteredSongs.isNotEmpty(),
+                                    onPlay = play,
+                                    isPlaying = showsPause,
+                                    focusRequester = field
                                 )
                             }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = colors.onSurface,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-
-                                if (isScrolledPastHero) {
-                                    // 🚀 Fluid Collapsing Mini Header
-                                    Row(
-                                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        AsyncImage(
-                                            model = heroArt,
-                                            contentDescription = null,
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(DreaminShapes.small),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                playlist.name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                "$songCount ${if (songCount == 1) "track" else "tracks"}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colors.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-
-                                    // Pinned Play/Pause & Shuffle Mini Buttons
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                if (isPlayingThisPlaylist) onPlayPause()
-                                                else onPlayAll()
-                                            },
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(animatedDominant)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isPlayingThisPlaylist) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                                contentDescription = if (isPlayingThisPlaylist) "Pause" else "Play all",
-                                                tint = playAllContentColor,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = onShuffle,
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(colors.surfaceHigh)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Shuffle,
-                                                contentDescription = "Shuffle",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
+                            PlaylistBarState.Browsing -> {
+                                BarButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onBack)
+                                if (isTitleGone) SmallPlaylistTitle(playlist, artworkUrls, songCount(songs.size)) else Spacer(Modifier.weight(1f))
+                                if (areButtonsGone) {
+                                    BarButton(Icons.Outlined.Search, "Search in playlist", onClick = openSearch)
+                                    PlayControls(animatedDominant, canPlay = filteredSongs.isNotEmpty(), isPlaying = showsPause, onPlay = play)
                                 } else {
-                                    val titleAlpha by remember {
-                                        derivedStateOf {
-                                            if (listState.firstVisibleItemIndex > 0) 1.0f
-                                            else (listState.firstVisibleItemScrollOffset / headerTitleFadePx).coerceIn(0f, 1f)
-                                        }
-                                    }
-                                    Text(
-                                        playlist.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(horizontal = 4.dp)
-                                            .graphicsLayer {
-                                                alpha = titleAlpha
-                                                translationY = (1f - titleAlpha) * 16f
-                                            }
-                                    )
                                     if (playlist.spotifyPlaylistId != null) {
-                                        IconButton(
-                                            onClick = onSyncSpotify,
-                                            enabled = !isSyncingSpotify,
-                                            modifier = Modifier.size(44.dp)
-                                        ) {
-                                            com.shyan.dreamin.ui.components.ActionPhaseIcon(
-                                                phase = syncPhase,
-                                                tint = colors.primary,
-                                                errorTint = colors.error
-                                            ) {
-                                                Icon(
-                                                    Icons.Filled.Sync,
-                                                    contentDescription = "Sync with Spotify",
-                                                    tint = colors.primary,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
+                                        IconButton(onClick = onSyncSpotify, enabled = !isSyncingSpotify, modifier = Modifier.size(44.dp)) {
+                                            com.shyan.dreamin.ui.components.ActionPhaseIcon(phase = syncPhase, tint = colors.primary, errorTint = colors.error) {
+                                                Icon(Icons.Filled.Sync, contentDescription = "Sync with Spotify", tint = colors.primary, modifier = Modifier.size(22.dp))
                                             }
                                         }
                                     }
-                                    IconButton(onClick = { showAddSongsSheet = true }, modifier = Modifier.size(44.dp)) {
-                                        Icon(
-                                            Icons.Filled.Add,
-                                            contentDescription = "Add songs to playlist",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    IconButton(onClick = { isSearchActive = true }, modifier = Modifier.size(44.dp)) {
-                                        Icon(
-                                            Icons.Outlined.Search,
-                                            contentDescription = "Search in playlist",
-                                            tint = colors.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    IconButton(onClick = { showRenameDialog = true }, modifier = Modifier.size(44.dp)) {
-                                        Icon(
-                                            Icons.Outlined.Edit,
-                                            contentDescription = "Edit playlist",
-                                            tint = colors.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                    BarButton(Icons.Filled.Add, "Add songs to playlist") { showAddSongsSheet = true }
+                                    BarButton(Icons.Outlined.Edit, "Edit playlist", onClick = startEditing)
                                 }
                             }
                         }
                     }
                 }
 
-                val headerArtworks = remember(songs) { songs.take(4).map { it.displayArtworkUrl } }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -693,314 +547,93 @@ fun PlaylistDetailScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = if (filteredSongs.size >= 8) 20.dp else 16.dp, top = 6.dp, bottom = 6.dp),
+                        contentPadding = PaddingValues(horizontal = PAGE_PADDING),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                    // Hero Header Item (Always shown)
-                    if (!isSearchActive || searchQuery.isBlank()) {
-                        item(key = "playlist_hero_header", contentType = "PlaylistHeroHeader") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.BottomEnd,
-                                    modifier = Modifier.graphicsLayer {
-                                        val scrollOffset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else headerArtScrolledPx
-                                        val fraction = (scrollOffset / headerArtCollapsePx).coerceIn(0f, 1f)
-                                        scaleX = 1f - (fraction * 0.14f)
-                                        scaleY = 1f - (fraction * 0.14f)
-                                        translationY = scrollOffset * 0.22f
-                                        alpha = (1f - (fraction * 0.45f)).coerceIn(0.55f, 1f)
-                                        shadowElevation = (20f * (1f - fraction)).coerceAtLeast(0f)
-                                    }
-                                ) {
-                                    PlaylistCoverArt(
-                                        artworkUrls = headerArtworks,
-                                        coverUrl = playlist.coverUrl,
-                                        size = 164.dp,
-                                        shape = DreaminShapes.large
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Text(
-                                    text = playlist.name,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colors.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                    if (!isSearchActive) {
+                        item(key = "playlist_header", contentType = "PlaylistHeader") {
+                            if (isEditing) {
+                                PlaylistEditHeader(
+                                    playlist = playlist,
+                                    artworkUrls = artworkUrls,
+                                    name = editedName,
+                                    onNameChange = { editedName = it },
+                                    hint = when {
+                                        songs.isEmpty() -> "Tap the cover to change it"
+                                        sortOrder == PlaylistSortOrder.Custom -> "Drag to move, tap to select"
+                                        else -> "Tap to select. Songs move only in the custom order"
+                                    },
+                                    onPickCover = pickCover,
+                                    onRemoveCover = { onUpdateCover(null) }
                                 )
-
-                                Text(
-                                    text = "$songCount ${if (songCount == 1) "track" else "tracks"}${if (durationLabel.isNotBlank()) " • $durationLabel" else ""}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-                                )
-
-                                // Action Buttons Row
-                                if (songs.isNotEmpty()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Button(
-                                            onClick = onPlayAll,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = animatedDominant,
-                                                contentColor = playAllContentColor
-                                            ),
-                                            shape = DreaminShapes.large,
-                                            modifier = Modifier.weight(1f).height(46.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp)
-                                        ) {
-                                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play all", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                        }
-
-                                        Button(
-                                            onClick = onShuffle,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = colors.surfaceHigh.copy(alpha = 0.85f),
-                                                contentColor = colors.onSurface
-                                            ),
-                                            shape = DreaminShapes.large,
-                                            modifier = Modifier.weight(1f).height(46.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.Shuffle,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Shuffle", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
-                                        }
-
-                                        IconButton(
-                                            onClick = { showAddSongsSheet = true },
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(DreaminShapes.large)
-                                                .background(colors.surfaceHigh.copy(alpha = 0.85f))
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Add,
-                                                contentDescription = "Add songs",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                if (!allDownloaded) {
-                                                    onDownloadAll()
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            "Downloading all tracks...",
-                                                            duration = SnackbarDuration.Short
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(DreaminShapes.large)
-                                                .background(
-                                                    if (allDownloaded) colors.secondary.copy(alpha = 0.2f)
-                                                    else colors.surfaceHigh.copy(alpha = 0.85f)
-                                                )
-                                        ) {
-                                            Icon(
-                                                imageVector = if (allDownloaded) Icons.Filled.CheckCircle else Icons.Outlined.Download,
-                                                contentDescription = "Download all",
-                                                tint = if (allDownloaded) colors.secondary else colors.onSurfaceVariant,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    // Empty State Actions: Add Songs + Choose Cover
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Button(
-                                            onClick = { showAddSongsSheet = true },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = animatedDominant,
-                                                contentColor = Color.White
-                                            ),
-                                            shape = DreaminShapes.large,
-                                            modifier = Modifier.weight(1.2f).height(48.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp)
-                                        ) {
-                                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Add songs", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                detailCoverPickerLauncher.launch(
-                                                    androidx.activity.result.PickVisualMediaRequest(
-                                                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-                                                    )
-                                                )
-                                            },
-                                            shape = DreaminShapes.large,
-                                            border = BorderStroke(1.dp, colors.onSurfaceVariant.copy(alpha = 0.35f)),
-                                            modifier = Modifier.weight(1f).height(48.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.Edit,
-                                                contentDescription = null,
-                                                tint = colors.onSurface,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Edit cover", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                            } else {
+                                PlaylistHeader(playlist, artworkUrls, countLine) {
+                                    if (songs.isEmpty()) {
+                                        if (!isInitialLoad) HeaderChip(Icons.Filled.Add, "Add songs") { showAddSongsSheet = true }
+                                    } else {
+                                        DownloadAllChip(allDownloaded) {
+                                            onDownloadAll()
+                                            scope.launch { snackbarHostState.showSnackbar("Downloading all songs", duration = SnackbarDuration.Short) }
                                         }
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
-                    // Sort & Filter Bar
                     if (!isInitialLoad && songs.isNotEmpty()) {
-                        item(key = "playlist_sort_filter_bar", contentType = "SortFilterBar") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                // Sort Dropdown Chip
-                                Box {
-                                    Surface(
-                                        onClick = { showSortDropdown = true },
-                                        shape = DreaminShapes.medium,
-                                        color = colors.surfaceHigh.copy(alpha = 0.65f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (sortOrder != PlaylistSortOrder.Custom) animatedDominant.copy(alpha = 0.6f)
-                                            else colors.outlineVariant
-                                        )
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.Sort,
-                                                contentDescription = "Sort",
-                                                tint = if (sortOrder != PlaylistSortOrder.Custom) animatedDominant else colors.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = "${sortOrder.label} ${if (sortOrder != PlaylistSortOrder.Custom) (if (sortAscending) "↑" else "↓") else ""}".trim(),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (sortOrder != PlaylistSortOrder.Custom) colors.onSurface else colors.onSurfaceVariant
-                                            )
-                                        }
+                        item(key = "playlist_controls", contentType = "PlaylistControls") {
+                            when {
+                                isEditing -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        if (selectedSongIds.isEmpty()) songCount(filteredSongs.size) else "${selectedSongIds.size} of ${filteredSongs.size} selected",
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onSurface, modifier = Modifier.weight(1f)
+                                    )
+                                    val isAllSelected = selectedSongIds.size == filteredSongs.size
+                                    TextButton(onClick = {
+                                        selectedSongIds.clear()
+                                        if (!isAllSelected) selectedSongIds.addAll(filteredSongs.map { it.id })
+                                    }) {
+                                        Text(if (isAllSelected) "Deselect" else "Select all", color = colors.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                     }
-
-                                    DropdownMenu(
-                                        expanded = showSortDropdown,
-                                        onDismissRequest = { showSortDropdown = false },
-                                        modifier = Modifier
-                                            .background(colors.surfaceHighest, DreaminShapes.medium)
-                                            .border(1.dp, colors.outlineVariant, DreaminShapes.medium)
-                                            .width(180.dp)
-                                    ) {
-                                        PlaylistSortOrder.values().forEach { order ->
-                                            val isSelected = sortOrder == order
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Text(
-                                                            order.label,
-                                                            color = if (isSelected) animatedDominant else colors.onSurface,
-                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                            style = MaterialTheme.typography.bodyMedium
-                                                        )
-                                                        if (isSelected && order != PlaylistSortOrder.Custom) {
-                                                            Text(if (sortAscending) "Asc" else "Desc", style = MaterialTheme.typography.labelSmall, color = animatedDominant)
-                                                        }
-                                                    }
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = when (order) {
-                                                            PlaylistSortOrder.Custom -> Icons.Outlined.Reorder
-                                                            PlaylistSortOrder.Title -> Icons.Outlined.SortByAlpha
-                                                            PlaylistSortOrder.Artist -> Icons.Outlined.Person
-                                                            PlaylistSortOrder.Duration -> Icons.Outlined.Schedule
-                                                        },
-                                                        contentDescription = null,
-                                                        tint = if (isSelected) animatedDominant else colors.onSurfaceVariant,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                },
-                                                onClick = {
-                                                    if (sortOrder == order && order != PlaylistSortOrder.Custom) {
-                                                        sortAscending = !sortAscending
-                                                    } else {
-                                                        sortOrder = order
-                                                        sortAscending = true
-                                                    }
-                                                    showSortDropdown = false
+                                }
+                                isSearchActive -> Text(
+                                    if (searchQuery.isBlank()) songCount(songs.size) else "${songCount(filteredSongs.size)} found",
+                                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                )
+                                else -> SongSearchRow(
+                                    query = "",
+                                    onQueryChange = {},
+                                    hint = "Search ${songCount(songs.size)}",
+                                    playColor = animatedDominant,
+                                    canPlay = true,
+                                    onPlay = play,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    isPlaying = showsPause,
+                                    onOpenSearch = openSearch,
+                                    trailing = {
+                                        SortButton(
+                                            PlaylistSortOrder.entries.map { order ->
+                                                SortChoice(
+                                                    label = order.label,
+                                                    icon = when (order) {
+                                                        PlaylistSortOrder.Custom -> Icons.Outlined.Reorder
+                                                        PlaylistSortOrder.Title -> Icons.Outlined.SortByAlpha
+                                                        PlaylistSortOrder.Artist -> Icons.Outlined.Person
+                                                        PlaylistSortOrder.Duration -> Icons.Outlined.Schedule
+                                                    },
+                                                    isChosen = sortOrder == order,
+                                                    direction = if (order == PlaylistSortOrder.Custom) null else if (sortAscending) "Asc" else "Desc"
+                                                ) {
+                                                    sortAscending = if (sortOrder == order) !sortAscending else true
+                                                    sortOrder = order
                                                 }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Mode indicators: Drag order active / Multi-select toggle
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    // Quick Select / Multi-Select Button
-                                    IconButton(
-                                        onClick = {
-                                            isMultiSelectMode = !isMultiSelectMode
-                                            selectedSongIds.clear()
-                                        },
-                                        modifier = Modifier.size(44.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.CheckCircle,
-                                            contentDescription = "Select multiple",
-                                            tint = if (isMultiSelectMode) animatedDominant else colors.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
+                                            },
+                                            accent = colors.primary
                                         )
                                     }
-                                }
+                                )
                             }
                         }
                     }
@@ -1188,17 +821,19 @@ fun PlaylistDetailScreen(
                             val isSelected = selectedSongIds.contains(song.id)
                             val rowKey = playlistSongKeys.getOrNull(idx) ?: "${song.id}_$idx"
                             val isDragging = draggingKey != null && draggingKey == rowKey
-                            val isReorderable = sortOrder == PlaylistSortOrder.Custom && searchQuery.isBlank() && !isMultiSelectMode
+                            val isReorderable = sortOrder == PlaylistSortOrder.Custom && searchQuery.isBlank() && isEditing
 
                             PlaylistSongRow(
                                 song = song,
-                                index = idx + 1,
+                                index = if (searchWords.isEmpty()) idx + 1 else numbers[song.id] ?: (idx + 1),
+                                searchWords = searchWords,
+                                accent = animatedDominant,
                                 isPlaying = playingId == song.id,
                                 // Neighbours glide into place while a row is dragged past them.
                                 modifier = if (isDragging) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                                 isDownloaded = isDownloaded,
                                 isDownloading = isDownloading,
-                                isMultiSelectMode = isMultiSelectMode,
+                                isMultiSelectMode = isEditing,
                                 isSelected = isSelected,
                                 isReorderable = isReorderable,
                                 isDragging = isDragging,
@@ -1208,18 +843,19 @@ fun PlaylistDetailScreen(
                                     else selectedSongIds.add(song.id)
                                 },
                                 onLongClick = {
-                                    if (!isMultiSelectMode) {
+                                    if (!isEditing) {
                                         haptic.longPress()
-                                        isMultiSelectMode = true
+                                        startEditing()
                                         selectedSongIds.add(song.id)
                                     }
                                 },
                                 onClick = {
-                                    if (isMultiSelectMode) {
+                                    if (isEditing) {
                                         if (isSelected) selectedSongIds.remove(song.id)
                                         else selectedSongIds.add(song.id)
                                     } else {
-                                        onSongClick(song)
+                                        focus.clearFocus()
+                                        onSongClick(song, sortedSongs)
                                     }
                                 },
                                 onDragStart = {
@@ -1336,35 +972,18 @@ fun PlaylistDetailScreen(
                             }
                         }
 
-                        item {
-                            OutlinedButton(
-                                onClick = { showAddSongsSheet = true },
-                                shape = DreaminShapes.medium,
-                                border = BorderStroke(1.dp, animatedDominant.copy(alpha = 0.4f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp)
-                                    .height(46.dp)
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add more songs", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-
                         item { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
                     }
                 }
-                if (filteredSongs.size >= 8) {
-                    PlaylistFastScroller(
+                if (filteredSongs.size >= QUICK_SCROLL_FROM && draggingKey == null) {
+                    QuickScrollHandle(
                         listState = listState,
-                        itemCount = filteredSongs.size,
                         songs = filteredSongs,
-                        dominantColor = animatedDominant,
+                        songItemsStart = if (isSearchActive) 1 else 2,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .padding(top = 16.dp, bottom = bottomPadding + 16.dp, end = 2.dp)
+                            .padding(top = 8.dp, bottom = bottomPadding + 16.dp)
                     )
                 }
             }
@@ -1373,7 +992,7 @@ fun PlaylistDetailScreen(
 
         // Multi-select floating bottom action bar
         AnimatedVisibility(
-            visible = isMultiSelectMode,
+            visible = isEditing && selectedSongIds.isNotEmpty(),
             enter = slideInVertically { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
             exit = slideOutVertically { it } + fadeOut(tween(DreaminMotion.DurationShort)),
             modifier = Modifier
@@ -1420,7 +1039,7 @@ fun PlaylistDetailScreen(
                                     com.shyan.dreamin.viewmodel.songsLabel(chosen.size),
                                     com.shyan.dreamin.data.model.SongSource.Many(chosen)
                                 )
-                                isMultiSelectMode = false
+                                isEditing = false
                                 selectedSongIds.clear()
                             },
                             enabled = selectedSongIds.isNotEmpty(),
@@ -1443,7 +1062,7 @@ fun PlaylistDetailScreen(
                                 val toQueue = filteredSongs.filter { selectedSongIds.contains(it.id) }
                                 toQueue.forEach { onAddToQueue(it) }
                                 val count = toQueue.size
-                                isMultiSelectMode = false
+                                isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
                                     snackbarHostState.showSnackbar("Added $count tracks to queue", duration = SnackbarDuration.Short)
@@ -1469,7 +1088,7 @@ fun PlaylistDetailScreen(
                                 val toDownload = filteredSongs.filter { selectedSongIds.contains(it.id) }
                                 toDownload.forEach { onDownloadSong(it) }
                                 val count = toDownload.size
-                                isMultiSelectMode = false
+                                isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
                                     snackbarHostState.showSnackbar("Downloading $count tracks...", duration = SnackbarDuration.Short)
@@ -1495,7 +1114,7 @@ fun PlaylistDetailScreen(
                                 val idsToDelete = selectedSongIds.toSet()
                                 val count = idsToDelete.size
                                 onRemoveSongs(idsToDelete)
-                                isMultiSelectMode = false
+                                isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
                                     snackbarHostState.showSnackbar("Removed $count tracks from playlist", duration = SnackbarDuration.Short)
@@ -1544,106 +1163,6 @@ fun PlaylistDetailScreen(
                 shape = DreaminShapes.medium
             )
         }
-    }
-
-    if (showRenameDialog) {
-        var newTitle by remember { mutableStateOf(playlist.name) }
-        AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Edit playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Artwork Preview & Change Action
-                    Box(
-                        contentAlignment = Alignment.BottomEnd,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    ) {
-                        PlaylistCoverArt(
-                            artworkUrls = songs.map { it.displayArtworkUrl },
-                            coverUrl = playlist.coverUrl,
-                            size = 110.dp,
-                            shape = DreaminShapes.large
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = {
-                                detailCoverPickerLauncher.launch(
-                                    androidx.activity.result.PickVisualMediaRequest(
-                                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-                                    )
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = animatedDominant),
-                            shape = DreaminShapes.large,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier.height(38.dp)
-                        ) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Change photo", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-
-                        if (playlist.coverUrl != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { onUpdateCover(null) },
-                                shape = DreaminShapes.large,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.height(38.dp)
-                            ) {
-                                Text("Remove", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { newTitle = it },
-                        label = { Text("Playlist name", color = colors.onSurfaceVariant) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = animatedDominant,
-                            focusedLabelColor = animatedDominant,
-                            cursorColor = animatedDominant
-                        ),
-                        shape = DreaminShapes.medium,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (newTitle.isNotBlank()) {
-                            onRename(newTitle.trim())
-                            showRenameDialog = false
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = animatedDominant),
-                    shape = DreaminShapes.large
-                ) {
-                    Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancel", color = colors.onSurfaceVariant)
-                }
-            },
-            containerColor = colors.surfaceHighest,
-            shape = DreaminShapes.large
-        )
     }
 
     if (showAddSongsSheet) {
@@ -1931,6 +1450,8 @@ fun PlaylistSongRow(
     song: Song,
     index: Int,
     isPlaying: Boolean,
+    searchWords: List<String> = emptyList(),
+    accent: Color = LocalDreaminColors.current.primary,
     modifier: Modifier = Modifier,
     isDownloaded: Boolean = false,
     isDownloading: Boolean = false,
@@ -2078,7 +1599,7 @@ fun PlaylistSongRow(
                 )
                 .background(
                     if (isSelected) {
-                        androidx.compose.ui.graphics.SolidColor(colors.primary.copy(alpha = 0.25f))
+                        androidx.compose.ui.graphics.SolidColor(accent.copy(alpha = 0.25f))
                     } else if (isPlaying) {
                         Brush.horizontalGradient(
                             listOf(
@@ -2158,10 +1679,10 @@ fun PlaylistSongRow(
                             modifier = Modifier
                                 .size(20.dp)
                                 .clip(CircleShape)
-                                .background(colors.primary),
+                                .background(accent),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = readableOn(accent), modifier = Modifier.size(13.dp))
                         }
                     } else {
                         Box(
@@ -2200,7 +1721,7 @@ fun PlaylistSongRow(
             // Song Info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = song.displayTitle,
+                    text = highlighted(song.displayTitle, searchWords),
                     color = textColor,
                     fontWeight = textWeight,
                     maxLines = 1,
@@ -2209,7 +1730,7 @@ fun PlaylistSongRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = song.artist,
+                    text = highlighted(song.artist, searchWords),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -2217,8 +1738,8 @@ fun PlaylistSongRow(
                 )
             }
 
-            // Reorder handle (Custom mode, not multi-select)
-            if (isReorderable && !isMultiSelectMode) {
+            // Reorder handle, while the playlist is being edited in its custom order
+            if (isReorderable) {
                 com.shyan.dreamin.ui.components.ReorderHandle(
                     dragKey = song.id,
                     isDragging = isDragging,
@@ -2228,19 +1749,20 @@ fun PlaylistSongRow(
                 )
             }
 
-            Spacer(modifier = Modifier.width(4.dp))
-
             // 3 Dots
-            IconButton(onClick = onOpenMenu, modifier = Modifier.size(40.dp)) {
-                if (isDownloading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.secondary, strokeWidth = 2.dp)
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = "More options",
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+            if (!isMultiSelectMode) {
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(onClick = onOpenMenu, modifier = Modifier.size(40.dp)) {
+                    if (isDownloading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.secondary, strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = "More options",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -2319,161 +1841,10 @@ fun RenamePlaylistDialog(currentName: String, onDismiss: () -> Unit, onRename: (
 }
 
 /**
- * Sleek, glassmorphic vertical fast-scroll slider and scrubber for playlists.
- * Allows effortless navigation across 300+ tracks with a floating index indicator.
- */
-@Composable
-fun PlaylistFastScroller(
-    listState: LazyListState,
-    itemCount: Int,
-    songs: List<Song>,
-    dominantColor: Color,
-    modifier: Modifier = Modifier
-) {
-    if (itemCount <= 1) return
-    val colors = LocalDreaminColors.current
-    val scope = rememberCoroutineScope()
-    var isDragging by remember { mutableStateOf(false) }
-    var dragFraction by remember { mutableFloatStateOf(0f) }
-    var containerHeightPx by remember { mutableFloatStateOf(1f) }
-
-    val isScrollInProgress = listState.isScrollInProgress
-
-    val scrollFraction by remember {
-        derivedStateOf {
-            if (isDragging) dragFraction
-            else {
-                val effectiveIdx = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                (effectiveIdx.toFloat() / (itemCount - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
-            }
-        }
-    }
-
-    val alphaAnim by animateFloatAsState(
-        targetValue = if (isDragging || isScrollInProgress) 1f else 0.25f,
-        animationSpec = tween(if (isDragging || isScrollInProgress) 120 else 400),
-        label = "fast_scroll_alpha"
-    )
-
-    val currentTargetIndex = if (isDragging) {
-        (dragFraction * (itemCount - 1)).toInt().coerceIn(0, (itemCount - 1).coerceAtLeast(0))
-    } else 0
-    val currentSongSnippet = if (isDragging) songs.getOrNull(currentTargetIndex) else null
-
-    Box(
-        modifier = modifier
-            .width(42.dp)
-            .graphicsLayer { alpha = alphaAnim }
-            .onSizeChanged { containerHeightPx = it.height.toFloat().coerceAtLeast(1f) }
-            .pointerInput(itemCount) {
-                detectVerticalDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        val fraction = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
-                        dragFraction = fraction
-                        val targetIdx = (fraction * (itemCount - 1)).toInt().coerceIn(0, (itemCount - 1).coerceAtLeast(0))
-                        scope.launch {
-                            listState.scrollToItem((targetIdx + 1).coerceIn(0, itemCount))
-                        }
-                    },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false },
-                    onVerticalDrag = { change, _ ->
-                        change.consume()
-                        val fraction = (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
-                        dragFraction = fraction
-                        val targetIdx = (fraction * (itemCount - 1)).toInt().coerceIn(0, (itemCount - 1).coerceAtLeast(0))
-                        scope.launch {
-                            listState.scrollToItem((targetIdx + 1).coerceIn(0, itemCount))
-                        }
-                    }
-                )
-            },
-        contentAlignment = Alignment.TopEnd
-    ) {
-        // Track Line
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(3.dp)
-                .padding(vertical = 12.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceHighest.copy(alpha = 0.45f))
-        )
-
-        // Floating Bubble showing Track Index & Title when dragging
-        if (isDragging) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .graphicsLayer {
-                        val availableH = (containerHeightPx - 100f).coerceAtLeast(0f)
-                        translationY = availableH * scrollFraction
-                        translationX = -120f
-                    }
-                    .clip(DreaminShapes.medium)
-                    .background(colors.surfaceHighest.copy(alpha = 0.95f))
-                    .border(1.dp, dominantColor.copy(alpha = 0.6f), DreaminShapes.medium)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(dominantColor.copy(alpha = 0.25f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${currentTargetIndex + 1}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = dominantColor
-                    )
-                }
-                Text(
-                    text = currentSongSnippet?.displayTitle ?: "Track ${currentTargetIndex + 1}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 130.dp)
-                )
-            }
-        }
-
-        // Thumb Pill (Phase-Deferred Translation, zero recomposition during scrolling)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(width = 6.dp, height = 36.dp)
-                .graphicsLayer {
-                    val availableH = (containerHeightPx - 100f).coerceAtLeast(0f)
-                    translationY = availableH * scrollFraction
-                }
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(dominantColor, colors.primary)
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = if (isDragging) 0.8f else 0.3f),
-                    shape = CircleShape
-                )
-        )
-    }
-}
-
-/**
  * Sorts by a string key computed once per song. sortedBy re-evaluates its selector on every
  * comparison, and displayTitle runs regexes, which made large playlists sort slowly.
  */
-private fun sortByPrecomputedKey(
+internal fun sortByPrecomputedKey(
     songs: List<com.shyan.dreamin.data.model.Song>,
     ascending: Boolean,
     key: (com.shyan.dreamin.data.model.Song) -> String

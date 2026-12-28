@@ -42,6 +42,7 @@ fun ArtistDetailScreen(
     onBack: () -> Unit,
     onSongClick: (Song) -> Unit,
     onShuffleAll: (List<Song>) -> Unit,
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
@@ -56,7 +57,7 @@ fun ArtistDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
         ) {
             // Hero Banner
             item {

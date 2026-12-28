@@ -131,7 +131,7 @@ internal fun RewindPage(
 ) {
     val colors = LocalDreaminColors.current
     val context = LocalContext.current
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
@@ -179,7 +179,7 @@ internal fun NightPage(
     val menu = LocalItemMenu.current
     val listState = rememberLazyListState()
     val name = nightName(night.date)
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = PAGE_PADDING)
