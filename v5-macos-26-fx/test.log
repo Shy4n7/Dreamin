@@ -395,3 +395,57 @@ MARK install-FAILED
     t =   117.73s Open com.apple.mobilesafari
     t =   117.73s     Activate com.apple.mobilesafari
     t =   117.96s         Wait for com.apple.mobilesafari to idle
+MARK shot-app
+    t =   124.30s Waiting 15.0s for Any (First Match) to exist
+    t =   125.31s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   125.31s         Checking existence of `Any (First Match)`
+    t =   125.57s         Capturing element debug description
+    t =   126.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   126.32s         Checking existence of `Any (First Match)`
+    t =   126.59s         Capturing element debug description
+    t =   127.31s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   127.31s         Checking existence of `Any (First Match)`
+    t =   127.64s         Capturing element debug description
+    t =   128.31s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   128.31s         Checking existence of `Any (First Match)`
+    t =   129.06s         Capturing element debug description
+    t =   129.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   129.32s         Checking existence of `Any (First Match)`
+    t =   129.61s         Capturing element debug description
+    t =   130.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   130.32s         Checking existence of `Any (First Match)`
+    t =   130.57s         Capturing element debug description
+    t =   131.35s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   131.35s         Checking existence of `Any (First Match)`
+    t =   131.75s         Capturing element debug description
+    t =   132.39s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   132.39s         Checking existence of `Any (First Match)`
+    t =   132.79s         Capturing element debug description
+    t =   133.33s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   133.33s         Checking existence of `Any (First Match)`
+    t =   133.72s         Capturing element debug description
+    t =   134.37s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   134.37s         Checking existence of `Any (First Match)`
+    t =   134.62s         Capturing element debug description
+    t =   135.43s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   135.43s         Checking existence of `Any (First Match)`
+    t =   135.70s         Capturing element debug description
+    t =   136.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   136.32s         Checking existence of `Any (First Match)`
+    t =   136.56s         Capturing element debug description
+    t =   137.40s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   137.40s         Checking existence of `Any (First Match)`
+    t =   137.62s         Capturing element debug description
+    t =   138.35s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   138.35s         Checking existence of `Any (First Match)`
+    t =   138.61s         Capturing element debug description
+    t =   139.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   139.32s         Checking existence of `Any (First Match)`
+    t =   139.56s         Capturing element debug description
+    t =   139.56s     Checking existence of `Any (First Match)`
+    t =   139.76s Collecting debug information to assist test failure triage
+    t =   139.76s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MISSING Play effects
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:24: error: -[Tests.WebAppTests testWebApp] : XCTAssertTrue failed
+MARK lock-fx
+    t =   146.88s Pressing lock button
