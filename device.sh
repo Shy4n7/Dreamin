@@ -2,7 +2,7 @@ adb shell settings put global hide_error_dialogs 1
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell dumpsys deviceidle whitelist +com.shyan.dreamin
-adb logcat -G 8M; adb logcat -c
+timeout 20 adb logcat -G 8M; timeout 20 adb logcat -c; sleep 15
 for t in l_swipes; do
 timeout 360 adb shell am instrument --no-hidden-api-checks -w -e class com.shyan.dreamin.GlassLightDeviceTest#$t com.shyan.dreamin.test/androidx.test.runner.AndroidJUnitRunner | sed 's/^/## /'
 done
