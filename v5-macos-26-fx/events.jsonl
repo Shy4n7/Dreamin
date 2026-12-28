@@ -1,1 +1,5 @@
 {"src": "test", "w": 1798500960943, "ev": "test-started"}
+{"src": "test", "w": 1798500991162, "ev": "open-page"}
+{"src": "test", "w": 1798501003748, "ev": "shot-safari"}
+{"src": "test", "w": 1798501015549, "ev": "shot-menu0"}
+{"src": "test", "w": 1798501024838, "ev": "shot-menu1"}

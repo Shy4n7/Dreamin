@@ -18,3 +18,103 @@ Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 1 of 3).
 MARK test-started
     t =     3.90s Open com.apple.mobilesafari
     t =     3.91s     Launch com.apple.mobilesafari
+    t =    19.52s         Setting up automation session
+    t =    19.56s         Wait for com.apple.mobilesafari to idle
+    t =    26.60s Waiting 2.0s for Any (First Match) to exist
+    t =    27.70s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    27.71s         Checking existence of `Any (First Match)`
+    t =    27.99s         Capturing element debug description
+    t =    28.62s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    28.62s         Checking existence of `Any (First Match)`
+    t =    28.75s         Capturing element debug description
+    t =    28.75s     Checking existence of `Any (First Match)`
+    t =    28.85s Collecting debug information to assist test failure triage
+    t =    28.85s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MISSING Continue
+    t =    29.10s Waiting 2.0s for Any (First Match) to exist
+    t =    30.16s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.16s         Checking existence of `Any (First Match)`
+    t =    30.31s         Capturing element debug description
+    t =    31.13s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.14s         Checking existence of `Any (First Match)`
+    t =    31.26s         Capturing element debug description
+    t =    31.26s     Checking existence of `Any (First Match)`
+    t =    31.39s Collecting debug information to assist test failure triage
+    t =    31.39s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MISSING Not Now
+    t =    31.46s Waiting 2.0s for Any (First Match) to exist
+    t =    32.55s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    32.55s         Checking existence of `Any (First Match)`
+    t =    32.68s Find the Any (First Match)
+    t =    32.87s Tap "close" Button
+    t =    32.87s     Wait for com.apple.mobilesafari to idle
+    t =    32.87s     Find the "close" Button
+    t =    32.99s     Check for interrupting elements affecting "close" Button
+    t =    33.18s     Synthesize event
+    t =    33.73s     Wait for com.apple.mobilesafari to idle
+MARK open-page
+MARK shot-safari
+    t =    48.64s Checking existence of `Any (First Match)`
+    t =    48.80s Checking existence of `"MoreMenuButton" Button`
+    t =    48.84s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =    48.84s     Wait for com.apple.mobilesafari to idle
+    t =    48.85s     Find the "MoreMenuButton" Button
+    t =    48.88s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    48.96s     Synthesize event
+    t =    48.97s         Find the "MoreMenuButton" Button
+    t =    49.02s         Find the "MoreMenuButton" Button
+    t =    49.08s         Find the "MoreMenuButton" Button
+    t =    49.45s     Wait for com.apple.mobilesafari to idle
+    t =    52.73s Waiting 5.0s for Any (First Match) to exist
+    t =    53.82s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    53.82s         Checking existence of `Any (First Match)`
+    t =    54.05s         Capturing element debug description
+    t =    54.78s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    54.78s         Checking existence of `Any (First Match)`
+    t =    54.99s         Capturing element debug description
+    t =    55.83s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    55.83s         Checking existence of `Any (First Match)`
+    t =    56.10s         Capturing element debug description
+    t =    56.83s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    56.83s         Checking existence of `Any (First Match)`
+    t =    57.08s         Capturing element debug description
+    t =    57.75s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    57.75s         Checking existence of `Any (First Match)`
+    t =    57.96s         Capturing element debug description
+    t =    57.96s     Checking existence of `Any (First Match)`
+    t =    58.19s Collecting debug information to assist test failure triage
+    t =    58.19s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MARK shot-menu0
+    t =    60.69s Checking existence of `Any (First Match)`
+    t =    60.88s Checking existence of `"MoreMenuButton" Button`
+    t =    60.97s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =    60.97s     Wait for com.apple.mobilesafari to idle
+    t =    60.98s     Find the "MoreMenuButton" Button
+    t =    61.07s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    61.16s     Synthesize event
+    t =    61.18s         Find the "MoreMenuButton" Button
+    t =    61.28s         Find the "MoreMenuButton" Button
+    t =    61.39s         Find the "MoreMenuButton" Button
+    t =    61.79s     Wait for com.apple.mobilesafari to idle
+    t =    61.80s Waiting 5.0s for Any (First Match) to exist
+    t =    62.80s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    62.81s         Checking existence of `Any (First Match)`
+    t =    63.50s         Capturing element debug description
+    t =    63.83s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    63.84s         Checking existence of `Any (First Match)`
+    t =    64.53s         Capturing element debug description
+    t =    64.85s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    64.85s         Checking existence of `Any (First Match)`
+    t =    65.19s         Capturing element debug description
+    t =    65.83s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    65.83s         Checking existence of `Any (First Match)`
+    t =    66.17s         Capturing element debug description
+    t =    66.80s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    66.80s         Checking existence of `Any (First Match)`
+    t =    67.00s         Capturing element debug description
+    t =    67.00s     Checking existence of `Any (First Match)`
+    t =    67.31s Collecting debug information to assist test failure triage
+    t =    67.31s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MARK shot-menu1
+    t =    69.91s Checking existence of `Any (First Match)`
+    t =    70.17s Checking existence of `"MoreMenuButton" Button`
