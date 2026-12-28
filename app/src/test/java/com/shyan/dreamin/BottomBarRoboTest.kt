@@ -120,8 +120,14 @@ class BottomBarRoboTest {
 
     @Test fun swipeToNext() {
         start(); drag(*FloatArray(9) { -10f }); rest(); frames(2); shot("20_held_left"); up()
-        for (i in 0..15) { frames(1); shot("21_let_go_%02d".format(i)) }
+        for (i in 0..15) { println("## frame $i"); frames(1); shot("21_let_go_%02d".format(i)) }
         frames(60); shot("22_next"); assertEquals(1, nexts); assertEquals(0, opened); assertEquals(2, index)
+    }
+    @Test fun swipeToNextWithoutSoftEnd() {
+        com.shyan.dreamin.ui.screens.DEBUG_SOFT = false
+        start(); drag(*FloatArray(9) { -10f }); rest(); frames(2); up()
+        for (i in 0..7) { println("## frame $i"); frames(1); shot("25_plain_%02d".format(i)) }
+        com.shyan.dreamin.ui.screens.DEBUG_SOFT = true
     }
     @Test fun swipeToPrevious() {
         start(); drag(*FloatArray(9) { 10f }); rest(); frames(2); shot("30_held_right"); up(); frames(6); shot("31_let_go"); frames(60); shot("32_previous")
