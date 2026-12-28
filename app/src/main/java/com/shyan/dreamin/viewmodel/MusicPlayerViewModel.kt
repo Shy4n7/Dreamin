@@ -68,8 +68,6 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONObject
 
-private val VM_RE_1 = Regex("[^a-z0-9]")
-private val VM_RE_2 = Regex("(?i)\\b(tamil|telugu|hindi|malayalam|kannada|punjabi|english)\\b")
 private val VM_RE_3 = Regex("""\s*[\(\[].*?[\)\]]""")
 
 /** Returns this same list when no song needs the new poster, so callers can skip rebuilding state. */
@@ -126,6 +124,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     val downloadRepo = DownloadRepository(getApplication(), db.downloadDao())
     private val streamResolver = com.shyan.dreamin.service.StreamResolver(downloadRepo, api)
     private val importMatchDao = db.importMatchDao()
+    private val trackMatcher = com.shyan.dreamin.data.recommendation.TrackMatcher(
+        importMatchDao,
+        catalog = { query, language -> catalog.searchOnDevice(query, limit = 8, targetLanguage = language, rejectHindi = false) }
+    )
     private val backupRepo = BackupRepository(getApplication(), db)
 
     private var isListenerAttached = false
@@ -732,7 +734,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 launch(Dispatchers.IO) {
                     try {
                         semaphore.withPermit {
-                            val (matched, suggestion) = matchSpotifyTrack(track, playlistLang, queryCache)
+                            val (matched, suggestion) = trackMatcher.match(track, playlistLang, queryCache)
                             if (matched != null) {
                                 val finalArtwork = when {
                                     track.artworkUrl.isNotBlank() -> track.artworkUrl
@@ -963,7 +965,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     val playlistLang = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.detectDominantPlaylistLanguage(details.tracks, details.title)
                     val newlyMatched = mutableListOf<Song>()
                     for (track in newTracks) {
-                        val (matched, _) = matchSpotifyTrack(track, playlistLang)
+                        val (matched, _) = trackMatcher.match(track, playlistLang)
                         if (matched != null) {
                             if (existingSongs.none { it.id == matched.id } && newlyMatched.none { it.id == matched.id }) {
                                 val art = if (track.artworkUrl.isNotBlank()) track.artworkUrl else matched.artworkUrl
@@ -998,130 +1000,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update { it.copy(isSyncingSpotifyPlaylist = false, spotifySyncResult = result) }
             }
         }
-    }
-
-    private suspend fun matchSpotifyTrack(
-        track: com.shyan.dreamin.data.service.SpotifyImportedTrack,
-        playlistLanguage: String,
-        queryCache: java.util.concurrent.ConcurrentHashMap<String, List<Song>>? = null
-    ): Pair<Song?, Song?> = withContext(Dispatchers.IO) {
-        val rawTitle = track.title
-        val rawArtist = track.artist
-
-        // 1. Language Detection from track title
-        val langRegex = VM_RE_2
-        val trackLangMatch = langRegex.find(rawTitle)
-        val targetLang = trackLangMatch?.value?.lowercase() ?: playlistLanguage.ifBlank { "tamil" }
-
-        val (cleanBaseTitle, fullClean) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(rawTitle)
-        val primaryArtist = rawArtist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-        val signature = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.learnedMatchSignature(rawTitle, rawArtist)
-
-        // Tier 0: Learning Match Memory (Room DB Cache hit in 0ms)
-        try {
-            val cached = importMatchDao.getMatch(signature)
-            if (cached != null) {
-                val cachedTitleClean = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(cached.songTitle).first.lowercase().replace(VM_RE_1, "")
-                val targetTitleClean = cleanBaseTitle.lowercase().replace(VM_RE_1, "")
-                val sim = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.jaroWinkler(cachedTitleClean, targetTitleClean)
-                val isSimilar = sim >= 0.60 ||
-                    (cachedTitleClean.length >= 4 && targetTitleClean.contains(cachedTitleClean)) ||
-                    (targetTitleClean.length >= 4 && cachedTitleClean.contains(targetTitleClean))
-
-                if (isSimilar) {
-                    val cachedSong = Song(
-                        id = cached.songId,
-                        title = cached.songTitle,
-                        artist = cached.songArtist,
-                        artworkUrl = cached.artworkUrl,
-                        duration = cached.duration
-                    )
-                    return@withContext Pair(cachedSong, null)
-                }
-            }
-        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-
-        // Tier 1 & 2: Multi-Pass Search with Session Query Cache
-        val allCandidates = mutableListOf<Song>()
-
-        // Pass 1: Direct Clean Base Title + Primary Artist (Most accurate for Spotify tracks)
-        val q1 = if (primaryArtist.isNotBlank()) "$cleanBaseTitle $primaryArtist" else cleanBaseTitle
-        val p1 = if (queryCache != null) {
-            queryCache.getOrPut(q1) { catalog.searchOnDevice(q1, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-        } else {
-            catalog.searchOnDevice(q1, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-        }
-        allCandidates.addAll(p1)
-
-        // Pass 2: Base Title alone (if combined query had zero results)
-        if (allCandidates.isEmpty() && primaryArtist.isNotBlank()) {
-            val p2 = if (queryCache != null) {
-                queryCache.getOrPut(cleanBaseTitle) { catalog.searchOnDevice(cleanBaseTitle, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-            } else {
-                catalog.searchOnDevice(cleanBaseTitle, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-            }
-            allCandidates.addAll(p2)
-        }
-
-        // Pass 3: Full Clean Title
-        if (allCandidates.isEmpty() && fullClean.length > cleanBaseTitle.length) {
-            val p3 = if (queryCache != null) {
-                queryCache.getOrPut(fullClean) { catalog.searchOnDevice(fullClean, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-            } else {
-                catalog.searchOnDevice(fullClean, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-            }
-            allCandidates.addAll(p3)
-        }
-
-        if (allCandidates.isEmpty()) return@withContext Pair(null, null)
-
-        // Tier 3: IntelliMatch Fuzzy Scoring & Confidence Classifier
-        val matchResult = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.findBestMatch(
-            targetTitle = rawTitle,
-            targetArtist = rawArtist,
-            targetDurationMs = track.durationMs,
-            candidates = allCandidates.distinctBy { it.id },
-            targetLanguage = targetLang
-        )
-
-        if (matchResult != null) {
-            val matchedSong = if (matchResult.song.artworkUrl.isNotBlank()) matchResult.song
-                              else matchResult.song.copy(artworkUrl = track.artworkUrl)
-            if (matchResult.confidence == com.shyan.dreamin.data.recommendation.IntelliMatchEngine.MatchConfidence.HIGH ||
-                matchResult.confidence == com.shyan.dreamin.data.recommendation.IntelliMatchEngine.MatchConfidence.MEDIUM
-            ) {
-                val finalMatchedSong = if (track.artworkUrl.isNotBlank()) {
-                    matchedSong.copy(artworkUrl = track.artworkUrl)
-                } else {
-                    matchedSong
-                }
-                // Cache confirmed match to Room DB learning memory
-                try {
-                    importMatchDao.insertMatch(
-                        com.shyan.dreamin.data.local.entity.ImportMatchEntity(
-                            spotifySignature = signature,
-                            songId = finalMatchedSong.id,
-                            songTitle = finalMatchedSong.title,
-                            songArtist = finalMatchedSong.artist,
-                            artworkUrl = finalMatchedSong.artworkUrl,
-                            duration = finalMatchedSong.duration,
-                            confidenceScore = matchResult.score
-                        )
-                    )
-                } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                return@withContext Pair(finalMatchedSong, null)
-            } else {
-                // Low confidence: offer as intelligent suggestion
-                val suggestedSong = if (track.artworkUrl.isNotBlank()) {
-                    matchedSong.copy(artworkUrl = track.artworkUrl)
-                } else {
-                    matchedSong
-                }
-                return@withContext Pair(null, suggestedSong)
-            }
-        }
-
-        return@withContext Pair(null, null)
     }
 
     fun addSuggestedTrackToPlaylist(playlistId: Long, song: Song, originalTrackTitle: String) {
