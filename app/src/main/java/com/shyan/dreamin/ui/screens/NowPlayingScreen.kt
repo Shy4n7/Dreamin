@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.shyan.dreamin.ui.screens
 
@@ -76,6 +76,7 @@ import com.shyan.dreamin.ui.components.LightAnchors
 import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.components.staysOnScreen
+import com.shyan.dreamin.ui.components.steadyBarsPadding
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
 import com.shyan.dreamin.ui.components.sharedArtwork
 import kotlinx.coroutines.coroutineScope
@@ -698,8 +699,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             // Sleep hides the bars. Their room stays, so the cover does not jump.
-                            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                            .steadyBarsPadding()
                             .padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
