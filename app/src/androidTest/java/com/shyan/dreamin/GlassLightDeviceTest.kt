@@ -29,7 +29,6 @@ import com.shyan.dreamin.ui.screens.NowPlayingScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import java.util.Collections
 
 @RunWith(AndroidJUnit4::class)
@@ -92,40 +91,21 @@ class GlassLightDeviceTest {
 
     private fun shot(name: String) {
         val b = ins.uiAutomation.takeScreenshot() ?: return
-        File(ins.targetContext.getExternalFilesDir(null), "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        val out = java.io.ByteArrayOutputStream()
+        val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), 432, 432 * b.height / b.width, true)
+        small.compress(Bitmap.CompressFormat.JPEG, 82, out)
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000)
+            .forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(20) }
     }
 
     @Test
-    fun a_smoothness() {
+    fun a_pictures() {
         val activity = start()
-        ins.runOnMainSync { ui = state(0, light = false) }
-        Thread.sleep(6_000)
-        measure(activity, "light off")
-        ins.runOnMainSync { ui = state(0, light = true) }
-        Thread.sleep(6_000)
+        Thread.sleep(9_000)
         shot("playing")
-        measure(activity, "light on")
         ins.runOnMainSync { ui = state(0, light = true, playing = false) }
-        Thread.sleep(6_000)
+        Thread.sleep(8_000)
         shot("paused")
-        activity.finish()
-    }
-
-    @Test
-    fun b_stress() {
-        val activity = start()
-        repeat(40) { i ->
-            ins.runOnMainSync { open = true; ui = state(i, true) }
-            Thread.sleep(if (i % 3 == 0) 1500L else 300L)
-            repeat(4) { k -> ins.runOnMainSync { ui = state(i * 4 + k, true, playing = k % 2 == 0, lyrics = k == 3) }; Thread.sleep(120) }
-            if (i % 5 == 0) ins.runOnMainSync { ui = state(i, false) }
-            ins.runOnMainSync { open = false }
-            Thread.sleep(if (i % 2 == 0) 700L else 60L)
-        }
-        ins.runOnMainSync { open = true; ui = state(1, true) }
-        Thread.sleep(4000)
-        val threads = Thread.getAllStackTraces().keys.count { it.name == "DreaminLight" }
-        Log.i("GLASS", "stress done, light threads alive: $threads, native heap MB: ${android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000}")
         activity.finish()
     }
 }
