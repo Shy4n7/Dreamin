@@ -6,3 +6,9 @@
 {"src": "test", "w": 1798500820658, "ev": "shot-menu0"}
 {"src": "test", "w": 1798500829421, "ev": "shot-share"}
 {"src": "test", "w": 1798500845448, "ev": "shot-add"}
+{"src": "page", "r": 1798500865053, "w": 1798500864782, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798500869316, "ev": "shot-added"}
+{"src": "test", "w": 1798500879683, "ev": "shot-page0"}
+{"src": "test", "w": 1798500895446, "ev": "shot-home-app"}
+{"src": "test", "w": 1798500897740, "ev": "installed"}
+{"src": "test", "w": 1798500898103, "ev": "shot-app"}
