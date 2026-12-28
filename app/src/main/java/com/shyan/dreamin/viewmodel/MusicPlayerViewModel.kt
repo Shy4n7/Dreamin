@@ -35,7 +35,9 @@ import androidx.media3.common.C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import com.shyan.dreamin.data.recommendation.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -341,6 +343,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private var checkedSpotifyPlaylists: List<Triple<Long, String?, Int>> = emptyList()
+    private var spotifyCheckJob: Job? = null
+
     private fun loadPlaylists() {
         viewModelScope.launch {
             playlistRepo.observePlaylists().collect { lists ->
@@ -352,7 +357,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     }
                 }
                 _uiState.update { it.copy(playlists = lists, playlistArtworks = artworks) }
-                checkSpotifyPlaylistsForUpdates(lists)
+                // This runs for every change to any playlist, also for a new cover. Asking Spotify again
+                // only makes sense when a linked playlist was added or got other songs.
+                val linked = lists.filter { !it.spotifyPlaylistId.isNullOrBlank() }
+                    .map { Triple(it.id, it.spotifyPlaylistId, it.songCount) }
+                if (linked != checkedSpotifyPlaylists) {
+                    checkedSpotifyPlaylists = linked
+                    checkSpotifyPlaylistsForUpdates(lists)
+                }
             }
         }
     }
@@ -699,10 +711,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private suspend fun isTrackAlreadyInPlaylist(
         track: com.shyan.dreamin.data.service.SpotifyImportedTrack,
-        existingSongs: List<Song>
+        existingSongs: List<Song>,
+        knownSongs: com.shyan.dreamin.data.recommendation.IntelliMatchEngine.KnownSongs
     ): Boolean {
         // 1, 2 and 4. Title keys and close titles with an overlapping artist
-        if (com.shyan.dreamin.data.recommendation.IntelliMatchEngine.isSameSongAsAny(track.title, track.artist, existingSongs)) {
+        if (knownSongs.contains(track.title, track.artist)) {
             return true
         }
 
@@ -718,8 +731,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         return false
     }
 
+    /** One check at a time: a newer one replaces a check that is still running. */
     fun checkSpotifyPlaylistsForUpdates(playlists: List<com.shyan.dreamin.data.local.Playlist>? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
+        val previous = spotifyCheckJob
+        spotifyCheckJob = viewModelScope.launch(Dispatchers.IO) {
+            previous?.cancelAndJoin()
             try {
                 val targetPlaylists = playlists ?: _uiState.value.playlists
                 val spotifyPlaylists = targetPlaylists.filter { !it.spotifyPlaylistId.isNullOrBlank() }
@@ -732,22 +748,26 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
                     try {
                         val details = com.shyan.dreamin.data.service.SpotifyImportService.fetchPlaylistDetails(spotifyId, getApplication())
+                        ensureActive()
                         if (details == null) {
                             alerts.add(SpotifySyncAlert(playlistId = pl.id, playlistName = pl.name, newTrackCount = 0, isUnavailable = true))
                         } else {
                             val existingSongs = playlistRepo.getSongs(pl.id)
+                            val knownSongs = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.KnownSongs(existingSongs)
                             val newTracks = details.tracks.filterNot { t ->
                                 val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(t.title)
                                 val primaryArtist = t.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
                                 val sig = "${pl.id}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
                                 if (unmatchableTrackSignatures.contains(sig)) return@filterNot true
 
-                                isTrackAlreadyInPlaylist(t, existingSongs)
+                                isTrackAlreadyInPlaylist(t, existingSongs, knownSongs)
                             }
                             if (newTracks.isNotEmpty()) {
                                 alerts.add(SpotifySyncAlert(playlistId = pl.id, playlistName = pl.name, newTrackCount = newTracks.size, isUnavailable = false))
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         android.util.Log.w("MusicVM", "checkSpotifyPlaylistsForUpdates error on ${pl.name}: ${e.message}")
                     }
@@ -755,6 +775,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update { state ->
                     state.copy(spotifySyncAlerts = alerts)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.w("MusicVM", "checkSpotifyPlaylistsForUpdates failed: ${e.message}")
             }
@@ -781,9 +803,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     return@launch
                 }
                 val existingSongs = playlistRepo.getSongs(playlistId)
+                val knownSongs = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.KnownSongs(existingSongs)
 
                 val newTracks = details.tracks.filterNot { t ->
-                    isTrackAlreadyInPlaylist(t, existingSongs)
+                    isTrackAlreadyInPlaylist(t, existingSongs, knownSongs)
                 }
 
                 if (newTracks.isNotEmpty()) {

@@ -392,39 +392,55 @@ object IntelliMatchEngine {
         return "${base.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
     }
 
+    /** True when [title] by [artist] is already one of [existing]. See [KnownSongs] to ask this for many songs. */
+    fun isSameSongAsAny(title: String, artist: String, existing: List<Song>): Boolean =
+        KnownSongs(existing).contains(title, artist)
+
     /**
-     * True when [title] by [artist] is already one of [existing]. Exact title keys count on their own.
-     * A fuzzy title only counts when the lengths are close (so "Love" does not swallow "Love Story")
-     * and both sides name an artist that overlaps (so a song saved without an artist hides nothing).
+     * The songs of one playlist, prepared once so that many tracks can be looked up in them. Cleaning
+     * up a title takes nine regular expressions, and on Android each one holds memory outside the
+     * Java heap, so doing it again for every pair of track and song can use up all memory.
      */
-    fun isSameSongAsAny(title: String, artist: String, existing: List<Song>): Boolean {
-        val existingKeys = existing.map { OfficialSongFilter.normalizeSongKey(it.displayTitle) }.toSet()
-        val key = OfficialSongFilter.normalizeSongKey(title)
-        if (existingKeys.contains(key)) return true
+    class KnownSongs(songs: List<Song>) {
+        private class Known(val titleKey: String, val artistKey: String)
 
-        val (baseTitle, fullClean) = decomposeTitle(title)
-        val baseKey = OfficialSongFilter.normalizeSongKey(baseTitle)
-        if (baseKey.length >= 3 && existingKeys.contains(baseKey)) return true
-        val fullCleanKey = OfficialSongFilter.normalizeSongKey(fullClean)
-        if (fullCleanKey.length >= 3 && existingKeys.contains(fullCleanKey)) return true
+        private val titleKeys = songs.map { OfficialSongFilter.normalizeSongKey(it.displayTitle) }
+        private val exactKeys = titleKeys.toSet()
+        private val known = songs.mapIndexed { i, song ->
+            Known(titleKeys[i].replace(NON_ALNUM_REGEX, ""), song.artist.lowercase().replace(NON_ALNUM_REGEX, ""))
+        }
 
-        val targetArtists = artist.lowercase()
-            .split(",", "&", "feat.", "ft.", "/", ";")
-            .map { it.replace(NON_ALNUM_REGEX, "").trim() }
-            .filter { it.length >= 2 && it != "unknownartist" }
-        if (targetArtists.isEmpty()) return false
+        /**
+         * Exact title keys count on their own. A fuzzy title only counts when the lengths are close (so
+         * "Love" does not swallow "Love Story") and both sides name an artist that overlaps (so a song
+         * saved without an artist hides nothing).
+         */
+        fun contains(title: String, artist: String): Boolean {
+            if (OfficialSongFilter.normalizeSongKey(title) in exactKeys) return true
 
-        val targetBaseKey = baseKey.replace(NON_ALNUM_REGEX, "")
-        if (targetBaseKey.length < 4) return false
-        return existing.any { s ->
-            val sKey = OfficialSongFilter.normalizeSongKey(s.displayTitle).replace(NON_ALNUM_REGEX, "")
-            if (sKey.length < 4) return@any false
-            val lengthRatio = minOf(sKey.length, targetBaseKey.length).toDouble() / maxOf(sKey.length, targetBaseKey.length)
-            val titleMatches = sKey == targetBaseKey || (lengthRatio >= 0.8 && jaroWinkler(sKey, targetBaseKey) >= 0.9)
-            if (!titleMatches) return@any false
-            val sArtist = s.artist.lowercase().replace(NON_ALNUM_REGEX, "")
-            if (sArtist.length < 2) return@any false
-            targetArtists.any { sArtist.contains(it) || (sArtist.length >= 3 && it.contains(sArtist)) }
+            val (baseTitle, fullClean) = decomposeTitle(title)
+            val baseKey = OfficialSongFilter.normalizeSongKey(baseTitle)
+            if (baseKey.length >= 3 && baseKey in exactKeys) return true
+            val fullCleanKey = OfficialSongFilter.normalizeSongKey(fullClean)
+            if (fullCleanKey.length >= 3 && fullCleanKey in exactKeys) return true
+
+            val targetArtists = artist.lowercase()
+                .split(",", "&", "feat.", "ft.", "/", ";")
+                .map { it.replace(NON_ALNUM_REGEX, "").trim() }
+                .filter { it.length >= 2 && it != "unknownartist" }
+            if (targetArtists.isEmpty()) return false
+
+            val targetBaseKey = baseKey.replace(NON_ALNUM_REGEX, "")
+            if (targetBaseKey.length < 4) return false
+            return known.any { song ->
+                if (song.titleKey.length < 4) return@any false
+                val lengthRatio = minOf(song.titleKey.length, targetBaseKey.length).toDouble() /
+                    maxOf(song.titleKey.length, targetBaseKey.length)
+                val titleMatches = song.titleKey == targetBaseKey ||
+                    (lengthRatio >= 0.8 && jaroWinkler(song.titleKey, targetBaseKey) >= 0.9)
+                if (!titleMatches || song.artistKey.length < 2) return@any false
+                targetArtists.any { song.artistKey.contains(it) || (song.artistKey.length >= 3 && it.contains(song.artistKey)) }
+            }
         }
     }
 
