@@ -30,7 +30,8 @@ class SleepTimeTest {
     fun aRunningTimerMovesToTheNextFullStep() {
         assertEquals(25, steppedMinutes(22, isMore = true))
         assertEquals(20, steppedMinutes(22, isMore = false))
-        assertEquals(5, steppedMinutes(3, isMore = false))
+        assertEquals(5, steppedMinutes(7, isMore = false))
+        assertEquals("less never adds time", 3, steppedMinutes(3, isMore = false))
     }
 
     @Test
