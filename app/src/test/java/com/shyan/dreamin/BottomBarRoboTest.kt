@@ -128,7 +128,7 @@ class BottomBarRoboTest {
         assertEquals(1, previouses); assertEquals(0, index)
     }
     @Test fun aShortSwipeComesBack() { start(); drag(*FloatArray(4) { -8f }); rest(); up(); frames(60); assertEquals(0, nexts + previouses + opened); shot("40_back") }
-    @Test fun aFlickSkips() { start(); drag(-22f, -18f, -18f, stepMs = 8); up(); frames(60); assertEquals(1, nexts) }
+    @Test fun aFlickSkips() { start(); rule.onRoot().performTouchInput { down(Offset(width * .5f, height - 42.dp.toPx())); repeat(6) { moveBy(Offset(-8.dp.toPx(), 0f), delayMillis = 12) }; up() }; frames(60); assertEquals(1, nexts) }
     @Test fun theLastSongComesBack() { index = 3; start(); drag(*FloatArray(9) { -10f }); rest(); up(); frames(80); assertEquals(1, nexts); assertEquals(3, index); shot("41_last_song") }
     @Test fun tapsAndActions() {
         start()
