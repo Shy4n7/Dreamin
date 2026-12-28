@@ -36,7 +36,7 @@ private fun FloatArray.at(distance: Float): Float {
 internal fun lineAlpha(distance: Float): Float = (if (distance < 0f) PAST_ALPHA else NEXT_ALPHA).at(abs(distance))
 internal fun lineScale(distance: Float): Float = 1f - (1f - RESTING_SCALE) * abs(distance).coerceAtMost(1f)
 /** The blur in dp, zero for the sung line. */
-internal fun lineBlur(distance: Float): Float = ((if (distance < 0f) PAST_BLUR else NEXT_BLUR).at(abs(distance)) / BLUR_STEP).roundToInt() * BLUR_STEP
+internal fun lineBlur(distance: Float): Float = ((if (distance < 0f) PAST_BLUR else NEXT_BLUR).at(abs(distance)) / BLUR_STEP).let { if (LyricsTune.mode == 0) 0f else if (LyricsTune.mode == 2) it else it.roundToInt().toFloat() } * BLUR_STEP
 
 /** Where one line is on its way: [shift] pixels from its place, and [distance] lines from the sung one. */
 @Stable
@@ -145,3 +145,6 @@ internal class LinesGlide {
 
     fun finish() = shown.forEach { motionOf(it).rest((it - sung).toFloat()) }
 }
+
+/** Only in this check branch. */
+object LyricsTune { @JvmField var mode = 1 }

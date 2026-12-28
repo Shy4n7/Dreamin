@@ -1,5 +1,5 @@
 W=$1; A=app/build/outputs/apk
-case $W in cost|speed|scroll|headerreal|comeback) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
+case $W in lyricscost*|cost|speed|scroll|headerreal|comeback) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
 adb shell wm size $SZ; adb shell wm density $DP
 S=1; [ $W = menu ] && S=0
 [ $W = home ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
@@ -21,6 +21,8 @@ case $W in
   menu) t ItemMenuTest 1200;;
   headerreal) t BarSpeed#header 400;;
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
+  lyricscost*) [ $W = lyricscostbig ] && adb shell settings put system font_scale 2.0; sleep 3
+    for n in 1 2; do put base; t NewScreens#lyricscost 200 "-e label before$n"; put .; for b in 0 1 2; do t NewScreens#lyricscost 200 "-e label blur$b.$n -e blur $b"; done; done;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;

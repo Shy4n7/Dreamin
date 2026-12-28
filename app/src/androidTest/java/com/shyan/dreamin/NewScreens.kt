@@ -110,6 +110,7 @@ class NewScreens {
         fun put(state: LyricsState) = ins.runOnMainSync { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = state) }
         val lines = words.mapIndexed { i, t -> com.shyan.dreamin.data.model.LyricLine(8_000L + i * 7_000L, t) }
         for ((k, at) in listOf(3 to 3, 5 to 12, 4 to 7)) { play(k); put(LyricsState.Success(lines)); ins.runOnMainSync { vm.seekTo(8_000L + at * 7_000L + 300) }; Thread.sleep(3500); shot("o${k}_line$at") }
+        for (i in 0..5) { if (i == 0) ins.runOnMainSync { vm.seekTo(8_000L + 6 * 7_000L - 300) }; Thread.sleep(120); shot("o5_glide$i", 540) }; Thread.sleep(3000)
         drag(.6f, .5f, 700); shot("o4_scrolled"); Thread.sleep(8000)
         put(LyricsState.Success(words.map { com.shyan.dreamin.data.model.LyricLine(0L, it) }, isSynced = false)); Thread.sleep(2500); shot("o4_untimed"); put(LyricsState.NotFound); Thread.sleep(2500); shot("o4_missing")
         activity.finish()
@@ -183,6 +184,24 @@ class NewScreens {
         val t = (SystemClock.uptimeMillis() - from) / 1000.0; val s = totals.toList().sorted(); val n = lights() - light
         log("SPEED $label | %.1f frames/s | frame ms p50 %.0f p90 %.0f | light %.1f/s, %.1f ms each | cpu %.0f%%".format(s.size / t, s.getOrElse(s.size / 2) { -1.0 }, s.getOrElse(s.size * 9 / 10) { -1.0 }, n / t, (LightCount.ms.get() - took).toDouble() / n.coerceAtLeast(1), (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / t))
         thread.quitSafely()
+    }
+
+    /** Lyrics with normal, fast and long lines, on their own, in the app that is given by the label. */
+    @org.junit.Test
+    fun lyricscost() {
+        val label = InstrumentationRegistry.getArguments().getString("label"); val blur = InstrumentationRegistry.getArguments().getString("blur")
+        runCatching { Class.forName("com.shyan.dreamin.ui.screens.LyricsTune").getField("mode").setInt(null, blur?.toInt() ?: 1) }
+        start(); play(3); openNowPlaying()
+        @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
+        val short = listOf("The last bus left an hour ago", "I know your window by its light", "மழை நிற்கும் வரை இங்கே இரு", "Stay a while, let it rain", "Slowly, by the river road")
+        val long = listOf("The street lamps count for us and for everyone who is still awake tonight by the river", "உன் ஜன்னல் வெளிச்சம் எனக்குத் தெரியும், நீ இன்னும் விழித்திருக்கிறாய் என்று நினைக்கிறேன்")
+        fun run(name: String, words: List<String>, every: Long) {
+            val lines = List((200_000 / every).toInt()) { i -> com.shyan.dreamin.data.model.LyricLine(5_000L + i * every, words[i % words.size]) }
+            ins.runOnMainSync { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = LyricsState.Success(lines)); vm.seekTo(20_000L) }; Thread.sleep(5000)
+            measure("$label | $name", 12)
+        }
+        run("a line in 3 s", short, 3000); run("two lines a second", short, 500); run("long lines in 2 s", long, 2000); run("one line stays", short, 90_000)
+        activity.finish()
     }
 
     @org.junit.Test
