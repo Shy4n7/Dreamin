@@ -131,7 +131,7 @@ private const val SUNG_LINE_MAX_LINES = 3
 private val SUNG_SIZES = listOf(60, 54, 48, 43, 38, 34, 30, 27)
 private val CLOSE_DISTANCE = 56.dp
 private val LINE_STEP = 48.dp
-private val LINE_GAP = 25.dp
+private val LINE_GAP = 26.dp
 private val LINE_END = 28.dp
 private val EDGE_TOP = 32.dp
 private val EDGE_BOTTOM = 48.dp
@@ -331,7 +331,7 @@ private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineCl
     val first = if (title.isBlank()) 0 else -1
     val shown = (sung - LINES_BEFORE).coerceAtLeast(first)..(sung.coerceAtLeast(first) + LINES_AFTER).coerceAtMost(lines.lastIndex)
     val step = with(LocalDensity.current) { LINE_STEP.toPx() }
-    val gap = with(LocalDensity.current) { LINE_GAP.roundToPx() }
+    val above = with(LocalDensity.current) { (LINE_GAP / 2).roundToPx() }
 
     fun move() {
         if (isRunning[0]) return
@@ -356,9 +356,9 @@ private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineCl
             val tops = IntArray(placeables.size)
             val anchor = (sung.coerceAtLeast(first) - shown.first).coerceIn(0, (placeables.size - 1).coerceAtLeast(0))
             if (placeables.isNotEmpty()) {
-                tops[anchor] = (constraints.maxHeight * SUNG_LINE_TOP).roundToInt()
-                for (i in anchor + 1 until tops.size) tops[i] = tops[i - 1] + placeables[i - 1].height + gap
-                for (i in anchor - 1 downTo 0) tops[i] = tops[i + 1] - placeables[i].height - gap
+                tops[anchor] = (constraints.maxHeight * SUNG_LINE_TOP).roundToInt() - above
+                for (i in anchor + 1 until tops.size) tops[i] = tops[i - 1] + placeables[i - 1].height
+                for (i in anchor - 1 downTo 0) tops[i] = tops[i + 1] - placeables[i].height
                 if (glide.arrange(shown, tops, IntArray(tops.size) { placeables[it].height }, sung.coerceAtLeast(first), step)) move()
             }
             layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEachIndexed { i, line -> line.place(0, tops[i]) } }
@@ -370,14 +370,8 @@ private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineCl
 private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight: Int, onClick: (() -> Unit)?) {
     val density = LocalDensity.current
     val room = with(density) { pageWidth - SIDE.roundToPx() - LINE_END.roundToPx() }
-    Text(
-        text,
-        color = Color.White,
-        style = lineStyle(text, room, pageHeight),
-        overflow = TextOverflow.Ellipsis,
-        maxLines = LINE_MAX_ROWS,
-        modifier = Modifier
-            .padding(start = SIDE, end = LINE_END)
+    Box(
+        Modifier
             .graphicsLayer {
                 val distance = motion.distance
                 val y = motion.top + motion.shift
@@ -387,13 +381,26 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
                 translationY = motion.shift
                 alpha = lineAlpha(distance) * edge * motion.presence
                 scaleX = lineScale(distance); scaleY = scaleX
-                transformOrigin = TransformOrigin(0f, 0.5f)
-                val blur = if (canBlur && alpha > 0.01f) blurRadius(lineBlur(distance).dp.toPx()) else 0f
-                renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
-                compositingStrategy = if (blur > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
+                transformOrigin = TransformOrigin(SIDE.toPx() / size.width.coerceAtLeast(1f), 0.5f)
+                // A blurred line moves as a finished picture. Without that, it would be blurred again on every frame.
+                compositingStrategy = if (canBlur && lineBlur(distance) > 0f) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
             }
             .then(if (onClick == null) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick))
-    )
+            // Room for the blur, which is wider than the text.
+            .padding(start = SIDE, end = LINE_END, top = LINE_GAP / 2, bottom = LINE_GAP / 2)
+    ) {
+        Text(
+            text,
+            color = Color.White,
+            style = lineStyle(text, room, pageHeight),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = LINE_MAX_ROWS,
+            modifier = Modifier.graphicsLayer {
+                val blur = if (canBlur) blurRadius(lineBlur(motion.distance).dp.toPx()) else 0f
+                renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
+            }
+        )
+    }
 }
 
 /** Android widens the radius it is given to the softness it draws, which is what [softness] says. */
