@@ -4,3 +4,7 @@
 {"src": "page", "r": 1798499206884, "w": 1798499206804, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "test", "w": 1798499232829, "ev": "shot-add"}
 {"src": "page", "r": 1798499232843, "w": 1798499231955, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798499251268, "ev": "shot-app"}
+{"src": "test", "w": 1798499251284, "ev": "installed"}
+{"src": "page", "r": 1798499254028, "w": 1798499253373, "ev": "loaded", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798499254317, "w": 1798499254293, "ev": "sw-ok", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
