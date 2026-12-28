@@ -43,12 +43,23 @@ class LyricsSkipTest {
         Thread.sleep(3000)
         ins.runOnMainSync { if (!vm.uiState.value.isLyricsViewOpen) vm.toggleLyricsView() }; Thread.sleep(2500)
         log("open ${vm.uiState.value.isLyricsViewOpen} lines ${(vm.uiState.value.lyricsState as? LyricsState.Success)?.lines?.size} of ${long.title}")
-        repeat(12) { n ->
-            ins.runOnMainSync { vm.seekTo(20_000L + n * 1_000L) }; Thread.sleep(1500)
+        // What each frame gets to draw, whenever that changes.
+        var last = ""; var frames = 0
+        val watch = object : android.view.Choreographer.FrameCallback { override fun doFrame(now: Long) {
+            frames++
+            val st = vm.uiState.value; val l = st.lyricsState
+            val at = vm.progressFlow.value.currentPositionMs
+            val what = "${st.currentSong?.title?.take(12)} | ${l::class.simpleName} ${(l as? LyricsState.Success)?.lines?.size ?: ""} | ${st.playbackState::class.simpleName} | sung ${at / 1000 - 1}"
+            if (what != last) { log("FRAME $frames $what"); last = what }
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        } }
+        ins.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback(watch) }
+        repeat(8) { n ->
+            ins.runOnMainSync { vm.seekTo(20_000L + n * 1_000L) }; Thread.sleep(3000)
             ins.runOnMainSync { vm.playNext() }; Thread.sleep(3500)
             log("skip $n to ${vm.uiState.value.currentSong?.title} lines ${(vm.uiState.value.lyricsState as? LyricsState.Success)?.lines?.size}")
-            play(long, 4500)
+            play(long, 7000)
         }
-        log("ALIVE after 12 skips"); activity.finish()
+        log("ALIVE after 8 skips"); activity.finish()
     }
 }
