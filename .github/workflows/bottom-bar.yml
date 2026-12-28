@@ -4,7 +4,7 @@ on:
     branches: [tmp/bottom-bar-check]
 permissions:
   contents: read
-concurrency: { group: bottom-bar, cancel-in-progress: true }
+concurrency: { group: 'bar-${{ github.sha }}' }
 jobs:
   frames:
     if: "contains(github.event.head_commit.message, '[frames]')"
@@ -70,12 +70,14 @@ jobs:
         with: { path: Dreamin-bottom-bar-1.apk, archive: false, retention-days: 7, if-no-files-found: error }
       - run: 'echo "## LINK ${{ steps.up.outputs.artifact-url }}"'
   device:
-    if: "contains(github.event.head_commit.message, '[device]')"
+    if: "contains(github.event.head_commit.message, '[device]') || contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[speed]')"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { what: [home, opening, menu, leak, speed], gpu: [host] }
+      matrix:
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["home","opening","menu","leak"]' || contains(github.event.head_commit.message, '[pictures]') && '["home","opening"]' || '["speed"]') }}
+        gpu: [host]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -91,7 +93,7 @@ jobs:
         run: |
           git worktree add base origin/tmp/home-light-check
           cp app/src/androidTest/java/com/shyan/dreamin/BarSpeed.kt base/app/src/androidTest/java/com/shyan/dreamin/
-          cp ~/.android/debug.keystore /tmp/ 2>/dev/null; cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+          cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - if: matrix.gpu == 'host'
         run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 >/dev/null

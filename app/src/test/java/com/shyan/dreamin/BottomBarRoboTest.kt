@@ -120,7 +120,7 @@ class BottomBarRoboTest {
 
     @Test fun swipeToNext() {
         start(); drag(*FloatArray(9) { -10f }); rest(); frames(2); shot("20_held_left"); up()
-        for (i in 0..5) { frames(3); shot("21_let_go_$i") }
+        for (i in 0..15) { frames(1); shot("21_let_go_%02d".format(i)) }
         frames(60); shot("22_next"); assertEquals(1, nexts); assertEquals(0, opened); assertEquals(2, index)
     }
     @Test fun swipeToPrevious() {
@@ -128,7 +128,7 @@ class BottomBarRoboTest {
         assertEquals(1, previouses); assertEquals(0, index)
     }
     @Test fun aShortSwipeComesBack() { start(); drag(*FloatArray(4) { -8f }); rest(); up(); frames(60); assertEquals(0, nexts + previouses + opened); shot("40_back") }
-    @Test fun aFlickSkips() { start(); drag(-20f, -9f, -9f, -9f, -9f, stepMs = 8); up(); frames(60); assertEquals(1, nexts) }
+    @Test fun aFlickSkips() { start(); drag(-22f, -18f, -18f, stepMs = 8); up(); frames(60); assertEquals(1, nexts) }
     @Test fun theLastSongComesBack() { index = 3; start(); drag(*FloatArray(9) { -10f }); rest(); up(); frames(80); assertEquals(1, nexts); assertEquals(3, index); shot("41_last_song") }
     @Test fun tapsAndActions() {
         start()
