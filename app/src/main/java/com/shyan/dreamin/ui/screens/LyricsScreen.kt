@@ -1,19 +1,13 @@
 package com.shyan.dreamin.ui.screens
 
-import androidx.compose.animation.AnimatedContent
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,14 +54,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -75,9 +73,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
@@ -105,28 +106,38 @@ import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import com.shyan.dreamin.ui.theme.DreaminShapes
 import com.shyan.dreamin.ui.theme.SonicNocturneTypography
+import com.shyan.dreamin.ui.theme.lyricsFont
 import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 private const val BROWSE_REST_MS = 6_000L
 private const val SEEK_SETTLED_MS = 500L
 private const val SEEK_WAIT_MS = 2_000L
 private val LIST_EDGE = 20.dp
-private const val PAST_ALPHA = 0.66f
-private const val NEXT_ALPHA = 0.84f
-private const val LINES_BEFORE = 2
-private const val LINES_AFTER = 6
+private const val LINES_BEFORE = 4
+private const val LINES_AFTER = 9
+/** The lines start to glide a little early, so that the next one is there when it is sung. */
+private const val GLIDE_LEAD_MS = 120L
+/** After a longer break, such as a busy phone, the glide goes on from where it was. */
+private const val LONGEST_FRAME = 0.1f
 /** Where the sung line starts, as a part of the height between the header and the controls. */
-private const val SUNG_LINE_TOP = 0.26f
+private const val SUNG_LINE_TOP = 0.2f
 private const val SUNG_LINE_MAX_HEIGHT = 0.44f
 private const val SUNG_LINE_MAX_LINES = 3
-private const val SMALL_SCALE = 0.7f
 private val SUNG_SIZES = listOf(60, 54, 48, 43, 38, 34, 30, 27)
 private val CLOSE_DISTANCE = 56.dp
 private val LINE_STEP = 48.dp
+private val LINE_GAP = 25.dp
+private val LINE_END = 28.dp
+private val EDGE_TOP = 32.dp
+private val EDGE_BOTTOM = 84.dp
+private const val LINE_MAX_ROWS = 7
+private const val LINE_MAX_GROWTH = 1.35f
+private val LINE_SIZES = floatArrayOf(1f, 0.86f, 0.74f, 0.64f, 0.55f)
 private val SIDE = 24.dp
 
 /** What the page can show for the lyrics that were found. */
@@ -166,8 +177,8 @@ class LyricsBrowsing {
 }
 
 /**
- * The lyrics over the whole of Now Playing. The line being sung is as large as it fits, with the lines
- * around it small. Scrolling shows all lines with their times, and a tap on any line jumps there.
+ * The lyrics over the whole of Now Playing. The line being sung lights up, with the lines
+ * around it dimmer. Scrolling shows all lines with their times, and a tap on any line jumps there.
  */
 @Composable
 fun LyricsScreen(
@@ -247,7 +258,7 @@ private fun TimedLyrics(
 ) {
     val haptic = rememberDreaminHaptics()
     val progress = progressFlow.collectAsStateWithLifecycle()
-    val sung by remember(lines) { derivedStateOf { lines.sungAt(progress.value.currentPositionMs) } }
+    val sung by remember(lines) { derivedStateOf { lines.sungAt(progress.value.currentPositionMs + GLIDE_LEAD_MS) } }
     val listState = rememberLazyListState()
     val drags = remember { MutableInteractionSource() }
     var isTouched by remember { mutableStateOf(false) }
@@ -286,7 +297,7 @@ private fun TimedLyrics(
                 .then(if (isBrowsing) Modifier else Modifier.clearAndSetSemantics { })
         )
         if (!isListOpen) {
-            SungLine(lines, sung, title, jump, Modifier.graphicsLayer { alpha = 1f - list.value })
+            SungLines(lines, sung, title, jump, Modifier.graphicsLayer { alpha = 1f - list.value })
         }
         AnimatedVisibility(
             visible = isBrowsing,
@@ -307,58 +318,117 @@ private fun TimedLyrics(
     }
 }
 
-/** The line being sung, or the song's title before the first one, with the lines before and after it. */
+/**
+ * All lines in one size, with the sung one lit up near the top. The others are dim, and softer the further
+ * away they are. When the next line starts, they glide up one after the other. The song's title stands in
+ * for the sung line before the first one.
+ */
 @Composable
-private fun SungLine(lines: List<LyricLine>, sung: Int, title: String, onLineClick: (Int) -> Unit, modifier: Modifier) {
-    val step = with(LocalDensity.current) { LINE_STEP.roundToPx() }
+private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineClick: (Int) -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val glide = remember(lines) { LinesGlide() }
+    val isRunning = remember(glide) { booleanArrayOf(false) }
+    val first = if (title.isBlank()) 0 else -1
+    val shown = (sung - LINES_BEFORE).coerceAtLeast(first)..(sung.coerceAtLeast(first) + LINES_AFTER).coerceAtMost(lines.lastIndex)
+    val step = with(LocalDensity.current) { LINE_STEP.toPx() }
+    val gap = with(LocalDensity.current) { LINE_GAP.roundToPx() }
+
+    fun move() {
+        if (isRunning[0]) return
+        isRunning[0] = true
+        scope.launch {
+            try {
+                if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@launch glide.finish()
+                var last = withFrameNanos { it }
+                do { val isMoving = withFrameNanos { now -> glide.step(((now - last) / 1e9f).coerceIn(0f, LONGEST_FRAME)).also { last = now } } } while (isMoving)
+            } finally { isRunning[0] = false }
+        }
+    }
+
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
-        val height = maxHeight
-        AnimatedContent(
-            targetState = sung,
-            transitionSpec = {
-                val direction = if (targetState >= initialState) 1 else -1
-                (slideInVertically(DreaminMotion.standard()) { step * direction } + fadeIn(tween(DreaminMotion.DurationLong)))
-                    .togetherWith(slideOutVertically(DreaminMotion.standard()) { -step * direction } + fadeOut(tween(DreaminMotion.DurationShort)))
-                    .using(SizeTransform(clip = false))
-            },
-            label = "sung_line"
-        ) { index ->
-            val grown by transition.animateFloat({ DreaminMotion.standard() }, label = "sung_line_size") { if (it == EnterExitState.Visible) 1f else SMALL_SCALE }
-            Column(Modifier.fillMaxSize()) {
-                WholeChildren(Modifier.height(height * SUNG_LINE_TOP), isFromBottom = true) {
-                    for (i in (index - LINES_BEFORE).coerceAtLeast(0) until index) SmallLine(lines[i].text, PAST_ALPHA) { onLineClick(i) }
-                }
-                Box(
-                    Modifier
-                        .graphicsLayer { scaleX = grown; scaleY = grown; transformOrigin = TransformOrigin(0f, 0f) }
-                        .clickable(remember { MutableInteractionSource() }, indication = null, enabled = index >= 0) { onLineClick(index) }
-                        .padding(start = SIDE - 2.dp, end = SIDE - 6.dp, top = 18.dp, bottom = 22.dp)
-                ) { LargeText(if (index >= 0) lines[index].text else title, height * SUNG_LINE_MAX_HEIGHT) }
-                WholeChildren(Modifier.weight(1f)) {
-                    for (i in index + 1..(index + LINES_AFTER).coerceAtMost(lines.lastIndex)) SmallLine(lines[i].text, NEXT_ALPHA) { onLineClick(i) }
-                }
+        val width = constraints.maxWidth
+        Layout({
+            for (index in shown) key(index) {
+                BigLine(if (index < 0) title else lines[index].text, glide.motionOf(index), width, constraints.maxHeight, index >= 0) { onLineClick(index) }
             }
+        }) { children, constraints ->
+            val placeables = children.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+            val tops = IntArray(placeables.size)
+            val anchor = (sung.coerceAtLeast(first) - shown.first).coerceIn(0, (placeables.size - 1).coerceAtLeast(0))
+            if (placeables.isNotEmpty()) {
+                tops[anchor] = (constraints.maxHeight * SUNG_LINE_TOP).roundToInt()
+                for (i in anchor + 1 until tops.size) tops[i] = tops[i - 1] + placeables[i - 1].height + gap
+                for (i in anchor - 1 downTo 0) tops[i] = tops[i + 1] - placeables[i].height - gap
+                if (glide.arrange(shown, tops, IntArray(tops.size) { placeables[it].height }, sung.coerceAtLeast(first), step)) move()
+            }
+            layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEachIndexed { i, line -> line.place(0, tops[i]) } }
         }
     }
 }
 
 @Composable
-private fun SmallLine(text: String, alpha: Float, onClick: () -> Unit) {
+private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight: Int, isEnabled: Boolean, onClick: () -> Unit) {
+    val density = LocalDensity.current
+    val room = with(density) { pageWidth - SIDE.roundToPx() - LINE_END.roundToPx() }
     Text(
         text,
-        color = Color.White.copy(alpha = alpha),
-        style = readingStyle(text, 21),
-        maxLines = 2,
+        color = Color.White,
+        style = lineStyle(text, room, pageHeight),
         overflow = TextOverflow.Ellipsis,
+        maxLines = LINE_MAX_ROWS,
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(start = SIDE, end = SIDE - 4.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = SIDE, end = LINE_END)
+            .graphicsLayer {
+                val distance = motion.distance
+                val y = motion.top + motion.shift
+                // Lines go out at the edges of the page, where the light goes on behind them.
+                val edge = ((y + motion.height) / (motion.height + EDGE_TOP.toPx())).coerceIn(0f, 1f) * ((pageHeight - y) / EDGE_BOTTOM.toPx()).coerceIn(0f, 1f)
+                translationY = motion.shift
+                alpha = lineAlpha(distance) * edge * motion.presence
+                scaleX = lineScale(distance); scaleY = scaleX
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                val blur = if (canBlur && alpha > 0.01f) blurRadius(lineBlur(distance).dp.toPx()) else 0f
+                renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
+                compositingStrategy = if (blur > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = isEnabled, onClick = onClick)
     )
 }
 
+/** Android widens the radius it is given to the softness it draws, which is what [softness] says. */
+private fun blurRadius(softness: Float): Float = ((softness - 0.5f) / 0.57735f).coerceAtLeast(0f)
+
+/** Before Android 12 there is no such blur, and the lines are only dimmer. */
+private val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/** Every line has the same size, but for one with a word or a text that would not fit on the page. */
+@Composable
+private fun lineStyle(text: String, width: Int, height: Int): TextStyle {
+    val isTall = remember(text) { text.needsTallLines() }
+    val font = lyricsFont()
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    return remember(text, width, height, font, density) {
+        val normal = if (isTall) 31f else 35f
+        // Larger text in the phone's settings makes the lines larger too, until only a few words fit.
+        val largest = with(density) { minOf(normal.sp.toPx(), normal.dp.toPx() * LINE_MAX_GROWTH) }
+        fun style(size: Float) = TextStyle(
+            fontFamily = font, fontSize = with(density) { size.toSp() },
+            lineHeight = if (isTall) 1.34.em else 1.16.em, letterSpacing = if (isTall) 0.em else (-0.022).em, lineBreak = LineBreak.Heading
+        )
+        fun fits(size: Float): Boolean {
+            // Most lines are short enough to see that without measuring them.
+            if (text.length * size < width * 3f && text.split(' ').maxOf(String::length) * size < width) return true
+            val result = measurer.measure(text, style(size), constraints = Constraints(maxWidth = width))
+            return result.lineCount < LINE_MAX_ROWS && result.size.height <= height * SUNG_LINE_MAX_HEIGHT && result.multiParagraph.minIntrinsicWidth <= width
+        }
+        style(LINE_SIZES.map { it * largest }.let { sizes -> sizes.firstOrNull(::fits) ?: sizes.last() })
+    }
+}
+
+@Composable
 private fun readingStyle(text: String, size: Int) = SonicNocturneTypography.titleLarge.copy(
-    fontSize = size.sp, lineHeight = if (text.needsTallLines()) 1.55.em else 1.34.em, fontWeight = FontWeight.Bold
+    fontFamily = lyricsFont(), fontSize = size.sp, lineHeight = if (text.needsTallLines()) 1.55.em else 1.34.em, fontWeight = FontWeight.ExtraBold
 )
 
 /** [text] in the largest size that shows it in a few lines without breaking a word. */
@@ -368,15 +438,17 @@ private fun LargeText(text: String, maxHeight: Dp, modifier: Modifier = Modifier
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = constraints.maxWidth
         val height = with(LocalDensity.current) { maxHeight.roundToPx() }
-        val style = remember(text, width, height, measurer) { largestStyle(text, width, height, measurer) }
+        val font = lyricsFont()
+        val style = remember(text, width, height, measurer, font) { largestStyle(text, width, height, measurer, font) }
         Text(text, color = Color.White, style = style, overflow = TextOverflow.Ellipsis, maxLines = 6)
     }
 }
 
-private fun largestStyle(text: String, width: Int, height: Int, measurer: TextMeasurer): TextStyle {
+private fun largestStyle(text: String, width: Int, height: Int, measurer: TextMeasurer, font: FontFamily): TextStyle {
     val isTall = text.needsTallLines()
     val styles = SUNG_SIZES.map { size ->
         SonicNocturneTypography.displayLarge.copy(
+            fontFamily = font,
             fontSize = size.sp,
             lineHeight = if (isTall) 1.42.em else 1.1.em,
             letterSpacing = if (isTall) 0.em else (-0.03).em,
@@ -388,20 +460,6 @@ private fun largestStyle(text: String, width: Int, height: Int, measurer: TextMe
         val result = measurer.measure(text, style, constraints = Constraints(maxWidth = width))
         result.lineCount <= SUNG_LINE_MAX_LINES && result.size.height <= height && result.multiParagraph.minIntrinsicWidth <= width
     } ?: styles.last()
-}
-
-/** A column that leaves out what does not fit any more, instead of cutting a line in half. */
-@Composable
-private fun WholeChildren(modifier: Modifier, isFromBottom: Boolean = false, content: @Composable () -> Unit) = Layout(content, modifier) { children, constraints ->
-    val placeables = children.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
-    layout(constraints.maxWidth, constraints.maxHeight) {
-        var used = 0
-        for (placeable in if (isFromBottom) placeables.asReversed() else placeables) {
-            if (used + placeable.height > constraints.maxHeight) break
-            placeable.place(0, if (isFromBottom) constraints.maxHeight - used - placeable.height else used)
-            used += placeable.height
-        }
-    }
 }
 
 @Composable
@@ -454,7 +512,7 @@ private fun UntimedLyrics(lines: List<String>) {
             )
         }
         itemsIndexed(lines, key = { index, _ -> index }, contentType = { _, _ -> "line" }) { _, line ->
-            Text(line, color = Color.White, style = readingStyle(line, 21), modifier = Modifier.padding(vertical = 7.dp))
+            Text(line, color = Color.White, style = readingStyle(line, 24), modifier = Modifier.padding(vertical = 8.dp))
         }
     }
 }
