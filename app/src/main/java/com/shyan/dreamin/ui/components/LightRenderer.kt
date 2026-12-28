@@ -495,6 +495,9 @@ class LightRenderer(
         pace.frameDrawn(startMs, SystemClock.uptimeMillis(), shortestFrameMs)
         if (!isFinished) return false
         views.forEach(::show)
+        com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
+        com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
+        com.shyan.dreamin.TestReadout.place = frame.place.name
         return true
     }
 
@@ -507,9 +510,6 @@ class LightRenderer(
             check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
             return
         }
-        com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
-        com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
-        com.shyan.dreamin.TestReadout.place = frame.place.name
         if (!target.hasFrame) {
             val error = GLES30.glGetError()
             check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }
