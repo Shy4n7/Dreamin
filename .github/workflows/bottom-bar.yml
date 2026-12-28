@@ -15,9 +15,11 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --tests '*Lyrics*' --tests '*LightBackgroundTest*' > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 30; done
+          for n in 1 2 3 4 5 6 7 8; do bash ./gradlew testDebugUnitTest --tests '*Lyrics*' --tests '*Sleep*' --tests '*LightBackgroundTest*' > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
           cut -c1-4000 out.txt
           grep -q 'BUILD SUCCESSFUL' out.txt
   build:
