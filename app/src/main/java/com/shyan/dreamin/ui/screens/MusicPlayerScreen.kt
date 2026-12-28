@@ -418,6 +418,8 @@ private fun MainAppScaffold(
                             onDismissDetectedYouTubeLink = vm::dismissDetectedYouTubeLink,
                             onCheckClipboard         = { vm.checkClipboard(context) },
                             onOpenRecognizeMusic     = { isRecognizeMusicOpen = true },
+                            homeLayout               = state.homeLayout,
+                            onHomeLayoutChange       = vm::setHomeLayout,
                             updateVersion            = state.updateVersion
                         )
                         }

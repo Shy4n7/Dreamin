@@ -211,6 +211,7 @@ data class PlayerUiState(
     val recommendationSeedTitle: String? = null,
     val isLoadingChart: Boolean = true,
     val userName: String? = null,  // null = DataStore not yet loaded; "" = no name given
+    val homeLayout: HomeLayout = HomeLayout(),
     val isShuffle: Boolean = false,
     val repeatMode: TrackRepeatMode = TrackRepeatMode.OFF,
     val recentlyPlayed: List<Song> = emptyList(),

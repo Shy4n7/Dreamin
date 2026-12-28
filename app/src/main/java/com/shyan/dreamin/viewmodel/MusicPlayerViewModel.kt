@@ -195,12 +195,14 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val session = userPrefs.lastSession.first()
             val searches = userPrefs.recentSearches.first()
             val lightBackground = userPrefs.lightBackground.first()
+            val homeLayout = userPrefs.homeLayout.first()
             _uiState.update {
                 it.copy(
                     userName = name,
                     lastSession = session,
                     recentSearches = searches,
-                    lightBackgroundEnabled = lightBackground
+                    lightBackgroundEnabled = lightBackground,
+                    homeLayout = homeLayout
                 )
             }
             // Continue collecting for changes
@@ -256,6 +258,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleLightBackground() {
         val enabled = !_uiState.value.lightBackgroundEnabled
         viewModelScope.launch { userPrefs.saveLightBackground(enabled) }
+    }
+
+    /** Moves, hides or brings back the parts of Home. */
+    fun setHomeLayout(layout: HomeLayout) {
+        _uiState.update { it.copy(homeLayout = layout) }
+        viewModelScope.launch { userPrefs.saveHomeLayout(layout) }
     }
 
     /** Saves the name for Home's greeting. An empty one takes it away. */

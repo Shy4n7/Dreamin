@@ -69,6 +69,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
@@ -166,6 +167,8 @@ fun HomeScreen(
     onDismissDetectedYouTubeLink: () -> Unit = {},
     onCheckClipboard: () -> Unit = {},
     onOpenRecognizeMusic: () -> Unit = {},
+    homeLayout: HomeLayout = HomeLayout(),
+    onHomeLayoutChange: (HomeLayout) -> Unit = {},
     updateVersion: String? = null
 ) {
     val colors = LocalDreaminColors.current
@@ -210,6 +213,7 @@ fun HomeScreen(
         }
     }
     var showEditNameDialog by remember { mutableStateOf(false) }
+    var showHomeLayout by rememberSaveable { mutableStateOf(false) }
     val timeOfDay = remember {
         when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
             in 5..11 -> "Good morning"
@@ -302,7 +306,7 @@ fun HomeScreen(
                         }
 
                         if (showInfoSheet) {
-                            DreaminInfoSheet(onDismiss = { showInfoSheet = false })
+                            DreaminInfoSheet(onDismiss = { showInfoSheet = false }, onEditHome = { showHomeLayout = true })
                         }
                     }
 
@@ -480,7 +484,7 @@ fun HomeScreen(
                             )
                         }
                     ) {
-                        if (isLoadingChart && trendingCharts.isEmpty() && recommendations.isEmpty()) {
+                        if (isLoadingChart && trendingCharts.isEmpty() && recommendations.isEmpty() && homeLayout.showsCharts) {
                             ShimmerFeedSkeleton()
                         } else {
                             HomeFeedOnlyContent(
@@ -500,7 +504,9 @@ fun HomeScreen(
                                 playlists = playlists,
                                 onOpenPlaylist = onOpenPlaylist,
                                 lastSession = lastSession,
-                                onResumeLastSession = onResumeLastSession
+                                onResumeLastSession = onResumeLastSession,
+                                layout = homeLayout,
+                                onEditHome = { showHomeLayout = true }
                             )
                         }
                     }
@@ -527,6 +533,21 @@ fun HomeScreen(
         }
     }
 
+    if (showHomeLayout) {
+        val looks = remember(playlists, lastSession, recentlyPlayed, topSongs, recommendations, trendingCharts, recommendationSeedTitle) {
+            fun songs(title: String, songs: List<Song>) = HomeSectionLook(title, songs.map { it.displayArtworkUrl })
+            mapOf(
+                HomeSection.Playlists to HomeSectionLook("Playlists", playlists.map { it.coverUrl }),
+                HomeSection.JumpBackIn to songs("Jump back in", listOfNotNull(lastSession?.song)),
+                HomeSection.RecentlyPlayed to songs("Recently played", recentlyPlayed),
+                HomeSection.TopSongs to songs("Your top songs", topSongs),
+                HomeSection.ForYou to songs(forYouTitle(recommendationSeedTitle), recommendations),
+                HomeSection.Trending to songs("Trending now", trendingCharts)
+            )
+        }
+        HomeLayoutSheet(homeLayout, looks, onHomeLayoutChange, onDismiss = { showHomeLayout = false })
+    }
+
     if (showEditNameDialog) {
         EditNameDialog(
             currentName = userName,
@@ -538,6 +559,11 @@ fun HomeScreen(
         )
     }
 }
+
+/** How long Home waits for songs in the parts that are shown before it shows the hidden ones. */
+private const val EMPTY_HOME_WAIT_MS = 1_500L
+
+private fun forYouTitle(seed: String?): String = if (seed != null) "More like $seed" else "Recommended for you"
 
 /** "Good evening, Maya", or just "Good evening" for someone who gave no name. */
 internal fun greeting(timeOfDay: String, name: String): String =
@@ -1880,11 +1906,35 @@ fun HomeFeedOnlyContent(
     onOpenPlaylist: (Long) -> Unit = {},
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
-    onResumeLastSession: () -> Unit = {}
+    onResumeLastSession: () -> Unit = {},
+    layout: HomeLayout = HomeLayout(),
+    onEditHome: () -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     val trendingTop = remember(trending) { trending.take(10) }
     val recsTop = remember(recommendations) { recommendations.take(8) }
+
+    val filled = remember(playlists.isEmpty(), lastSession == null, currentSong == null, recentlyPlayed.isEmpty(), topSongs.isEmpty(), recommendations.isEmpty(), trending.isEmpty()) {
+        buildSet {
+            if (playlists.isNotEmpty()) add(HomeSection.Playlists)
+            if (lastSession != null && currentSong == null) add(HomeSection.JumpBackIn)
+            if (recentlyPlayed.isNotEmpty()) add(HomeSection.RecentlyPlayed)
+            if (topSongs.isNotEmpty()) add(HomeSection.TopSongs)
+            if (recommendations.isNotEmpty()) add(HomeSection.ForYou)
+            if (trending.isNotEmpty()) add(HomeSection.Trending)
+        }
+    }
+    val chosen = layout.shown.filter { it in filled }
+    // When nothing that is shown has songs in it, Home shows the rest instead of an empty page. It
+    // waits a moment first, because the parts fill up one after the other when the app opens.
+    val showRest by produceState(false, chosen.isEmpty()) {
+        value = false
+        if (chosen.isEmpty()) {
+            kotlinx.coroutines.delay(EMPTY_HOME_WAIT_MS)
+            value = true
+        }
+    }
+    val sections = if (chosen.isEmpty() && showRest) layout.order.filter { it in filled } else chosen
 
     LazyColumn(
         state = listState,
@@ -1896,94 +1946,91 @@ fun HomeFeedOnlyContent(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        
-        if (playlists.isNotEmpty()) {
-            item(key = "quick_playlists") {
-                SpotifyQuickPlaylistGrid(
-                    playlists = playlists,
-                    onPlaylistClick = onOpenPlaylist
-                )
-            }
-        }
-
-        if (lastSession != null && currentSong == null) {
-            item(key = "jump_back_in") {
-                JumpBackInCard(
-                    session = lastSession,
-                    onClick = onResumeLastSession
-                )
-            }
-        }
-
-        if (recentlyPlayed.isNotEmpty()) {
-            item(key = "section_recent") { SectionTitle("Recently played") }
-            item(key = "row_recent") {
-                HorizontalSongCardsRow(
-                    songs = recentlyPlayed,
-                    currentSongId = currentSong?.id,
-                    onSongClick = { song -> onSongClickFromList(song, recentlyPlayed) }
-                )
-            }
-        }
-
-        if (topSongs.isNotEmpty()) {
-            item(key = "section_top") { SectionTitle("Your top songs") }
-            item(key = "row_top") {
-                HorizontalSongCardsRow(
-                    songs = topSongs,
-                    currentSongId = currentSong?.id,
-                    onSongClick = { song -> onSongClickFromList(song, topSongs) }
-                )
-            }
-        }
-
-        if (recommendations.isNotEmpty()) {
-            item(key = "section_recs", contentType = "SectionHeader") {
-                SectionTitle(
-                    if (recommendationSeedTitle != null) "More like $recommendationSeedTitle"
-                    else "Recommended for you"
-                )
-            }
-            itemsIndexed(
-                items = recsTop,
-                key = { index, it -> "rec_${it.id}_$index" },
-                contentType = { _, _ -> "SongRow" }
-            ) { index, song ->
-                Box(modifier = Modifier.staggeredEntry(index)) {
-                    SongRow(
-                        song = song,
-                        rank = null,
-                        isPlaying = currentSong?.id == song.id,
-                        onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) }
+        sections.forEach { section ->
+            when (section) {
+                HomeSection.Playlists -> item(key = "quick_playlists") {
+                    SpotifyQuickPlaylistGrid(
+                        playlists = playlists,
+                        onPlaylistClick = onOpenPlaylist
                     )
+                }
+
+                HomeSection.JumpBackIn -> if (lastSession != null) {
+                    item(key = "jump_back_in") {
+                        JumpBackInCard(
+                            session = lastSession,
+                            onClick = onResumeLastSession
+                        )
+                    }
+                }
+
+                HomeSection.RecentlyPlayed -> {
+                    item(key = "section_recent") { SectionTitle("Recently played") }
+                    item(key = "row_recent") {
+                        HorizontalSongCardsRow(
+                            songs = recentlyPlayed,
+                            currentSongId = currentSong?.id,
+                            onSongClick = { song -> onSongClickFromList(song, recentlyPlayed) }
+                        )
+                    }
+                }
+
+                HomeSection.TopSongs -> {
+                    item(key = "section_top") { SectionTitle("Your top songs") }
+                    item(key = "row_top") {
+                        HorizontalSongCardsRow(
+                            songs = topSongs,
+                            currentSongId = currentSong?.id,
+                            onSongClick = { song -> onSongClickFromList(song, topSongs) }
+                        )
+                    }
+                }
+
+                HomeSection.ForYou -> {
+                    item(key = "section_recs", contentType = "SectionHeader") {
+                        SectionTitle(forYouTitle(recommendationSeedTitle))
+                    }
+                    itemsIndexed(
+                        items = recsTop,
+                        key = { index, it -> "rec_${it.id}_$index" },
+                        contentType = { _, _ -> "SongRow" }
+                    ) { index, song ->
+                        Box(modifier = Modifier.staggeredEntry(index)) {
+                            SongRow(
+                                song = song,
+                                rank = null,
+                                isPlaying = currentSong?.id == song.id,
+                                onClick = { onSongClick(song) },
+                                onAddToQueue = { onAddToQueue(song) }
+                            )
+                        }
+                    }
+                }
+
+                HomeSection.Trending -> {
+                    item(key = "section_trending", contentType = "SectionHeader") {
+                        SectionTitle("Trending now")
+                    }
+                    itemsIndexed(
+                        items = trendingTop,
+                        key = { index, it -> "${it.id}_$index" },
+                        contentType = { _, _ -> "SongRow" }
+                    ) { index, song ->
+                        Box(modifier = Modifier.staggeredEntry(index)) {
+                            SongRow(
+                                song = song,
+                                rank = index + 1,
+                                isPlaying = currentSong?.id == song.id,
+                                onClick = { onSongClick(song) },
+                                onAddToQueue = { onAddToQueue(song) }
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        if (trending.isNotEmpty()) {
-            item(key = "section_trending", contentType = "SectionHeader") {
-                SectionTitle("Trending now")
-            }
-            itemsIndexed(
-                items = trendingTop,
-                key = { index, it -> "${it.id}_$index" },
-                contentType = { _, _ -> "SongRow" }
-            ) { index, song ->
-                Box(modifier = Modifier.staggeredEntry(index)) {
-                    SongRow(
-                        song = song,
-                        rank = index + 1,
-                        isPlaying = currentSong?.id == song.id,
-                        onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) }
-                    )
-                }
-            }
-        }
-
-        
-        if (trending.isEmpty() && recommendations.isEmpty()) {
+        if (trending.isEmpty() && recommendations.isEmpty() && (layout.showsCharts || filled.isEmpty())) {
             if (isLoading) {
                 // Hoist shimmer brush so all 7 rows share one InfiniteTransition
                 item(key = "shimmer_list", contentType = "ShimmerList") {
@@ -2022,7 +2069,10 @@ fun HomeFeedOnlyContent(
             }
         }
 
-        
+        if (sections.isNotEmpty()) {
+            item(key = "edit_home", contentType = "EditHome") { EditHomeButton(onEditHome) }
+        }
+
         item(key = "home_bottom_spacer", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
     }
 }

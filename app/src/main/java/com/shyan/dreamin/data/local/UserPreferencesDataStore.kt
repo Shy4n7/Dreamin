@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.shyan.dreamin.data.model.HomeLayout
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.withoutSignsAsNames
 import androidx.datastore.preferences.preferencesDataStore
@@ -30,6 +31,7 @@ class UserPreferencesDataStore(private val context: Context) {
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val RECENT_SEARCHES_KEY = stringPreferencesKey("recent_searches")
         private const val MAX_RECENT_SEARCHES = 8
+        private val HOME_LAYOUT_KEY = stringPreferencesKey("home_layout")
         private val LIGHT_BACKGROUND_KEY = booleanPreferencesKey("light_background")
         private val LAST_SONG_ID_KEY = stringPreferencesKey("last_song_id")
         private val LAST_SONG_TITLE_KEY = stringPreferencesKey("last_song_title")
@@ -65,6 +67,13 @@ class UserPreferencesDataStore(private val context: Context) {
     /** Remembers the choice made in the Now Playing menu. */
     suspend fun saveLightBackground(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[LIGHT_BACKGROUND_KEY] = enabled }
+    }
+
+    /** The order of Home's parts, and which are hidden. */
+    val homeLayout: Flow<HomeLayout> = context.dataStore.data.map { prefs -> HomeLayout.fromSaved(prefs[HOME_LAYOUT_KEY]) }
+
+    suspend fun saveHomeLayout(layout: HomeLayout) {
+        context.dataStore.edit { prefs -> prefs[HOME_LAYOUT_KEY] = layout.toSaved() }
     }
 
     val recentSearches: Flow<List<String>> = context.dataStore.data.map { prefs ->
