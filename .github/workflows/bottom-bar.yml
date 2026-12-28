@@ -19,8 +19,9 @@ jobs:
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for n in 1 2 3 4 5 6 7 8; do bash ./gradlew testDebugUnitTest --tests '*Lyrics*' --tests '*Sleep*' --tests '*LightBackgroundTest*' > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
+          for n in 1 2 3 4 5 6 7 8; do bash ./gradlew testDebugUnitTest > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
           cut -c1-4000 out.txt
+          f=app/schemas/com.shyan.dreamin.data.local.PlayDetailsDatabase/1.json; echo "SCHEMA $(base64 -w0 $f)"; git status --short app/schemas
           grep -q 'BUILD SUCCESSFUL' out.txt
   build:
     if: contains(github.event.head_commit.message, '[apk]')
