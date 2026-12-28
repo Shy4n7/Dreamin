@@ -1,0 +1,14 @@
+{"src": "test", "w": 1798499251608, "ev": "test-started"}
+{"src": "page", "r": 1798499272121, "w": 1798499272064, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798499274348, "w": 1798499274329, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798499275370, "ev": "shot-safari"}
+{"src": "test", "w": 1798499295291, "ev": "install-FAILED"}
+{"src": "test", "w": 1798499298846, "ev": "shot-app"}
+{"src": "page", "r": 1798499304977, "w": 1798499304663, "ev": "audio-waiting", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null}
+{"src": "server", "w": 1798499304978, "ev": "song-request", "path": "/one.m4a?m=plain&t=1798499304182", "range": "bytes=0-1", "down": false}
+{"src": "server", "w": 1798499305080, "ev": "song-request", "path": "/one.m4a?m=plain&t=1798499304182", "range": "bytes=0-659887", "down": false}
+{"src": "page", "r": 1798499305207, "w": 1798499305173, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499306017, "w": 1798499305867, "ev": "start-ok", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798499306262, "w": 1798499306172, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 0.2, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499307195, "w": 1798499307173, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 1.2, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499308226, "w": 1798499308181, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 2.3, "paused": false, "ctx": null, "level": null}
