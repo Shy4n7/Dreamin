@@ -574,9 +574,10 @@ private fun ResultCard(
             )
             Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(
-                Modifier.padding(top = if (tag == null) 8.dp else 6.dp),
+                // The buttons are 40 dp high in a touch area of 48, so most of the gap is there already.
+                Modifier.padding(top = if (tag == null) 4.dp else 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) { buttons() }
         }
     }
@@ -613,8 +614,8 @@ private fun PlayPill(cover: PaletteTriad?, onClick: () -> Unit) {
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     val colors = LocalDreaminColors.current
-    IconButton(onClick = onClick, modifier = Modifier.size(40.dp).clip(CircleShape).background(colors.surfaceHighest)) {
-        Icon(icon, contentDescription = label, tint = colors.onSurface, modifier = Modifier.size(20.dp))
+    Surface(onClick = onClick, shape = CircleShape, color = colors.surfaceHighest, contentColor = colors.onSurface) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -739,7 +740,7 @@ private fun MovieRow(album: AlbumItem, onClick: () -> Unit) {
     PlainRow(
         coverUrl = album.displayArtworkUrl,
         cover = DreaminShapes.medium,
-        name = album.title,
+        name = shortTitle(album),
         line = listOf(album.year, songCount(album), knownArtist(album)).filter { it.isNotBlank() }.joinToString(", "),
         onClick = onClick,
         onLongClick = { menu.openAlbum(album) }
@@ -808,7 +809,7 @@ private fun AlbumCard(album: AlbumItem, onClick: () -> Unit) {
         Row(Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    album.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
+                    shortTitle(album), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -873,6 +874,11 @@ private val IN_BRACKETS = Regex("""\s*[(\[].*$""")
 
 /** "96" for "96 (Original Motion Picture Soundtrack)". */
 internal fun plainName(title: String): String = title.replace(IN_BRACKETS, "").ifBlank { title }
+
+private val SOUNDTRACK = Regex("""(?i)\s*[(\[]original (motion picture )?soundtrack[)\]]""")
+
+/** Without the words that nearly every film has. "(Original Background Score)" stays, for that is another album. */
+private fun shortTitle(album: AlbumItem) = album.title.replace(SOUNDTRACK, "").ifBlank { album.title }
 
 private fun songCount(album: AlbumItem) = when (album.songCount) {
     0 -> ""
