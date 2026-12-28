@@ -463,4 +463,62 @@ class GlassLightDeviceTest {
         }
         activity.finish()
     }
+
+    /** Changes songs in every way and checks that nothing which shapes the light notices. */
+    @Test
+    fun m_shape() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[1], songs) }
+        Thread.sleep(8_000)
+        var downAt = 0L
+        fun touch(action: Int, x: Float, y: Float) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (action == 0) downAt = now
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
+        }
+        touch(0, 309f, 2130f); Thread.sleep(60); touch(1, 309f, 2130f)
+        Thread.sleep(10_000)
+        val frames = Collections.synchronizedList(mutableListOf<Pair<Long, com.shyan.dreamin.ui.components.LightFrame>>())
+        TestReadout.onLight = { frames += android.os.SystemClock.uptimeMillis() to it }
+        val taken = mutableListOf<Pair<String, Bitmap>>()
+        fun take(name: String) { ins.uiAutomation.takeScreenshot()?.let { taken += name to Bitmap.createScaledBitmap(it.copy(Bitmap.Config.ARGB_8888, false), 432, 432 * it.height / it.width, true) } }
+        fun watch(name: String, pictures: Boolean = false, change: () -> Unit) {
+            val before = vm.uiState.value.currentSong?.id
+            Thread.sleep(1_000); frames.clear()
+            if (pictures) take("${name}0")
+            val states = Collections.synchronizedSet(linkedSetOf<String>())
+            val from = android.os.SystemClock.uptimeMillis()
+            change()
+            var n = 0
+            while (android.os.SystemClock.uptimeMillis() - from < 9_000) {
+                states += vm.uiState.value.playbackState.javaClass.simpleName
+                if (pictures && android.os.SystemClock.uptimeMillis() - from > 700 + 700 * n && n < 7) take("$name${++n}")
+                Thread.sleep(20)
+            }
+            val f = frames.toList()
+            val rates = f.zipWithNext().filter { (a, b) -> b.first > a.first }.map { (a, b) -> (b.second.time - a.second.time) }
+            Log.i("GLASS", "$name: song changed ${before != vm.uiState.value.currentSong?.id}, states $states, ${f.size} frames, glasses ${f.map { it.second.glass.toList() }.toSet().size}, " +
+                "centres ${f.map { it.second.coverX to it.second.coverY }.toSet()}, sizes ${f.map { it.second.coverSize }.toSet().size}, softness ${f.minOf { it.second.softness }}..${f.maxOf { it.second.softness }}, " +
+                "drift %.2f s in %.2f s, biggest step %.3f, covers ${f.map { it.second.coverTo }.toSet().size}".format(f.last().second.time - f.first().second.time, (f.last().first - f.first().first) / 1000.0, rates.maxOrNull() ?: 0f))
+        }
+        fun swipe(dx: Float) { touch(0, 540f, 900f); for (i in 1..8) { Thread.sleep(16); touch(2, 540f + dx * i / 8, 900f) }; touch(1, 540f + dx, 900f) }
+        watch("nothing") {}
+        watch("button", pictures = true) { touch(0, 822f, 2025f); Thread.sleep(50); touch(1, 822f, 2025f) }
+        watch("left") { swipe(-420f) }
+        watch("right") { swipe(420f) }
+        watch("ending") { ins.runOnMainSync { vm.seekTo((vm.uiState.value.currentSong?.duration ?: 200_000L) - 3_000L) } }
+        watch("quick") { repeat(4) { ins.runOnMainSync { vm.playNext() }; Thread.sleep(500) } }
+        TestReadout.onLight = null
+        for ((name, b) in taken) {
+            val out = java.io.ByteArrayOutputStream()
+            b.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(20) }
+        }
+        activity.finish()
+    }
 }

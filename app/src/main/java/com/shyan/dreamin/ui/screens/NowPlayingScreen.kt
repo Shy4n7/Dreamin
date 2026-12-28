@@ -103,7 +103,6 @@ private const val SKIP_ARTWORK_WAIT_MS = 220L
 private const val SHEET_PULLED_THRESHOLD_PX = 0.5f
 private const val COVER_WIDTH_FRACTION = 0.92f
 /** How far the cover has to be dragged to push the light by one unit. */
-private val LIGHT_TILT_DISTANCE = 110.dp
 
 /** The cover shown on the Now Playing card: the song it belongs to and its image. */
 private data class ArtworkFrame(val songId: String?, val url: String?)
@@ -643,7 +642,6 @@ fun NowPlayingScreen(
         animationSpec = tween(DreaminMotion.DurationLong),
         label = "lyrics_light_dim"
     )
-    val lightTiltPx = with(motionDensity) { LIGHT_TILT_DISTANCE.toPx() }
 
     Box(
         modifier = Modifier
@@ -663,10 +661,9 @@ fun NowPlayingScreen(
                 dominantColor = Color(state.dominantColor),
                 secondaryColor = Color(state.secondaryColor),
                 backgroundColor = colors.background,
-                isPlaying = state.playbackState is PlaybackState.Playing,
+                // The next song loading is no pause: the light drifts on through it.
+                isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
                 anchors = lightAnchors,
-                // While the next cover comes in from the other side, the light just settles back.
-                tilt = { if (instantArtworkSwap) 0f else artworkOffsetX.value / lightTiltPx },
                 dim = { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) },
                 onUnavailable = { isLightAvailable = false }
             )
@@ -839,8 +836,7 @@ fun NowPlayingScreen(
                             .fillMaxWidth()
                             .onGloballyPositioned { coordinates ->
                                 measureForLight(coordinates) { bounds, screenWidth ->
-                                    lightAnchors.coverX = bounds.center.x / screenWidth
-                                    lightAnchors.coverY = bounds.center.y / screenWidth
+                                    lightAnchors.moveCover(bounds.center.x / screenWidth, bounds.center.y / screenWidth)
                                     lightAnchors.coverSize =
                                         minOf(bounds.width * COVER_WIDTH_FRACTION, bounds.height).coerceAtLeast(1f) / screenWidth
                                     lightAnchors.headerY = bounds.top / screenWidth

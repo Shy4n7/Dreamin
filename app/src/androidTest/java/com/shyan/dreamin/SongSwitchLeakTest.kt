@@ -33,7 +33,7 @@ class SongSwitchLeakTest {
                 if (isOpen) {
                     LightBackground(
                         songId = "song-$song", artworkUrl = null, dominantColor = Color(0xFF6C5CE7), secondaryColor = Color(0xFFE17055),
-                        backgroundColor = Color.Black, isPlaying = true, anchors = anchors, tilt = { 0f }, dim = { 0f }, onUnavailable = {}
+                        backgroundColor = Color.Black, isMoving = true, anchors = anchors, dim = { 0f }, onUnavailable = {}
                     )
                 }
             }

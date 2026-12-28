@@ -10,12 +10,25 @@ uniform vec2 uNudge;     // moves the whole grid by part of a cell, differently 
 uniform float uTime;
 uniform vec2 uCoverCenter;
 uniform float uCoverSize;
-uniform vec4 uGlass;     // this song's glass
-uniform sampler2D uCover;
+uniform vec4 uGlass;     // the shape of the glass
+uniform sampler2D uCoverA;
+uniform sampler2D uCoverB;
+uniform float uCoverMix;
 out vec2 vOrigin;  // where the ray leaves the glass
 out vec3 vColor;
 out vec2 vRest;    // where it would land if it did not bend
 out vec2 vBend;    // how far it bends
+
+// The light that a cover gives at uv: its colour there, mostly at full brightness. Where the cover is
+// almost black, a little of its overall colour fills in, so the lines there get dim and never vanish.
+vec3 lightOf(sampler2D cover, vec2 uv) {
+    vec3 here = textureLod(cover, uv, 5.0).rgb;
+    vec3 overall = textureLod(cover, vec2(0.5), 7.0).rgb;
+    float peak = max(here.r, max(here.g, here.b));
+    float overallPeak = max(overall.r, max(overall.g, overall.b));
+    return mix(here, here / max(peak, 0.05), 0.75)
+        + overall / max(overallPeak, 0.05) * 0.35 * (1.0 - smoothstep(0.02, 0.15, peak));
+}
 
 float surfaceHeight(vec2 p) {
     vec2 q = p - uCoverCenter;
@@ -47,10 +60,11 @@ void main() {
     float travel = mix(0.55, 1.35, smoothstep(0.1, 1.25, r));
 
     vec2 uv = clamp(q / uCoverSize + 0.5, 0.04, 0.96);
-    vec3 cover = textureLod(uCover, uv, 5.0).rgb;
-    float peak = max(cover.r, max(cover.g, cover.b));
+    // Each cover's light is worked out before the two are mixed. Brightening the mix instead would make
+    // the light flash halfway between two songs.
+    vec3 color = mix(lightOf(uCoverA, uv), lightOf(uCoverB, uv), uCoverMix);
     vOrigin = p;
-    vColor = mix(cover, cover / max(peak, 0.05), 0.75) * (1.15 * exp(-r * r * 1.15) + 0.16);
+    vColor = color * (1.15 * exp(-r * r * 1.15) + 0.16);
     // The glass ends just outside the screen. Its rim fades out, so it never bends into view as a hard edge.
     vec2 toRim = min(p + 0.45, vec2(1.45, uAspect + 0.45) - p);
     vColor *= smoothstep(0.0, 0.3, min(toRim.x, toRim.y));
