@@ -13,7 +13,7 @@ put .
 adb shell pm disable-user com.google.android.apps.nexuslauncher; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
 timeout 20 adb logcat -G 16M; timeout 20 adb logcat -c; sleep 8
 (adb logcat -s GLASS:I SHOT:I LightRenderer:W AndroidRuntime:E > /tmp/live.log 2>&1 &)
-(for i in $(seq 1 60); do sleep 30; a=$(stat -c %Y /tmp/live.log); [ $(( $(date +%s) - a )) -gt 100 ] && { P=$(timeout 10 adb shell pidof com.shyan.dreamin); echo "## SILENT, pid $P"; timeout 20 adb shell top -b -n 1 | head -14 | sed 's/^/## /'; timeout 40 adb shell su root debuggerd -b $P | grep -A14 -E '"(yan.dreamin|main|DreaminLight|RenderThread|Instr.*)"' | head -70 | sed 's/^/## /'; timeout 20 adb shell am force-stop com.shyan.dreamin; break; }; done) &
+(for i in $(seq 1 60); do sleep 30; a=$(stat -c %Y /tmp/live.log); [ $(( $(date +%s) - a )) -gt 400 ] && { P=$(timeout 10 adb shell pidof com.shyan.dreamin); echo "## SILENT, pid $P"; timeout 20 adb shell top -b -n 1 | head -14 | sed 's/^/## /'; timeout 40 adb shell su root debuggerd -b $P | grep -A14 -E '"(.*yan.dreamin|main|DreaminLight|RenderThread|Instr.*)"' | head -70 | sed 's/^/## /'; timeout 20 adb shell am force-stop com.shyan.dreamin; break; }; done) &
 t() { timeout -k 5 ${2:-900} adb shell am instrument --no-hidden-api-checks -w $3 -e class com.shyan.dreamin.$1 com.shyan.dreamin.test/androidx.test.runner.AndroidJUnitRunner | sed 's/^/## /'; }
 case $W in
   speed) for n in 1 2 3; do put base; t BarSpeed#speed 200 "-e label before"; put .; t BarSpeed#speed 200 "-e label after"; done;;

@@ -123,6 +123,18 @@ class BottomBarRoboTest {
         for (i in 0..15) { frames(1); shot("21_let_go_%02d".format(i)) }
         frames(60); shot("22_next"); assertEquals(1, nexts); assertEquals(0, opened); assertEquals(2, index)
     }
+    @Test fun aboveTheSystemBar() {
+        start()
+        for (dp in listOf(16, 24, 48)) {
+            val px = dp * 5 / 2
+            val insets = androidx.core.view.WindowInsetsCompat.Builder().setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, px)).build()
+            rule.runOnUiThread { fun give(v: android.view.View) { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(v, insets); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) give(v.getChildAt(i)) }; give(rule.activity.window.decorView) }
+            frames(20); shot("50_system_bar_$dp")
+            val root = rule.onRoot().fetchSemanticsNode().boundsInRoot; val pill = rule.onNodeWithText("Vellichudare").fetchSemanticsNode().boundsInRoot
+            println("## system bar $dp dp: song ends ${(root.bottom - pill.bottom) / 2.5f} dp above the edge")
+            assertTrue(root.bottom - pill.bottom >= px)
+        }
+    }
     @Test fun swipeToPrevious() {
         start(); drag(*FloatArray(9) { 10f }); rest(); frames(2); shot("30_held_right"); up(); frames(6); shot("31_let_go"); frames(60); shot("32_previous")
         assertEquals(1, previouses); assertEquals(0, index)
