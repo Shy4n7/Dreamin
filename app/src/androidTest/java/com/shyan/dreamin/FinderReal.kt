@@ -123,7 +123,7 @@ class FinderReal {
         Thread.sleep(1500); activity.finish()
     }
 
-    private fun hold(what: String) { val r = find(what) ?: return log("NOT FOUND $what"); val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(900); touch(MotionEvent.ACTION_UP, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(6000) }
+    private fun hold(what: String) { val r = find(what) ?: run { log("NOT FOUND $what"); return }; val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(900); touch(MotionEvent.ACTION_UP, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(6000) }
     private fun files() = java.io.File(ins.targetContext.filesDir, "downloads").listFiles().orEmpty().filter { it.length() > 0 }.joinToString { "${it.length() / 1000} kB" }
     private fun music() = shell("ls -l /sdcard/Music/Dreamin").lines().count { it.contains("m4a") || it.contains("opus") }
     private fun until(seconds: Int, done: () -> Boolean): Int { val from = SystemClock.uptimeMillis(); while (!done() && SystemClock.uptimeMillis() - from < seconds * 1000L) Thread.sleep(250); return ((SystemClock.uptimeMillis() - from) / 1000).toInt() }
