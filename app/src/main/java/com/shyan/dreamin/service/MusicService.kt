@@ -29,7 +29,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import coil.ImageLoader
+import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.google.common.collect.ImmutableList
@@ -59,7 +59,6 @@ import okhttp3.OkHttpClient
 @UnstableApi
 class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoader {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val imageLoader = ImageLoader(context)
 
     override fun supportsMimeType(mimeType: String): Boolean = true
 
@@ -82,8 +81,10 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
                     .data(uri.toString())
                     .allowHardware(false) // Software bitmap required for RemoteViews/Notification
                     .size(512) // Notification and lock screen art never need the full-size image
+                    .allowRgb565(false)
+                    .memoryCacheKey("notification:$uri") // Its own entry, so it can't replace the full cover
                     .build()
-                val result = (imageLoader.execute(request) as? SuccessResult)?.drawable
+                val result = (Coil.imageLoader(context).execute(request) as? SuccessResult)?.drawable
                 val bitmap = (result as? BitmapDrawable)?.bitmap
                 if (bitmap != null) {
                     future.set(bitmap)
