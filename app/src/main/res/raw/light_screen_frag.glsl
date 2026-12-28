@@ -27,7 +27,7 @@ const float BEHIND_SONGS = 0.38;
 const float AT_THE_BAR = 0.90;
 
 const float BEHIND_HEADER = 0.56;
-const float BEHIND_NAME = 0.55; // how much of that is left right behind the name and the greeting
+const float BEHIND_NAME = 0.42; // how much of that is left right behind the name and the greeting
 
 // The lower edge of one of the three waves behind the header. They move with the same slow drift as the glass.
 float waveEdge(float x, float height, float phase, float swing) {
