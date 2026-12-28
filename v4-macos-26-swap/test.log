@@ -54,3 +54,13 @@ MISSING Not Now
     t =    19.43s Open com.apple.mobilesafari with URL http://localhost:8123/
     t =    19.44s     Launch com.apple.mobilesafari
     t =    19.49s         Wait for accessibility to load
+    t =    79.55s             Capturing diagnostic spindump
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:39: error: -[Tests.WebAppTests testWebApp] : Application 'com.apple.mobilesafari' has not loaded accessibility
+    t =    81.67s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' failed (92.918 seconds).
+Test Suite 'WebAppTests' failed at 2026-12-28 23:22:00.699.
+	 Executed 1 test, with 1 failure (0 unexpected) in 92.918 (92.929) seconds
+Test Suite 'Tests.xctest' failed at 2026-12-28 23:22:00.702.
+	 Executed 1 test, with 1 failure (0 unexpected) in 92.918 (92.932) seconds
+Test Suite 'All tests' failed at 2026-12-28 23:22:00.703.
+	 Executed 1 test, with 1 failure (0 unexpected) in 92.918 (92.936) seconds
