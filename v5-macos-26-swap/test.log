@@ -14,3 +14,7 @@ Test Suite 'Tests.xctest' started at 2026-12-28 23:29:20.218.
 Test Suite 'WebAppTests' started at 2026-12-28 23:29:20.219.
 Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 1 of 3).
     t =     0.00s Start Test at 2026-12-28 23:29:20.223
+    t =     4.40s Set Up
+MARK test-started
+    t =     9.60s Open com.apple.mobilesafari
+    t =     9.61s     Launch com.apple.mobilesafari
