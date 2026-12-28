@@ -31,6 +31,8 @@ class UserPreferencesDataStore(private val context: Context) {
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val RECENT_SEARCHES_KEY = stringPreferencesKey("recent_searches")
         private const val MAX_RECENT_SEARCHES = 8
+        private val FIRST_OPENING_DONE_KEY = booleanPreferencesKey("first_opening_done")
+        private val LINK_TO_BRING_KEY = stringPreferencesKey("link_to_bring")
         private val HOME_LAYOUT_KEY = stringPreferencesKey("home_layout")
         private val LIGHT_BACKGROUND_KEY = booleanPreferencesKey("light_background")
         private val LAST_SONG_ID_KEY = stringPreferencesKey("last_song_id")
@@ -67,6 +69,19 @@ class UserPreferencesDataStore(private val context: Context) {
     /** Remembers the choice made in the Now Playing menu. */
     suspend fun saveLightBackground(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[LIGHT_BACKGROUND_KEY] = enabled }
+    }
+
+    suspend fun isFirstOpeningDone(): Boolean = context.dataStore.data.first()[FIRST_OPENING_DONE_KEY] ?: false
+
+    suspend fun saveFirstOpeningDone() {
+        context.dataStore.edit { prefs -> prefs[FIRST_OPENING_DONE_KEY] = true }
+    }
+
+    /** The link pasted on the first opening, until its playlist is there. */
+    suspend fun linkToBring(): String? = context.dataStore.data.first()[LINK_TO_BRING_KEY]
+
+    suspend fun saveLinkToBring(link: String?) {
+        context.dataStore.edit { prefs -> if (link == null) prefs.remove(LINK_TO_BRING_KEY) else prefs[LINK_TO_BRING_KEY] = link }
     }
 
     /** The order of Home's parts, and which are hidden. */
