@@ -183,7 +183,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     init {
-        // Fire-and-forget warmup so the server is ready before onboarding completes
+        // Fire-and-forget warmup so the server is awake before the first search
         viewModelScope.launch(Dispatchers.IO) { runCatching { api.health() } }
         // Full-file prefetch was removed; drop files an older build left behind.
         viewModelScope.launch(Dispatchers.IO) { downloadRepo.purgePrefetchCache() }
@@ -258,10 +258,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { userPrefs.saveLightBackground(enabled) }
     }
 
+    /** Saves the name for Home's greeting. An empty one takes it away. */
     fun saveUserName(name: String) {
         val trimmed = name.trim()
         viewModelScope.launch {
             userPrefs.saveUserName(trimmed)
+            if (trimmed.isEmpty()) return@launch
             runCatching {
                 val deviceId = android.provider.Settings.Secure.getString(
                     getApplication<android.app.Application>().contentResolver,

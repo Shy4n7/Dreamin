@@ -310,13 +310,17 @@ fun HomeScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.weight(1f)) {
                             Text(
-                                "$timeOfDay, $userName",
+                                greeting(timeOfDay, userName),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant,
                                 maxLines = if (updateVersion != null) 1 else Int.MAX_VALUE,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .combinedClickable(onClick = {}, onLongClick = { showEditNameDialog = true })
+                                    .combinedClickable(
+                                        onClick = {},
+                                        onLongClickLabel = if (userName.isBlank()) "Add your name" else "Change your name",
+                                        onLongClick = { showEditNameDialog = true }
+                                    )
                             )
                         }
                         // Higher than the greeting, which must not move when this turns up.
@@ -525,7 +529,7 @@ fun HomeScreen(
 
     if (showEditNameDialog) {
         EditNameDialog(
-            currentName = userName ?: "",
+            currentName = userName,
             onDismiss = { showEditNameDialog = false },
             onSave = { newName ->
                 onEditName(newName)
@@ -534,6 +538,10 @@ fun HomeScreen(
         )
     }
 }
+
+/** "Good evening, Maya", or just "Good evening" for someone who gave no name. */
+internal fun greeting(timeOfDay: String, name: String): String =
+    if (name.isBlank()) timeOfDay else "$timeOfDay, ${name.trim()}"
 
 @Composable
 fun DreaminSearchBar(
@@ -2068,7 +2076,7 @@ fun HomeHeader(
 
         // Greeting (clean text without emojis, long click to edit name)
         Text(
-            "$timeOfDay, $userName",
+            greeting(timeOfDay, userName),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
             modifier = Modifier
