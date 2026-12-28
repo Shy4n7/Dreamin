@@ -41,11 +41,10 @@ class LightFrame(
     val time: Float,
     val softness: Float,
     val dim: Float,
-    val tilt: Float,
-    val cover: Bitmap,
+    val coverFrom: Bitmap,
+    val coverTo: Bitmap,
+    val coverMix: Float,
     val glass: FloatArray,
-    /** Goes from 0 to 1 while this song's light takes over from the last one. */
-    val arrival: Float,
     val background: FloatArray,
     val dominant: FloatArray,
     val secondary: FloatArray,
@@ -54,13 +53,7 @@ class LightFrame(
     val coverSize: Float,
     val headerY: Float,
     val textY: Float
-) {
-    fun isSameSong(other: LightFrame): Boolean = cover === other.cover && glass === other.glass
-
-    /** True when only the last step, which puts the light on screen, can look different. */
-    fun hasSameRays(other: LightFrame): Boolean = isSameSong(other) && time == other.time &&
-        coverX == other.coverX && coverY == other.coverY && coverSize == other.coverSize
-}
+)
 
 /**
  * Draws the light behind Now Playing on its own thread: a sheet of rays bends through a moving glass
@@ -109,27 +102,18 @@ class LightRenderer(
     private var bentVao = 0
     private var bentBuffer = 0
     private var quadVao = 0
-    private val coverTexture = IntArray(1)
-    private var uploadedCover: Bitmap? = null
+    private val coverTextures = IntArray(2)
+    private val uploadedCovers = arrayOfNulls<Bitmap>(2)
     private var lightFormat = GLES30.GL_RGBA16F
     private var lightWidth = 0
     private var lightHeight = 0
-
-    /** The light being drawn, at [current], and the last song's light, which it replaces. */
-    private val lightTextures = IntArray(2)
-    private val lightFramebuffers = IntArray(2)
-    private var current = 0
+    private val lightTexture = IntArray(1)
+    private val lightFramebuffer = IntArray(1)
     private var averagedFrames = 0
     private var stillFrames = 0
     private var frameNumber = 0
     private var lastStartMs = 0L
     private var lastFrame: LightFrame? = null
-    private var isTilting = false
-    private var lastTiltMs = 0L
-
-    @Volatile
-    private var drawnTilt = 0f
-    private val tiltScheduled = AtomicBoolean(false)
 
     private val drawTask = object : Runnable {
         override fun run() {
@@ -146,26 +130,10 @@ class LightRenderer(
 
     private val settleTask = Runnable { guarded { draw() } }
 
-    /** Moves the light that is already there, while the next one still has to wait. */
-    private val tiltTask = Runnable {
-        tiltScheduled.set(false)
-        val frame = latest
-        val drawn = lastFrame
-        if (frame != null && drawn != null && averagedFrames > 0 && frame.isSameSong(drawn) &&
-            frame.tilt != drawnTilt && pace.waitMs(SystemClock.uptimeMillis()) > 0L
-        ) {
-            guarded { if (surface != EGL14.EGL_NO_SURFACE) show(frame) }
-        }
-    }
-
-    /**
-     * Shows [frame] as soon as possible. Frames that arrive faster than they can be drawn are skipped,
-     * but a swipe is followed in every frame: that only takes the last, cheap step.
-     */
+    /** Shows [frame] as soon as possible. Frames that arrive faster than they can be drawn are skipped. */
     fun submit(frame: LightFrame) {
         latest = frame
         scheduleDraw()
-        if (frame.tilt != drawnTilt && tiltScheduled.compareAndSet(false, true)) handler.post(tiltTask)
     }
 
     /** Starts drawing into [texture]. */
@@ -254,7 +222,7 @@ class LightRenderer(
         rayProgram = buildProgram("ray", shaders.rayVert, shaders.rayFrag)
         screenProgram = buildProgram("screen", shaders.screenVert, shaders.screenFrag)
         createMeshes()
-        createCoverTexture()
+        createCoverTextures()
         val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
         val floatBuffers = "GL_EXT_color_buffer_float" in extensions || "GL_EXT_color_buffer_half_float" in extensions
         lightFormat = if (floatBuffers) GLES30.GL_RGBA16F else GLES30.GL_RGBA8
@@ -274,9 +242,9 @@ class LightRenderer(
         context = EGL14.EGL_NO_CONTEXT
         surface = EGL14.EGL_NO_SURFACE
         uniforms.clear()
-        uploadedCover = null
-        lightTextures.fill(0)
-        lightFramebuffers.fill(0)
+        uploadedCovers.fill(null)
+        lightTexture[0] = 0
+        lightFramebuffer[0] = 0
     }
 
     /** [captured] names the vertex outputs to write to a buffer, for a program that only does that. */
@@ -365,10 +333,12 @@ class LightRenderer(
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
     }
 
-    private fun createCoverTexture() {
-        GLES30.glGenTextures(1, coverTexture, 0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverTexture[0])
-        smoothTexture()
+    private fun createCoverTextures() {
+        GLES30.glGenTextures(2, coverTextures, 0)
+        for (texture in coverTextures) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            smoothTexture()
+        }
     }
 
     private fun smoothTexture() {
@@ -387,8 +357,8 @@ class LightRenderer(
     }
 
     private fun tryCreateLightBuffer(): Boolean {
-        GLES30.glDeleteTextures(2, lightTextures, 0)
-        GLES30.glDeleteFramebuffers(2, lightFramebuffers, 0)
+        GLES30.glDeleteTextures(1, lightTexture, 0)
+        GLES30.glDeleteFramebuffers(1, lightFramebuffer, 0)
         while (GLES30.glGetError() != GLES30.GL_NO_ERROR) Unit
 
         averagedFrames = 0
@@ -396,35 +366,28 @@ class LightRenderer(
         lightWidth = max(1, (width * LIGHT_SCALE).roundToInt())
         lightHeight = max(1, (height * LIGHT_SCALE).roundToInt())
 
-        GLES30.glGenTextures(2, lightTextures, 0)
-        GLES30.glGenFramebuffers(2, lightFramebuffers, 0)
+        GLES30.glGenTextures(1, lightTexture, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTexture[0])
         val levels = log2(max(lightWidth, lightHeight).toFloat()).toInt() + 1
-        var isComplete = true
-        for (i in 0..1) {
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTextures[i])
-            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, levels, lightFormat, lightWidth, lightHeight)
-            smoothTexture()
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffers[i])
-            GLES30.glFramebufferTexture2D(
-                GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, lightTextures[i], 0
-            )
-            isComplete = isComplete &&
-                GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
-            // Starts black: the song can be changing while the old light has nothing to show yet.
-            GLES30.glClearColor(0f, 0f, 0f, 1f)
-            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
-        }
-        return isComplete && GLES30.glGetError() == GLES30.GL_NO_ERROR
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, levels, lightFormat, lightWidth, lightHeight)
+        smoothTexture()
+
+        GLES30.glGenFramebuffers(1, lightFramebuffer, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, lightTexture[0], 0
+        )
+        return GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE &&
+            GLES30.glGetError() == GLES30.GL_NO_ERROR
     }
 
-    private fun uploadCover(bitmap: Bitmap) {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverTexture[0])
-        if (uploadedCover === bitmap) return
+    private fun uploadCover(slot: Int, bitmap: Bitmap) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1 + slot)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, coverTextures[slot])
+        if (uploadedCovers[slot] === bitmap) return
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
-        uploadedCover = bitmap
+        uploadedCovers[slot] = bitmap
     }
 
     private fun draw() {
@@ -432,15 +395,23 @@ class LightRenderer(
         if (surface == EGL14.EGL_NO_SURFACE || width <= 0 || height <= 0) return
         handler.removeCallbacks(settleTask)
         val startMs = SystemClock.uptimeMillis()
-        lastFrame?.let { if (averagedFrames > 0 && !frame.isSameSong(it)) startNewLight() }
-        uploadCover(frame.cover)
+        uploadCover(0, frame.coverFrom)
+        uploadCover(1, frame.coverTo)
         bendRays(frame)
-        isTilting = frame.tilt != drawnTilt || startMs - lastTiltMs < TILT_SETTLED_MS
         drawRays(shareOf(frame, startMs))
-        val isShown = show(frame) {
-            pace.frameDrawn(startMs, SystemClock.uptimeMillis(), leavesRoom = isTilting)
+        drawScreen(frame)
+        val isFinished = waitForGpu()
+        pace.frameDrawn(startMs, SystemClock.uptimeMillis())
+        if (!isFinished) {
+            scheduleDraw()
+            return
         }
-        if (!isShown) return
+        if (!EGL14.eglSwapBuffers(display, surface)) {
+            val error = EGL14.eglGetError()
+            // The view can take its surface away at any moment; only a lost context is a real failure.
+            check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
+            return
+        }
         if (!announcedFirstFrame) {
             val error = GLES30.glGetError()
             check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }
@@ -452,36 +423,6 @@ class LightRenderer(
         }
     }
 
-    /** Puts the light on screen. Returns false when it could not be shown now. */
-    private inline fun show(frame: LightFrame, onDrawn: () -> Unit = {}): Boolean {
-        drawScreen(frame)
-        val isFinished = waitForGpu()
-        onDrawn()
-        if (!isFinished) {
-            scheduleDraw()
-            return false
-        }
-        if (!EGL14.eglSwapBuffers(display, surface)) {
-            val error = EGL14.eglGetError()
-            // The view can take its surface away at any moment; only a lost context is a real failure.
-            check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
-            return false
-        }
-        if (frame.tilt != drawnTilt) lastTiltMs = SystemClock.uptimeMillis()
-        drawnTilt = frame.tilt
-        return true
-    }
-
-    /**
-     * Keeps the light on screen as the old one and starts an empty one for the next song, so the old one
-     * can melt away while the new one forms. Turning one glass into the other instead would sweep the
-     * light through many shapes that belong to neither song.
-     */
-    private fun startNewLight() {
-        current = 1 - current
-        averagedFrames = 0
-    }
-
     /**
      * How much [frame] counts in the running average. While the light moves, the average covers about
      * a tenth of a second, so it stays smooth without smearing. Once the same frame repeats, every
@@ -489,10 +430,9 @@ class LightRenderer(
      */
     private fun shareOf(frame: LightFrame, startMs: Long): Float {
         val previous = lastFrame
-        stillFrames = if (previous != null && frame.hasSameRays(previous)) stillFrames + 1 else 0
+        stillFrames = if (frame === previous) stillFrames + 1 else 0
         val moving = when {
             stillFrames > 0 -> MAX_AVERAGE
-            isTilting -> TILT_AVERAGE
             else -> (AVERAGE_MS / (startMs - lastStartMs).coerceAtLeast(1L)).toInt().coerceIn(MIN_AVERAGE, MAX_AVERAGE)
         }
         lastFrame = frame
@@ -527,7 +467,9 @@ class LightRenderer(
         GLES30.glUniform2f(uniform("bend.uCoverCenter"), frame.coverX, frame.coverY)
         GLES30.glUniform1f(uniform("bend.uCoverSize"), frame.coverSize)
         GLES30.glUniform4fv(uniform("bend.uGlass"), 1, frame.glass, 0)
-        GLES30.glUniform1i(uniform("bend.uCover"), 1)
+        GLES30.glUniform1i(uniform("bend.uCoverA"), 1)
+        GLES30.glUniform1i(uniform("bend.uCoverB"), 2)
+        GLES30.glUniform1f(uniform("bend.uCoverMix"), frame.coverMix)
         GLES30.glBindVertexArray(gridVao)
         // A buffer cannot be read as vertices and written to at once, so nothing else may hold it.
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
@@ -541,7 +483,7 @@ class LightRenderer(
     }
 
     private fun drawRays(share: Float) {
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffers[current])
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
         GLES30.glViewport(0, 0, lightWidth, lightHeight)
         GLES30.glEnable(GLES30.GL_BLEND)
         if (share >= 1f) {
@@ -576,25 +518,18 @@ class LightRenderer(
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTextures[current])
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTexture[0])
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
     private fun drawScreen(frame: LightFrame) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTextures[1 - current])
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lightTextures[current])
         GLES30.glUseProgram(screenProgram)
         GLES30.glUniform1i(uniform("screen.uLight"), 0)
-        GLES30.glUniform1i(uniform("screen.uOldLight"), 2)
-        GLES30.glUniform1f(uniform("screen.uArrival"), frame.arrival)
         GLES30.glUniform2f(uniform("screen.uTexel"), 1f / lightWidth, 1f / lightHeight)
         GLES30.glUniform1f(uniform("screen.uSoftness"), frame.softness)
         GLES30.glUniform1f(uniform("screen.uDim"), frame.dim)
-        GLES30.glUniform1f(uniform("screen.uTilt"), frame.tilt)
         GLES30.glUniform1f(uniform("screen.uAspect"), height.toFloat() / width)
         GLES30.glUniform3fv(uniform("screen.uBackground"), 1, frame.background, 0)
         GLES30.glUniform3fv(uniform("screen.uDominant"), 1, frame.dominant, 0)
@@ -615,8 +550,6 @@ class LightRenderer(
         const val AVERAGE_MS = 100L
         const val MIN_AVERAGE = 2
         const val MAX_AVERAGE = 6
-        const val TILT_AVERAGE = 4
-        const val TILT_SETTLED_MS = 60L
         const val NUDGES = 16
         const val SETTLE_FRAMES = 16
         const val SETTLE_DELAY_MS = 50L
@@ -660,10 +593,9 @@ internal class LightPace {
     @Volatile
     private var nextStartMs = 0L
 
-    /** With [leavesRoom] the next frame waits longer, because a swipe is being followed in between. */
-    fun frameDrawn(startMs: Long, endMs: Long, leavesRoom: Boolean = false) {
+    fun frameDrawn(startMs: Long, endMs: Long) {
         val rest = ((endMs - startMs) * REST_PER_FRAME).toLong().coerceIn(0L, MAX_REST_MS)
-        nextStartMs = maxOf(startMs + if (leavesRoom) SWIPE_FRAME_MS else MIN_FRAME_MS, endMs + rest)
+        nextStartMs = maxOf(startMs + MIN_FRAME_MS, endMs + rest)
     }
 
     /** How long to wait from [nowMs] before starting the next frame. */
@@ -671,7 +603,6 @@ internal class LightPace {
 
     private companion object {
         const val MIN_FRAME_MS = 15L
-        const val SWIPE_FRAME_MS = 40L
         const val REST_PER_FRAME = 1f
         // Still moves after a single very slow frame, such as the first one.
         const val MAX_REST_MS = 100L

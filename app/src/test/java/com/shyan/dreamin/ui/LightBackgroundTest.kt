@@ -1,8 +1,8 @@
 package com.shyan.dreamin.ui
 
+import com.shyan.dreamin.ui.components.LightAnchors
 import com.shyan.dreamin.ui.components.bufferSize
-import com.shyan.dreamin.ui.components.follow
-import com.shyan.dreamin.ui.components.glassForSong
+import com.shyan.dreamin.ui.components.glassShape
 import com.shyan.dreamin.ui.components.nudge
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -10,27 +10,32 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
-import kotlin.math.abs
 
 class LightBackgroundTest {
 
     @Test
-    fun aSongAlwaysGetsTheSameGlass() {
-        assertArrayEquals(glassForSong("song-1"), glassForSong("song-1"), 0f)
-    }
-
-    @Test
-    fun differentSongsGetDifferentGlass() {
-        assertFalse(glassForSong("song-1").contentEquals(glassForSong("song-2")))
+    fun aSeedAlwaysGivesTheSameGlass() {
+        assertArrayEquals(glassShape(1), glassShape(1), 0f)
+        assertFalse(glassShape(1).contentEquals(glassShape(2)))
     }
 
     @Test
     fun glassPhasesStayWithinOneTurn() {
-        listOf(null, "", "a", "dQw4w9WgXcQ", "a much longer song id").forEach { id ->
-            val glass = glassForSong(id)
+        listOf(0, 1, -1, 65_535, Int.MAX_VALUE, Int.MIN_VALUE).forEach { seed ->
+            val glass = glassShape(seed)
             assertEquals(4, glass.size)
             assertTrue(glass.all { it >= 0f && it < (2 * PI).toFloat() })
         }
+    }
+
+    @Test
+    fun aTitleThatIsALittleTallerDoesNotMoveTheGlass() {
+        val anchors = LightAnchors()
+        anchors.moveCover(0.5f, 1.1f)
+        anchors.moveCover(0.5f, 1.115f)
+        assertEquals(1.1f, anchors.coverY, 0f)
+        anchors.moveCover(0.5f, 0.8f)
+        assertEquals(0.8f, anchors.coverY, 0f)
     }
 
     @Test
@@ -53,26 +58,5 @@ class LightBackgroundTest {
     fun smallScreensKeepTheirSize() {
         assertEquals(540 to 960, bufferSize(540, 960))
         assertEquals(480 to 800, bufferSize(480, 800))
-    }
-
-    @Test
-    fun theLightFollowsASwipeWithoutJumping() {
-        var shown = 0f
-        var biggestStep = 0f
-        // The finger pulls the cover to one side, and then the next cover comes in from the other.
-        repeat(120) { frame ->
-            val next = follow(shown, if (frame < 40) 1f else -1f, 1f / 120f)
-            biggestStep = maxOf(biggestStep, abs(next - shown))
-            shown = next
-        }
-        assertTrue("moved $biggestStep in one frame", biggestStep < 0.25f)
-        assertEquals(-1f, shown, 0.01f)
-    }
-
-    @Test
-    fun theLightComesToRestExactly() {
-        var shown = 1f
-        repeat(120) { shown = follow(shown, 0f, 1f / 120f) }
-        assertEquals(0f, shown, 0f)
     }
 }
