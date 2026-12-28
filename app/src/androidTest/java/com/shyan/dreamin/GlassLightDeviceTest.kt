@@ -424,7 +424,7 @@ class GlassLightDeviceTest {
         fun touch(action: Int, x: Float, y: Float) {
             val now = android.os.SystemClock.uptimeMillis()
             if (action == 0) downAt = now
-            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true)
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
         }
         touch(0, 309f, 2130f); Thread.sleep(60); touch(1, 309f, 2130f)
         Thread.sleep(9_000)
@@ -432,6 +432,7 @@ class GlassLightDeviceTest {
         var from = 0L
         fun take(name: String) {
             val ms = android.os.SystemClock.uptimeMillis() - from
+            Log.i("GLASS", "picture $name $ms")
             ins.uiAutomation.takeScreenshot()?.let { taken += "${name}_${ms}" to it.copy(Bitmap.Config.ARGB_8888, false) }
         }
         fun drag(dx: Float, dy: Float, steps: Int, name: String) {
