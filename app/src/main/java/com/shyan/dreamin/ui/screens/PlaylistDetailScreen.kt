@@ -165,11 +165,7 @@ fun PlaylistDetailScreen(
     songs: List<Song>,
     currentSong: Song?,
     playbackState: PlaybackState = PlaybackState.Idle,
-    progressFlow: kotlinx.coroutines.flow.StateFlow<PlaybackProgress> = kotlinx.coroutines.flow.MutableStateFlow(PlaybackProgress()),
     onPlayPause: () -> Unit = {},
-    onNext: () -> Unit = {},
-    onPrevious: () -> Unit = {},
-    onExpandNowPlaying: () -> Unit = {},
     downloadedSongIds: Set<String> = emptySet(),
     downloadingSongIds: Set<String> = emptySet(),
     onBack: () -> Unit,
@@ -1360,12 +1356,10 @@ fun PlaylistDetailScreen(
                             }
                         }
 
-                        val effectiveBottom = if (bottomPadding > 0.dp) bottomPadding + 16.dp else (if (currentSong != null) 90.dp else 24.dp)
-                        item { Spacer(modifier = Modifier.height(effectiveBottom)) }
+                        item { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
                     }
                 }
                 if (filteredSongs.size >= 8) {
-                    val fastScrollBottom = if (bottomPadding > 0.dp) bottomPadding + 16.dp else (if (currentSong != null) 96.dp else 24.dp)
                     PlaylistFastScroller(
                         listState = listState,
                         itemCount = filteredSongs.size,
@@ -1374,7 +1368,7 @@ fun PlaylistDetailScreen(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .padding(top = 16.dp, bottom = fastScrollBottom, end = 2.dp)
+                            .padding(top = 16.dp, bottom = bottomPadding + 16.dp, end = 2.dp)
                     )
                 }
             }
@@ -1388,8 +1382,7 @@ fun PlaylistDetailScreen(
             exit = slideOutVertically { it } + fadeOut(tween(DreaminMotion.DurationShort)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (bottomPadding > 0.dp) bottomPadding + 12.dp else (if (currentSong != null) 78.dp else 16.dp), start = 16.dp, end = 16.dp)
+                .padding(bottom = bottomPadding + 8.dp, start = 16.dp, end = 16.dp)
         ) {
             Surface(
                 shape = DreaminShapes.large,
@@ -1530,28 +1523,6 @@ fun PlaylistDetailScreen(
             }
         }
 
-        // MiniPlayer floating inside playlist screen at the bottom
-        AnimatedVisibility(
-            visible = currentSong != null,
-            enter = slideInVertically(DreaminMotion.standard()) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
-            exit = slideOutVertically(DreaminMotion.standard()) { it } + fadeOut(tween(DreaminMotion.DurationShort)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
-        ) {
-            MiniPlayer(
-                song = currentSong,
-                playbackState = playbackState,
-                progressFlow = progressFlow,
-                onPlayPause = onPlayPause,
-                onNext = onNext,
-                onPrevious = onPrevious,
-                onExpand = onExpandNowPlaying,
-                dominantColor = animatedDominant
-            )
-        }
-
         if (selectedSongForPosterPicker != null) {
             com.shyan.dreamin.ui.components.PosterPickerBottomSheet(
                 song = selectedSongForPosterPicker!!,
@@ -1562,13 +1533,12 @@ fun PlaylistDetailScreen(
             )
         }
 
-        // Snackbar anchored above mini player or bottom
+        // Messages show above the bottom bar.
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (currentSong != null) 80.dp else 16.dp)
+                .padding(bottom = bottomPadding)
         ) { data ->
             Snackbar(
                 snackbarData = data,

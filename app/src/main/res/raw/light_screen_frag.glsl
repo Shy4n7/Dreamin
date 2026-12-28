@@ -10,7 +10,7 @@ uniform vec3 uBackground;
 uniform vec3 uDominant;
 uniform vec3 uSecondary;
 uniform vec2 uSource;     // where the light comes from
-uniform float uGrown;     // 0 rising from the mini player on Home, 1 filling Now Playing
+uniform float uGrown;     // 0 rising from the song in the bottom bar on Home, 1 filling Now Playing
 uniform vec2 uRise;       // on Home: the height where the light has faded away, and where it is full
 uniform float uRiseLight; // on Home: 1 while playing, less on pause, 0 without a song
 uniform float uHeaderY;   // bottom of the header
@@ -18,9 +18,9 @@ uniform float uTextY;     // top of the song title
 out vec4 fragColor;
 
 // Behind the songs on Home the light never gets brighter than this, so the small grey text stays easy to
-// read even on the brightest line. Around the mini player there is no such text.
+// read even on the brightest line. Around the bottom bar there is no such text.
 const float BEHIND_SONGS = 0.38;
-const float AT_MINI_PLAYER = 0.90;
+const float AT_THE_BAR = 0.90;
 
 float noise(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -45,7 +45,7 @@ void main() {
     // On Home the light rises from the bottom and is gone before it reaches the header.
     float rise = pow(smoothstep(uRise.x, uRise.y, p.y), 0.7);
     float presence = mix(rise * uRiseLight, 1.0, uGrown);
-    float limit = mix(BEHIND_SONGS, AT_MINI_PLAYER, smoothstep(uRise.y - 0.14, uRise.y + 0.09, p.y));
+    float limit = mix(BEHIND_SONGS, AT_THE_BAR, smoothstep(uRise.y - 0.14, uRise.y + 0.09, p.y));
     float peak = max(light.r, max(light.g, light.b)) + 0.001;
     vec3 onHome = light * pow(peak, -0.25) * limit * rise * uRiseLight;
     light = mix(onHome, light * quiet, uGrown);

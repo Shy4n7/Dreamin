@@ -23,9 +23,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,6 +45,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +58,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -153,6 +154,8 @@ private fun MainAppScaffold(
         currentScreen == Screen.Home && !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
         else -> null
     }
+    // Where the song sits in the bottom bar, in screen widths from the top. The light on Home rises from it.
+    var songY by remember { mutableFloatStateOf(1.9f) }
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
         songId = state.currentSong?.id,
@@ -164,7 +167,8 @@ private fun MainAppScaffold(
         isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
         place = lightPlace,
         isGrown = isNowPlayingOpen,
-        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers
+        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers,
+        songY = { songY }
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
@@ -241,24 +245,10 @@ private fun MainAppScaffold(
                 if (!messagesOnTop) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
             },
             bottomBar = {
-                val footerAura by animateColorAsState(
-                    targetValue = Color(state.dominantColor),
-                    animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-                    label = "footer_aura_color"
-                )
-
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    footerAura.copy(alpha = 0.08f),
-                                    footerAura.copy(alpha = 0.20f)
-                                )
-                            )
-                        )
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.6f))))
                 ) {
                     AnimatedVisibility(
                         visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen,
@@ -276,52 +266,35 @@ private fun MainAppScaffold(
                             }
                         )
                     }
-                    // Expanding as well as sliding lets the content above follow the mini player smoothly
-                    // instead of its bottom padding jumping when the player appears or hides.
-                    AnimatedVisibility(
-                        visible = !isNowPlayingOpen && state.currentSong != null,
-                        enter = slideInVertically(DreaminMotion.standard()) { it } +
-                            expandVertically(DreaminMotion.standard(), expandFrom = androidx.compose.ui.Alignment.Bottom) +
-                            fadeIn(tween(DreaminMotion.DurationMedium)),
-                        exit = slideOutVertically(DreaminMotion.standard()) { it } +
-                            shrinkVertically(DreaminMotion.standard(), shrinkTowards = androidx.compose.ui.Alignment.Bottom) +
-                            fadeOut(tween(DreaminMotion.DurationShort))
-                    ) {
-                        CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalArtworkVisibilityScope provides this) {
-                        MiniPlayer(
-                            song              = state.currentSong,
-                            playbackState     = state.playbackState,
-                            progressFlow      = vm.progressFlow,
-                            onPlayPause       = vm::togglePlayPause,
-                            onNext            = vm::playNext,
-                            onPrevious        = vm::playPrevious,
-                            onExpand          = onOpenNowPlaying,
-                            dominantColor     = Color(state.dominantColor),
-                            hazeState         = hazeState
-                        )
-                        }
-                    }
-                    AnimatedVisibility(
-                        visible = !isRecognizeMusicOpen,
-                        enter = slideInVertically(DreaminMotion.standard()) { it } + fadeIn(tween(DreaminMotion.DurationShort)),
-                        exit = slideOutVertically(DreaminMotion.standard()) { it } + fadeOut(tween(DreaminMotion.DurationShort))
-                    ) {
-                        BottomNavBar(
-                            currentScreen  = currentScreen,
-                            dominantColor  = Color(state.dominantColor),
-                            hazeState      = hazeState,
-                            onScreenChange = { screen ->
-                                if (state.openPlaylistId != null) {
-                                    vm.closePlaylist()
-                                }
-                                if (screen == Screen.Home && state.isSearchActive) {
-                                    keyboard?.hide()
-                                    vm.clearSearch()
-                                }
-                                onScreenChange(screen)
+                    BottomBar(
+                        currentScreen  = currentScreen,
+                        onScreenChange = { screen ->
+                            isRecognizeMusicOpen = false
+                            if (state.openPlaylistId != null) {
+                                vm.closePlaylist()
                             }
-                        )
-                    }
+                            if (screen == Screen.Home && state.isSearchActive) {
+                                keyboard?.hide()
+                                vm.clearSearch()
+                            }
+                            onScreenChange(screen)
+                        },
+                        playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
+                        playbackState  = state.playbackState,
+                        progressFlow   = vm.progressFlow,
+                        skipEvents     = vm.skipEvents,
+                        isSongOpen     = isNowPlayingOpen,
+                        onOpenSong     = onOpenNowPlaying,
+                        onPlayPause    = vm::togglePlayPause,
+                        onNext         = vm::playNext,
+                        onPrevious     = vm::playPrevious,
+                        dominantColor  = Color(state.dominantColor),
+                        hazeState      = hazeState,
+                        onSongPlaced   = { place ->
+                            val screenWidth = place.findRootCoordinates().size.width
+                            if (screenWidth > 0) songY = place.boundsInRoot().center.y / screenWidth
+                        }
+                    )
                 }
             }
         ) { padding ->
@@ -504,11 +477,7 @@ private fun MainAppScaffold(
                             initialArtworkUrl = openPlaylist.coverUrl ?: state.playlistArtworks[openPlaylist.id]?.firstOrNull(),
                             currentSong = state.currentSong,
                             playbackState = state.playbackState,
-                            progressFlow = vm.progressFlow,
                             onPlayPause = vm::togglePlayPause,
-                            onNext = vm::playNext,
-                            onPrevious = vm::playPrevious,
-                            onExpandNowPlaying = onOpenNowPlaying,
                             downloadedSongIds = remember(state.downloads, state.openPlaylistSongs) {
                                 state.openPlaylistSongs.filter(state.downloads::contains).mapTo(HashSet()) { it.id }
                             },
@@ -541,7 +510,7 @@ private fun MainAppScaffold(
                     }
                 }
 
-                // 4. Recognize Music Screen (Slides in smoothly, docked MiniPlayer stays visible below)
+                // 4. Recognize Music Screen (Slides in smoothly, the bottom bar stays visible below)
                 AnimatedVisibility(
                     visibleState = recognizeVisibility,
                     enter = slideInHorizontally(
@@ -558,6 +527,7 @@ private fun MainAppScaffold(
                 ) {
                     RecognizeMusicScreen(
                         state = state,
+                        bottomPadding = padding.calculateBottomPadding(),
                         onPlaySong = { song ->
                             vm.playSong(song)
                             onOpenNowPlaying()

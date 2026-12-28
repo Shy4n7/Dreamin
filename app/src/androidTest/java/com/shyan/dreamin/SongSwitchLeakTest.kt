@@ -35,7 +35,7 @@ class SongSwitchLeakTest {
                     val light = rememberAppLight(
                         isEnabled = true, songId = "song-$song", artworkUrl = null, dominantColor = Color(0xFF6C5CE7),
                         secondaryColor = Color(0xFFE17055), backgroundColor = Color.Black, isMoving = true, place = place,
-                        isGrown = place == LightPlace.NowPlaying, isHomeInView = false
+                        isGrown = place == LightPlace.NowPlaying, isHomeInView = false, songY = { 1.9f }
                     )
                     if (light != null) {
                         LightView(light, LightPlace.Home)

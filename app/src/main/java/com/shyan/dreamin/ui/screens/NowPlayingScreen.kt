@@ -608,7 +608,7 @@ fun NowPlayingScreen(
             }
             SideEffect { light.dim = dimLight }
             // The light keeps its place on the screen while the page slides over it, so it is the same
-            // light that rose from the mini player a moment ago.
+            // light that rose from the bottom bar a moment ago.
             Box(Modifier.fillMaxSize().clipToBounds()) {
                 LightView(light, LightPlace.NowPlaying, Modifier.staysOnScreen { swipeOffsetY.value.coerceAtLeast(0f) })
             }
