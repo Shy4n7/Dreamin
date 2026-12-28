@@ -248,6 +248,7 @@ fun rememberAppLight(
 
     val background = remember(backgroundColor) { backgroundColor.toRgb() }
     fun frameFor(where: LightPlace, grownNow: Float): LightFrame {
+        com.shyan.dreamin.LightCount.waves
         val anchors = light.anchors
         val barY = songY()
         val rise = homeRise(barY, light.headerEnd)

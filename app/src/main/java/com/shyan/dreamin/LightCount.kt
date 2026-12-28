@@ -11,6 +11,6 @@ import java.util.concurrent.atomic.AtomicLong
 object LightCount {
     val drawn = AtomicIntegerArray(2)
     val ms = AtomicLong()
-    var waves by mutableStateOf(false)
+    var waves by mutableStateOf(true)
     fun add(place: LightPlace, took: Long) { drawn.incrementAndGet(place.ordinal); ms.addAndGet(took) }
 }

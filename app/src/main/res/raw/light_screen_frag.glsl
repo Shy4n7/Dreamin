@@ -15,6 +15,7 @@ uniform vec2 uRise;       // on Home: the height where the light has faded away,
 uniform float uRiseLight; // on Home: 1 while playing, less on pause, 0 without a song
 uniform float uHeaderLight;  // on Home: how much light there is behind the header
 uniform float uHeaderEnd;    // on Home: the bottom of the header, where its light is gone
+uniform float uHeaderWaves;  // on Home: 1 holds that light inside three waves, 0 lets it fade out
 uniform float uTime;
 uniform float uHeaderY;   // bottom of the header
 uniform float uTextY;     // top of the song title
@@ -24,9 +25,9 @@ out vec4 fragColor;
 // read even on the brightest line. Around the bottom bar there is no such text.
 const float BEHIND_SONGS = 0.38;
 const float AT_THE_BAR = 0.90;
+
 const float BEHIND_HEADER = 0.56;
-// How much of the light behind the header is left right behind the name and the greeting.
-const float BEHIND_NAME = 0.55;
+const float BEHIND_NAME = 0.55; // how much of that is left right behind the name and the greeting
 
 // The lower edge of one of the three waves behind the header. They move with the same slow drift as the glass.
 float waveEdge(float x, float height, float phase, float swing) {
@@ -34,12 +35,13 @@ float waveEdge(float x, float height, float phase, float swing) {
     return uHeaderEnd * height + swing * (sin(x * 4.4 + t) + 0.35 * sin(x * 8.3 - t * 1.4 + phase));
 }
 
-// How much light the three waves behind the header let through at p, and in y their bright rim.
+// How much light gets through at p, and in y the bright rim of the waves.
 vec2 behindHeader(vec2 p) {
+    float fading = 1.0 - smoothstep(uHeaderEnd * 0.45, uHeaderEnd * 1.12, p.y);
     vec3 below = p.yyy - vec3(waveEdge(p.x, 0.65, 1.4, 0.020), waveEdge(p.x, 0.82, 3.3, 0.024), waveEdge(p.x, 1.0, 0.0, 0.024));
     vec3 inside = 1.0 - smoothstep(-0.002, 0.002, below);
     vec3 rim = exp(-below * below / 0.000010) * vec3(0.42, 0.30, 0.20);
-    return vec2(max(inside.x, max(inside.y * 0.58, inside.z * 0.30)), max(rim.x, max(rim.y, rim.z)));
+    return mix(vec2(fading, 0.0), vec2(max(inside.x, max(inside.y * 0.58, inside.z * 0.30)), max(rim.x, max(rim.y, rim.z))), uHeaderWaves);
 }
 
 float noise(vec2 p) {
@@ -72,7 +74,7 @@ void main() {
     float peak = max(light.r, max(light.g, light.b)) + 0.001;
     vec3 onHome = light * pow(peak, -0.25) * (limit * rise * uRiseLight + BEHIND_HEADER * header.x);
     // The waves keep their shape where little light falls.
-    onHome += uDominant / (max(uDominant.r, max(uDominant.g, uDominant.b)) + 0.05) * (header.y + header.x * 0.10);
+    onHome += uDominant / (max(uDominant.r, max(uDominant.g, uDominant.b)) + 0.05) * (header.y + header.x * uHeaderWaves * 0.10);
     light = mix(onHome, light * quiet, uGrown);
     light *= mix(1.0, 0.30, uDim);
 

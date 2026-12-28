@@ -80,6 +80,33 @@ class BarPictures {
         val long = songs.indices.maxByOrNull { songs[it].displayTitle.length }!!; play(long); shot("h_long_title", 720)
     }
 
+    private fun drag(from: Float, to: Float, lift: Boolean = true): () -> Unit {
+        val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * from, s)
+        for (i in 1..12) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (from + (to - from) * i / 12), s); Thread.sleep(30); run(16) }
+        repeat(6) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * to, s); Thread.sleep(40); run(32) }
+        val up = { touch(MotionEvent.ACTION_UP, w * .5f, h * to, s); run(900) }
+        if (lift) up()
+        return up
+    }
+
+    /** The light behind the header, in the waves (b) and plain (a). */
+    @org.junit.Test
+    fun header() {
+        start(); shot("a_no_song", 720)
+        fun both(name: String, width: Int) { for (waves in listOf(true, false)) { LightCount.waves = waves; run(900); Thread.sleep(700); run(64); Thread.sleep(300); shot("${name}_${if (waves) "waves" else "plain"}", width) }; LightCount.waves = true }
+        play(4); both("b_playing", 1080)
+        ins.runOnMainSync { vm.togglePlayPause() }; run(4500); Thread.sleep(900)
+        both("c_paused", 1080)
+        val still = LightCount.drawn.get(0); run(2000); Thread.sleep(1500); log("light frames in 2 s of pause ${LightCount.drawn.get(0) - still}")
+        ins.runOnMainSync { vm.togglePlayPause() }; run(2500)
+        val held = LightCount.drawn.get(0); val up = drag(.6f, .57f, lift = false); shot("d_folding", 720); up()
+        drag(.7f, .4f); Thread.sleep(500); run(300); shot("e_folded", 720); log("light on Home after the scroll ${LightCount.drawn.get(0) - held}")
+        repeat(3) { drag(.4f, .8f) }; run(900); Thread.sleep(500); shot("f_back_at_top", 720)
+        for (k in listOf(0, 2, 6)) { play(k); both("g_song$k", 720) }
+        runCatching { rule.onAllNodes(hasSetTextAction()).onFirst().performClick(); run(900); Thread.sleep(600); shot("h_search", 720) }.onFailure { log("search: $it") }
+        log("header done")
+    }
+
     @org.junit.Test
     fun pages() {
         start(); play(3)

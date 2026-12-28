@@ -189,12 +189,17 @@ object TestReadout {
 
     fun attach(activity: Activity) {
         if (android.provider.Settings.Global.getInt(activity.contentResolver, "dreamin_quiet", 0) == 1) return
-        val text = TextView(activity).apply {
-            textSize = 10f
+        fun pill(words: String) = TextView(activity).apply {
+            text = words
+            textSize = 11f
             setTextColor(Color.WHITE)
-            setBackgroundColor(0xB0000000.toInt())
-            setPadding(16, 8, 16, 8)
+            setBackgroundColor(0xC0202028.toInt())
+            setPadding(24, 14, 24, 14)
         }
+        val text = pill("TEST: copy numbers")
+        fun styleName() = if (LightCount.waves) "Top light: in the waves (tap: plain)" else "Top light: plain (tap: in the waves)"
+        val style = pill(styleName())
+        style.setOnClickListener { LightCount.waves = !LightCount.waves; style.text = styleName() }
         val thread = HandlerThread("test-readout").apply { start() }
         activity.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ ->
             fun ms(id: Int) = m.getMetric(id) / 1_000_000f
@@ -227,7 +232,7 @@ object TestReadout {
                     total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
                 }
                 val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
-                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "BOTTOM BAR TEST | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "HEADER LIGHT TEST | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"} on $place, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
                     "$memoryLine\n${screen(activity)}\n" +
@@ -238,7 +243,7 @@ object TestReadout {
                     if (speed.size > 40) speed.removeAt(0)
                 }
                 worker.post { memoryLine = memory() }
-                text.text = "$numbers\n(tap to copy everything)"
+                style.visibility = if (place == "Home") android.view.View.VISIBLE else android.view.View.GONE
                 Log.i("READOUT", numbers)
                 main.postDelayed(this, every * 1000L)
             }
@@ -249,9 +254,10 @@ object TestReadout {
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }
-        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP)
-        params.topMargin = (84 * activity.resources.displayMetrics.density).toInt()
-        activity.addContentView(text, params)
+        val row = android.widget.LinearLayout(activity).apply { addView(style); addView(text, android.widget.LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 16 }) }
+        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        params.topMargin = (212 * activity.resources.displayMetrics.density).toInt()
+        activity.addContentView(row, params)
         main.postDelayed(tick, every * 1000L)
     }
 }

@@ -656,6 +656,7 @@ class LightRenderer(
         GLES30.glUniform1f(uniform("screen.uRiseLight"), frame.riseLight)
         GLES30.glUniform1f(uniform("screen.uHeaderLight"), frame.headerLight)
         GLES30.glUniform1f(uniform("screen.uHeaderEnd"), frame.headerEnd)
+        GLES30.glUniform1f(uniform("screen.uHeaderWaves"), if (com.shyan.dreamin.LightCount.waves) 1f else 0f)
         GLES30.glUniform1f(uniform("screen.uTime"), frame.time)
         GLES30.glUniform1f(uniform("screen.uHeaderY"), frame.headerY)
         GLES30.glUniform1f(uniform("screen.uTextY"), frame.textY)
