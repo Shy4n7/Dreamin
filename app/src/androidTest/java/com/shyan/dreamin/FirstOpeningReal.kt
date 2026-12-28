@@ -51,12 +51,12 @@ class FirstOpeningReal {
         val vm = open(); val t = System.currentTimeMillis(); assertTrue("goes on by itself", has(By.text("Go to Home while it works"), 30_000)); shot("t1_again"); tap(By.text("Go to Home while it works")); shot("t2_home_meanwhile", 720); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow")))
         while (playlists().isEmpty()) { check(System.currentTimeMillis() - t < 400_000) { "too slow" }; Thread.sleep(500) }
         Thread.sleep(1500); shot("t3_here", 720); log("there after ${System.currentTimeMillis() - t} ms: ${playlists()}"); Thread.sleep(6000); assertEquals(1, playlists().size); shot("t4_home", 720); assertTrue(vm.uiState.value.bringing is SpotifyImportState.Idle); assertTrue(vm.uiState.value.spotifyImportState is SpotifyImportState.Idle)
-        tap(By.desc("Library")); Thread.sleep(2500); shot("t5_library"); log("offered again: ${vm.uiState.value.detectedSpotifyClipboardUrl}")
+        tap(By.desc("Library")); Thread.sleep(2500); shot("t5_library"); log("offered again: ${vm.uiState.value.detectedSpotifyClipboardUrl}"); assertNull(vm.uiState.value.detectedSpotifyClipboardUrl)
     }
     @Test fun e_onlyOnce() { open(); assertTrue(has(By.text("DREAMIN"))); Thread.sleep(8000); assertEquals(1, playlists().size); log("still ${playlists()}") }
     /** Waits on the page until the playlist is there. */
     @Test fun f_stay() {
-        val vm = open(); assertTrue(has(By.text("Bring your music"))); copy(SHORT); val t = System.currentTimeMillis(); tap(By.text("Paste it"))
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); copy(LONG); val t = System.currentTimeMillis(); tap(By.text("Paste it"))
         while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 300_000 && vm.uiState.value.bringProblem == null) { "${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
         Thread.sleep(1500); shot("u1_done", 720); log("done after ${System.currentTimeMillis() - t} ms: ${playlists()}"); tap(By.text("Go to Home")); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); Thread.sleep(3000); shot("u2_home", 720)
     }
