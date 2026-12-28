@@ -615,3 +615,12 @@ MARK shot-app
     t =   240.32s         Waiting 15.0s for Any (First Match) to exist
     t =   241.33s             Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
     t =   241.34s                 Checking existence of `Any (First Match)`
+    t =   247.95s         Find the Any (First Match)
+    t =   248.05s         Tap "Play swap" Button
+    t =   248.05s             Wait for com.apple.webapp to idle
+    t =   248.05s             Find the "Play swap" Button
+    t =   248.11s             Check for interrupting elements affecting "Play swap" Button
+    t =   248.27s             Synthesize event
+    t =   248.60s             Wait for com.apple.webapp to idle
+MARK lock-swap
+    t =   254.93s         Pressing lock button
