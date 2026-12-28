@@ -223,6 +223,22 @@ class FinderReal {
         val b = allAt("Play").filter { it.top > h * .88f }.firstOrNull(); log("play button $b"); if (b != null) tapAt(b.exactCenterX(), b.exactCenterY(), 9000); log("after Play in the bar: ${now()}, at ${vm.progressFlow.value.currentPositionMs}, now playing open ${bar("the playlist, playing")}"); shot("u3_playing", 540)
         activity.finish()
     }
+    private fun saved(id: Long) = runBlocking { com.shyan.dreamin.data.local.PlaylistRepository(AppDatabase.getInstance(ins.targetContext).playlistDao()).getSongs(id) }.take(5).joinToString { it.id }
+    private fun shown() = vm.uiState.value.openPlaylistSongs.take(5).joinToString { it.id }
+    /** Drags the first song down three times: as it is, with a cover arriving halfway, and at once again. */
+    @org.junit.Test
+    fun dragging() {
+        val s = seed(); val pill = vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id
+        ins.runOnMainSync { vm.openPlaylist(pill) }; Thread.sleep(3500); tap("Edit playlist", 1800)
+        repeat(3) { n ->
+            val was = shown(); val r = allAt("Reorder").minByOrNull { it.top } ?: run { log("NOT FOUND a handle"); return@repeat }
+            val d = SystemClock.uptimeMillis(); val x = r.exactCenterX(); var y = r.exactCenterY(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(500)
+            for (i in 1..20) { y += h * .0105f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(40); if (n == 1 && i == 14) { ins.runOnMainSync { vm.updateSongArtworkAcrossApp(s[5].id, s[0].artworkUrl + "?n") }; Thread.sleep(1500) } }
+            Thread.sleep(400); val held = shown(); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(if (n == 0) 3000 else 1200)
+            log("DRAG $n: $was | held $held | dropped ${shown()} | saved ${saved(pill)} | kept ${held != was && held == shown() && held == saved(pill)}")
+        }
+        shot("v1_dragged", 540); activity.finish()
+    }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 
     private fun measure(label: String, act: () -> Unit) {
