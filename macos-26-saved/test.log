@@ -563,3 +563,96 @@ MARK test-started
     t =     1.44s     Launch com.apple.mobilesafari
     t =     3.80s         Setting up automation session
     t =     3.98s         Wait for com.apple.mobilesafari to idle
+    t =    11.67s Waiting 1.0s for Any (First Match) to exist
+    t =    12.68s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    12.68s         Checking existence of `Any (First Match)`
+    t =    12.98s         Capturing element debug description
+    t =    12.99s     Checking existence of `Any (First Match)`
+    t =    21.56s Ignoring failure to get hierarchy for remote element in process 8407 (Error getting main window kAXErrorServerNotFound)
+    t =    21.71s Collecting debug information to assist test failure triage
+    t =    21.71s     Requesting snapshot of accessibility hierarchy for app with pid 8370
+MISSING Continue
+    t =    22.21s Waiting 1.0s for Any (First Match) to exist
+    t =    23.21s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.21s         Checking existence of `Any (First Match)`
+    t =    23.33s         Capturing element debug description
+    t =    23.34s     Checking existence of `Any (First Match)`
+    t =    23.49s Collecting debug information to assist test failure triage
+    t =    23.50s     Requesting snapshot of accessibility hierarchy for app with pid 8370
+MISSING Not Now
+    t =    23.62s Waiting 1.0s for Any (First Match) to exist
+    t =    24.63s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    24.63s         Checking existence of `Any (First Match)`
+    t =    24.88s         Capturing element debug description
+    t =    24.89s     Checking existence of `Any (First Match)`
+    t =    24.99s Find the Any (First Match)
+    t =    25.15s Tap "close" Button
+    t =    25.15s     Wait for com.apple.mobilesafari to idle
+    t =    25.15s     Find the "close" Button
+    t =    25.22s     Check for interrupting elements affecting "close" Button
+    t =    25.35s     Synthesize event
+    t =    25.94s     Wait for com.apple.mobilesafari to idle
+    t =    26.22s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    26.22s     Launch com.apple.mobilesafari
+    t =    26.30s         Setting up automation session
+    t =    26.30s         Wait for com.apple.mobilesafari to idle
+MARK shot-safari
+    t =    38.02s Checking existence of `"ShareButton" Button`
+    t =    39.03s Checking existence of `"Share" Button`
+    t =    39.44s Waiting 2.0s for Any (First Match) to exist
+    t =    40.47s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    40.48s         Checking existence of `Any (First Match)`
+    t =    40.64s Find the Any (First Match)
+    t =    41.41s Tap "MoreMenuButton" Button
+    t =    41.51s     Wait for com.apple.mobilesafari to idle
+    t =    41.55s     Find the "MoreMenuButton" Button
+    t =    41.66s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    42.07s     Synthesize event
+    t =    42.57s     Wait for com.apple.mobilesafari to idle
+    t =    45.89s Waiting 3.0s for Any (First Match) to exist
+    t =    46.99s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    47.00s         Checking existence of `Any (First Match)`
+    t =    47.05s Find the Any (First Match)
+    t =    47.22s Tap "ShareButton" Button
+    t =    47.22s     Wait for com.apple.mobilesafari to idle
+    t =    47.23s     Find the "ShareButton" Button
+    t =    47.32s     Check for interrupting elements affecting "ShareButton" Button
+    t =    47.44s     Synthesize event
+    t =    47.84s     Wait for com.apple.mobilesafari to idle
+    t =    52.67s Checking existence of `Any (First Match)`
+    t =    53.17s Checking existence of `"View More" Button`
+    t =    53.48s Swipe up Application 'com.apple.mobilesafari'
+    t =    53.48s     Wait for com.apple.mobilesafari to idle
+    t =    53.49s     Find the Application 'com.apple.mobilesafari'
+    t =    53.72s     Check for interrupting elements affecting "Safari" Application
+    t =    53.94s     Synthesize event
+    t =    54.40s     Wait for com.apple.mobilesafari to idle
+    t =    55.40s Checking existence of `Any (First Match)`
+    t =    55.95s Find the Any (First Match)
+    t =    56.33s Checking existence of `"actionGroupCell" Cell`
+    t =    56.94s Find the "actionGroupCell" Cell
+    t =    57.93s Checking existence of `"actionGroupCell" Cell`
+    t =    58.49s Find the "actionGroupCell" Cell
+    t =    58.86s Checking existence of `"actionGroupCell" Cell`
+    t =    59.24s Find the "actionGroupCell" Cell
+    t =    59.75s Checking existence of `"actionGroupCell" Cell`
+    t =    60.04s Find the "actionGroupCell" Cell
+    t =    60.61s Checking existence of `"actionGroupCell" Cell`
+    t =    60.97s Tap "actionGroupCell" Cell
+    t =    60.97s     Wait for com.apple.mobilesafari to idle
+    t =    61.00s     Find the "actionGroupCell" Cell
+    t =    61.44s     Check for interrupting elements affecting "actionGroupCell" Cell
+    t =    61.80s     Synthesize event
+    t =    62.33s     Wait for com.apple.mobilesafari to idle
+MARK shot-add
+    t =    68.88s Waiting 5.0s for Any (First Match) to exist
+    t =    69.98s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    69.99s         Checking existence of `Any (First Match)`
+    t =    71.77s Find the Any (First Match)
+    t =    72.87s Tap "Add" Button
+    t =    72.94s     Wait for com.apple.mobilesafari to idle
+    t =    72.95s     Find the "Add" Button
+    t =    74.05s     Check for interrupting elements affecting "Add" Button
+    t =    74.85s     Synthesize event
+    t =    75.53s     Wait for com.apple.mobilesafari to idle
+    t =    81.06s Pressing Home button
