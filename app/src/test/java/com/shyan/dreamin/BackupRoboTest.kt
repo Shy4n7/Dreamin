@@ -118,7 +118,7 @@ class BackupRoboTest {
     @Test fun homeLongName() { home("1.10", "Shyan Paul Somebody With A Really Long Name"); shot("h2_long_name") }
     @Test fun homeLargeText() { home("1.6", fontScale = 1.8f); shot("h3_large_text") }
     private val done = mutableListOf<String>()
-    private fun info(scale: Float) = home(null, fontScale = scale) { CompositionLocalProvider(LocalBackupActions provides BackupActions({ done += "save" }, { done += "restore" })) { DreaminInfoSheet { done += "closed" } } }
+    private fun info(scale: Float) = org.robolectric.RuntimeEnvironment.setFontScale(scale).let { home(null, fontScale = 1f) { CompositionLocalProvider(LocalBackupActions provides BackupActions({ done += "save" }, { done += "restore" })) { DreaminInfoSheet { done += "closed" } } } }
     private fun dialogWindow() = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
     @Test fun infoSheet() { info(1f); shot("i1_info", dialogWindow()); rule.onNodeWithText("Save to a file").performClick(); rule.onNodeWithText("Restore").performClick(); assertEquals(listOf("closed", "save", "closed", "restore"), done) }
     @Test fun infoSheetLargeText() { info(1.8f); shot("i2_info_large", dialogWindow()); rule.onNodeWithText("Restore").performScrollTo(); frames(20); shot("i3_info_large_end", dialogWindow()) }
