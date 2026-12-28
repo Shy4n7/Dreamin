@@ -98,6 +98,12 @@ class SleepRoboTest {
         more.performTouchInput { down(center) }; rule.mainClock.advanceTimeBy(3_000); more.performTouchInput { up() }; frames(10); rule.onNodeWithText("100 min").assertExists()
         rule.onNodeWithText("Start").performClick(); frames(60); assertEquals(listOf(100), set); shot("s11_hundred")
     }
+    @Test fun holdingDownToTheEnd() {
+        start(); rule.onNodeWithText("Start").performClick(); frames(30); val less = rule.onNodeWithContentDescription("Five minutes less")
+        less.performTouchInput { down(center) }; rule.mainClock.advanceTimeBy(4_000); frames(5); less.performTouchInput { up() }; frames(10)
+        assertEquals(5, set.last()); val count = set.size; now += 90_000L; rule.mainClock.advanceTimeBy(5_000); frames(20)
+        assertEquals("the button lets go at the end", count, set.size); rule.onNodeWithText("4 min").assertExists()
+    }
     @Test fun pausedByHand() {
         start(); rule.onNodeWithText("Start").performClick(); frames(30); playback = PlaybackState.Paused; frames(30); assertTrue(holds()); pass(6 * min); assertFalse("paused for long", holds())
     }

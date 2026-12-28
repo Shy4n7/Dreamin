@@ -64,7 +64,8 @@ class NewScreens {
         tapAt(r.exactCenterX(), r.exactCenterY(), rest); return true
     }
     private fun shell(c: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(c)).bufferedReader().readText()
-    private fun holdsScreen() = shell("dumpsys window windows").lineSequence().any { "KEEP_SCREEN_ON" in it && "fl=" in it } || "SCREEN_BRIGHT_WAKE_LOCK" in shell("dumpsys power")
+    private fun holding(v: android.view.View): Boolean = v.keepScreenOn || (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).any { i -> holding(g.getChildAt(i)) } } ?: false
+    private fun holdsScreen(): Boolean { var r = false; ins.runOnMainSync { r = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).any { holding(it.window.decorView) } }; return r }
     private fun lights() = LightCount.drawn.get(1)
 
     private fun start() {
