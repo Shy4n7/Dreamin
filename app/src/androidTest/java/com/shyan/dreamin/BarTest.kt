@@ -31,6 +31,7 @@ class BarPictures {
     private lateinit var vm: MusicPlayerViewModel
     private var songs = emptyList<Song>()
     private val w get() = rule.activity.window.decorView.width.toFloat()
+    private val h get() = rule.activity.window.decorView.height
 
     private fun run(ms: Int, restMs: Long = 4) = repeat(ms / 16) { rule.mainClock.advanceTimeByFrame(); Thread.sleep(restMs) }
     private fun barY() = rule.onAllNodesWithContentDescription("Library").fetchSemanticsNodes().first { it.config.contains(SemanticsProperties.Selected) }.boundsInRoot.center.y
@@ -91,7 +92,7 @@ class BarPictures {
         val id = vm.uiState.value.playlists.first { it.name == "Night drive" }.id
         ins.runOnMainSync { songs.take(12).forEach { vm.addSongToPlaylist(id, it) } }; run(1500); Thread.sleep(1500); run(500)
         ins.runOnMainSync { vm.openPlaylist(id) }; run(1200); Thread.sleep(900); run(400); shot("j_playlist", 720)
-        val d = SystemClock.uptimeMillis(); val h = rule.activity.window.decorView.height
+        run(16)
         repeat(3) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
         Thread.sleep(500); shot("k_playlist_end", 720)
         log("playlist done"); page("Home"); log("home closes the playlist: ${vm.uiState.value.openPlaylistId == null}")
