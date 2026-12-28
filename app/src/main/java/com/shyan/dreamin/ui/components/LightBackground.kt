@@ -46,7 +46,7 @@ import kotlin.math.PI
 import kotlin.math.min
 
 private const val COVER_PX = 128
-private const val MAX_SURFACE_WIDTH = 720
+private const val MAX_SURFACE_WIDTH = 540
 private const val SONG_CHANGE_MS = 2400
 private const val SHARPEN_MS = 2400
 private const val SOFTEN_MS = 800
@@ -232,6 +232,7 @@ private fun Context.lightShaders(): LightShaders {
     return LightShaders(
         bendVert = read(R.raw.light_bend_vert),
         bendFrag = read(R.raw.light_bend_frag),
+        fadeFrag = read(R.raw.light_fade_frag),
         rayVert = read(R.raw.light_ray_vert),
         rayFrag = read(R.raw.light_ray_frag),
         screenVert = read(R.raw.light_screen_vert),

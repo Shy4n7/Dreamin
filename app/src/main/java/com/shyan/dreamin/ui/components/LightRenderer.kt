@@ -18,6 +18,7 @@ import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -26,6 +27,7 @@ import kotlin.math.roundToInt
 class LightShaders(
     val bendVert: String,
     val bendFrag: String,
+    val fadeFrag: String,
     val rayVert: String,
     val rayFrag: String,
     val screenVert: String,
@@ -59,8 +61,11 @@ class LightFrame(
  * Draws the light behind Now Playing on its own thread: a sheet of rays bends through a moving glass
  * surface, and wherever the rays fold over each other they add up to a bright line.
  *
- * Nothing runs between calls to [submit], so a paused screen costs nothing. If the phone cannot
- * draw it, [onFailure] is called once on the main thread and the caller shows another background.
+ * Each frame is drawn small and moved by part of a pixel, and the last few are averaged. That gives
+ * smooth edges for much less work than one large picture. After the last [submit] it draws a few
+ * more frames to finish the average, and then nothing runs, so a paused screen costs nothing. If the
+ * phone cannot draw it, [onFailure] is called once on the main thread and the caller shows another
+ * background.
  *
  * The rest of the app shares the graphics chip with this, so the light always gives way: it asks for
  * low priority, hands over a frame only once it is finished ([waitForGpu]), and leaves the chip free
@@ -91,6 +96,7 @@ class LightRenderer(
     private var height = 0
 
     private var bendProgram = 0
+    private var fadeProgram = 0
     private var rayProgram = 0
     private var screenProgram = 0
     private val uniforms = HashMap<String, Int>()
@@ -105,11 +111,18 @@ class LightRenderer(
     private var lightHeight = 0
     private val lightTexture = IntArray(1)
     private val lightFramebuffer = IntArray(1)
+    private var averagedFrames = 0
+    private var stillFrames = 0
+    private var frameNumber = 0
+    private var lastStartMs = 0L
+    private var lastFrame: LightFrame? = null
 
     private val drawTask = Runnable {
         drawScheduled.set(false)
         guarded { draw() }
     }
+
+    private val settleTask = Runnable { guarded { draw() } }
 
     /** Shows [frame] as soon as possible. Frames that arrive faster than they can be drawn are skipped. */
     fun submit(frame: LightFrame) {
@@ -199,6 +212,7 @@ class LightRenderer(
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed" }
 
         bendProgram = buildProgram("bend", shaders.bendVert, shaders.bendFrag, BENT_RAY)
+        fadeProgram = buildProgram("fade", shaders.screenVert, shaders.fadeFrag)
         rayProgram = buildProgram("ray", shaders.rayVert, shaders.rayFrag)
         screenProgram = buildProgram("screen", shaders.screenVert, shaders.screenFrag)
         createMeshes()
@@ -341,6 +355,8 @@ class LightRenderer(
         GLES30.glDeleteFramebuffers(1, lightFramebuffer, 0)
         while (GLES30.glGetError() != GLES30.GL_NO_ERROR) Unit
 
+        averagedFrames = 0
+        lastFrame = null
         lightWidth = max(1, (width * LIGHT_SCALE).roundToInt())
         lightHeight = max(1, (height * LIGHT_SCALE).roundToInt())
 
@@ -371,11 +387,12 @@ class LightRenderer(
     private fun draw() {
         val frame = latest ?: return
         if (surface == EGL14.EGL_NO_SURFACE || width <= 0 || height <= 0) return
+        handler.removeCallbacks(settleTask)
         val startMs = SystemClock.uptimeMillis()
         uploadCover(0, frame.coverFrom)
         uploadCover(1, frame.coverTo)
         bendRays(frame)
-        drawRays()
+        drawRays(shareOf(frame, startMs))
         drawScreen(frame)
         val isFinished = waitForGpu()
         pace.frameDrawn(startMs, SystemClock.uptimeMillis())
@@ -395,6 +412,31 @@ class LightRenderer(
             announcedFirstFrame = true
             mainHandler.post(onFirstFrame)
         }
+        if (stillFrames < SETTLE_FRAMES) {
+            handler.postDelayed(settleTask, if (stillFrames == 0) SETTLE_DELAY_MS else pace.waitMs(SystemClock.uptimeMillis()))
+        }
+    }
+
+    /**
+     * How much [frame] counts in the running average. While the light moves, the average covers about
+     * a tenth of a second, so it stays smooth without smearing. Once the same frame repeats, every
+     * repeat counts the same, which ends in a clean still picture.
+     */
+    private fun shareOf(frame: LightFrame, startMs: Long): Float {
+        val previous = lastFrame
+        stillFrames = if (frame === previous) stillFrames + 1 else 0
+        val isDragged = previous != null && abs(frame.tilt - previous.tilt) > DRAG_TILT
+        val moving = when {
+            stillFrames > 0 -> MAX_AVERAGE
+            isDragged -> MIN_AVERAGE
+            else -> (AVERAGE_MS / (startMs - lastStartMs).coerceAtLeast(1L)).toInt().coerceIn(MIN_AVERAGE, MAX_AVERAGE)
+        }
+        lastFrame = frame
+        lastStartMs = startMs
+        // Eight bits per colour are too coarse to average without leaving traces.
+        if (lightFormat != GLES30.GL_RGBA16F) averagedFrames = 0
+        averagedFrames = minOf(averagedFrames + 1, maxOf(moving, stillFrames))
+        return 1f / averagedFrames
     }
 
     /**
@@ -413,7 +455,9 @@ class LightRenderer(
 
     /** Bends every ray once and keeps the result in [bentBuffer] for the three colour channels. */
     private fun bendRays(frame: LightFrame) {
+        frameNumber = frameNumber % NUDGES + 1
         GLES30.glUseProgram(bendProgram)
+        GLES30.glUniform2f(uniform("bend.uNudge"), nudge(frameNumber, 3) / GRID_X, nudge(frameNumber, 2) / GRID_Y)
         GLES30.glUniform1f(uniform("bend.uAspect"), height.toFloat() / width)
         GLES30.glUniform1f(uniform("bend.uTime"), frame.time)
         GLES30.glUniform1f(uniform("bend.uTilt"), frame.tilt)
@@ -435,15 +479,27 @@ class LightRenderer(
         GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0)
     }
 
-    private fun drawRays() {
+    private fun drawRays(share: Float) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
         GLES30.glViewport(0, 0, lightWidth, lightHeight)
-        GLES30.glClearColor(0f, 0f, 0f, 1f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        if (share >= 1f) {
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        } else {
+            GLES30.glUseProgram(fadeProgram)
+            GLES30.glUniform1f(uniform("fade.uKeep"), 1f - share)
+            GLES30.glBlendFunc(GLES30.GL_ZERO, GLES30.GL_SRC_COLOR)
+            GLES30.glBindVertexArray(quadVao)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
         GLES30.glUseProgram(rayProgram)
+        GLES30.glUniform1f(uniform("ray.uShare"), share)
+        GLES30.glUniform2f(
+            uniform("ray.uShift"), 2f * nudge(frameNumber, 2) / lightWidth, 2f * nudge(frameNumber, 3) / lightHeight
+        )
         GLES30.glUniform1f(uniform("ray.uAspect"), height.toFloat() / width)
         GLES30.glUniform1f(uniform("ray.uPixels"), lightWidth.toFloat())
-        GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
         GLES30.glBindVertexArray(bentVao)
         // Red, green and blue bend by slightly different amounts, as in real glass.
@@ -484,10 +540,17 @@ class LightRenderer(
 
     private companion object {
         const val TAG = "LightRenderer"
-        const val GRID_X = 150
-        const val GRID_Y = 280
+        const val GRID_X = 90
+        const val GRID_Y = 168
         const val INDEX_COUNT = GRID_X * GRID_Y * 6
-        const val LIGHT_SCALE = 0.8f
+        const val LIGHT_SCALE = 2f / 3f
+        const val AVERAGE_MS = 100L
+        const val MIN_AVERAGE = 2
+        const val MAX_AVERAGE = 6
+        const val DRAG_TILT = 0.02f
+        const val NUDGES = 16
+        const val SETTLE_FRAMES = 16
+        const val SETTLE_DELAY_MS = 50L
         const val RAY_COUNT = (GRID_X + 1) * (GRID_Y + 1)
         const val MAX_WAIT_NANOS = 1_000_000_000L
 
@@ -501,6 +564,22 @@ class LightRenderer(
         const val EGL_CONTEXT_PRIORITY_LOW_IMG = 0x3103
         val CHANNEL_BEND = floatArrayOf(1f, 1.022f, 1.046f)
     }
+}
+
+/**
+ * An offset between -0.5 and 0.5 for frame [index] (from 1). The offsets of a few frames in a row are
+ * always spread evenly (a Halton sequence), so averaging them smooths edges without a pattern.
+ */
+internal fun nudge(index: Int, base: Int): Float {
+    var rest = index
+    var step = 1f
+    var result = 0f
+    while (rest > 0) {
+        step /= base
+        result += step * (rest % base)
+        rest /= base
+    }
+    return result - 0.5f
 }
 
 /**
