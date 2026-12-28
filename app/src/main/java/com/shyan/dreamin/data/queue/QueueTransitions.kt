@@ -144,6 +144,25 @@ object QueueTransitions {
             snapshot.isShuffle
         )?.let { snapshot.items.getOrNull(it) }
 
+    fun upcomingSongs(snapshot: QueueSnapshot, count: Int): List<Song> =
+        QueueOps.upcoming(snapshot.items, snapshot.currentIndex, snapshot.repeatMode, snapshot.isShuffle, count)
+
+    /**
+     * Without a connection, moves [play] on to the nearest song that [isPlayable] says can play from the
+     * phone, forward or [backward]. Nothing leaves the queue. Null when there is no such song.
+     */
+    fun skipToPlayable(play: AutoEndAction.Play, backward: Boolean, isPlayable: (Song) -> Boolean): AutoEndAction.Play? {
+        val items = play.snapshot.items
+        val from = play.snapshot.currentIndex
+        val loops = play.snapshot.repeatMode == TrackRepeatMode.ALL
+        val order = when {
+            backward -> (from downTo 0) + if (loops) (items.lastIndex downTo from + 1) else IntRange.EMPTY
+            else -> (from..items.lastIndex) + if (loops) (0 until from) else IntRange.EMPTY
+        }
+        val index = order.firstOrNull { items.getOrNull(it)?.let(isPlayable) == true } ?: return null
+        return AutoEndAction.Play(play.snapshot.copy(currentIndex = index), items[index])
+    }
+
     fun needsExtension(snapshot: QueueSnapshot, isExtending: Boolean): Boolean {
         if (snapshot.playlistActive || isExtending || snapshot.currentSong == null) return false
         val remaining = snapshot.items.size - (snapshot.currentIndex + 1)

@@ -9,6 +9,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -86,6 +87,15 @@ object ExoPlayerCacheManager {
         } catch (_: Exception) {
             false
         }
+    }
+
+    /** Whether the whole file is cached under [cacheKey], so it plays without a connection. */
+    fun isFullyCached(context: Context, cacheKey: String): Boolean = try {
+        val cache = getSimpleCache(context)
+        val length = ContentMetadata.getContentLength(cache.getContentMetadata(cacheKey))
+        length > 0L && cache.isCached(cacheKey, 0, length)
+    } catch (_: Exception) {
+        false
     }
 
     /**

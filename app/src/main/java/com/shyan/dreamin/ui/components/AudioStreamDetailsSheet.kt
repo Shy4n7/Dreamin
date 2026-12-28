@@ -259,13 +259,13 @@ fun AudioStreamDetailsSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Pre-load next song on mobile data",
+                            "Preload on mobile data",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
                         )
                         Text(
-                            "Starts the next song instantly but uses more data",
+                            "Loads the start of the next 3 songs, about 0.5 MB each",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )

@@ -491,7 +491,9 @@ private fun MainAppScaffold(
                             onNext = vm::playNext,
                             onPrevious = vm::playPrevious,
                             onExpandNowPlaying = onOpenNowPlaying,
-                            downloadedSongIds = remember(state.downloadedSongs) { state.downloadedSongs.map { it.id }.toSet() },
+                            downloadedSongIds = remember(state.downloads, state.openPlaylistSongs) {
+                                state.openPlaylistSongs.filter(state.downloads::contains).mapTo(HashSet()) { it.id }
+                            },
                             downloadingSongIds = state.downloadingSongIds,
                             onBack = vm::closePlaylist,
                             onSongClick = { song -> vm.playSongFromPlaylist(song, state.openPlaylistSongs); onOpenNowPlaying() },
