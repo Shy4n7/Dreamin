@@ -2038,7 +2038,7 @@ fun HomeFeedOnlyContent(
 }
 
 /**
- * The app's light on Home: it fills the waves behind the header, and fades out as the header folds away
+ * The app's light on Home: it is behind the header, and fades out as the header folds away
  * ([folded] goes from 0 to 1) and during a search. A faint, still glow keeps the header from being plain
  * black then.
  */

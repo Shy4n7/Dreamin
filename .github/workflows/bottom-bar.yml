@@ -46,16 +46,16 @@ jobs:
       - name: Compare with the published v1.5
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Dreamin-top-light-2.apk
+          cp app/build/outputs/apk/release/app-release.apk Dreamin-top-light-3.apk
           gh release download v1.5 -p '*.apk' -O v1.5.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          for a in v1.5.apk Dreamin-top-light-2.apk; do
+          for a in v1.5.apk Dreamin-top-light-3.apk; do
             echo "## $a $(sha256sum $a | cut -c1-64) $(stat -c %s $a)"
             $BT/aapt2 dump badging $a | grep ^package | sed 's/^/## /'
             $BT/apksigner verify --print-certs $a | grep 'SHA-256' | sed 's/^/## /'
           done
           c() { $BT/apksigner verify --print-certs $1 | grep 'certificate SHA-256'; }
-          test "$(c v1.5.apk)" = "$(c Dreamin-top-light-2.apk)" && echo "## SAME KEY"
+          test "$(c v1.5.apk)" = "$(c Dreamin-top-light-3.apk)" && echo "## SAME KEY"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -67,7 +67,7 @@ jobs:
           script: bash ./upgrade.sh
       - id: up
         uses: actions/upload-artifact@v7
-        with: { path: Dreamin-top-light-2.apk, archive: false, retention-days: 7, if-no-files-found: error }
+        with: { path: Dreamin-top-light-3.apk, archive: false, retention-days: 7, if-no-files-found: error }
       - run: 'echo "## LINK ${{ steps.up.outputs.artifact-url }}"'
   device:
     if: "contains(github.event.head_commit.message, '[device]') || contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[speed]')"
@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["header","headersongs","headeropening","headerreal","speed"]' || contains(github.event.head_commit.message, '[pictures]') && '["home","pages","scroll"]' || '["speed"]') }}
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["header","headeropening","headerreal","speed","leak"]' || contains(github.event.head_commit.message, '[pictures]') && '["home","pages","scroll"]' || '["speed"]') }}
         gpu: [host]
     steps:
       - uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
       - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - if: matrix.what == 'speed'
         run: |
-          git worktree add base origin/tmp/bottom-bar-check
+          git worktree add base fb90a7616843fe41d8857dcfd2098393f9faa5e2
           cp app/src/androidTest/java/com/shyan/dreamin/BarSpeed.kt base/app/src/androidTest/java/com/shyan/dreamin/
           cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - if: matrix.gpu == 'host'

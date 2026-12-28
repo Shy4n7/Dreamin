@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 import kotlin.math.log2
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** GLSL sources used by [LightRenderer]. */
@@ -60,9 +61,11 @@ class LightFrame(
     val sourceY: Float,
     /** 0 while the light is behind the header on Home, 1 when it fills Now Playing. */
     val grown: Float,
-    /** On Home, how much light there is in the waves behind the header (1 while a song plays), and the height where the header ends. */
+    /** On Home, how much light there is behind the header (1 while a song plays), and the height where the header ends. */
     val headerLight: Float,
-    val headerEnd: Float
+    val headerEnd: Float,
+    /** How fast the light drifts: 1 while a song plays, slower on pause and 0 when it stands still. */
+    val speed: Float
 )
 
 /** The screens that show the light. Only one of them is drawn at a time. */
@@ -541,9 +544,12 @@ class LightRenderer(
     private fun shareOf(frame: LightFrame, startMs: Long): Float {
         val previous = lastFrame
         stillFrames = if (frame === previous) stillFrames + 1 else 0
+        val passedMs = (startMs - lastStartMs).coerceAtLeast(1L)
         val moving = when {
             stillFrames > 0 -> MAX_AVERAGE
-            else -> (AVERAGE_MS / (startMs - lastStartMs).coerceAtLeast(1L)).toInt().coerceIn(MIN_AVERAGE, MAX_AVERAGE)
+            // On pause the light is sharper, which shows every small jitter, and slow enough to be averaged for longer.
+            frame.speed < 1f -> (AVERAGE_MS / frame.speed.coerceAtLeast(SLOWEST_AVERAGED).pow(2) / passedMs).toInt().coerceIn(MIN_AVERAGE, SLOW_AVERAGE)
+            else -> (AVERAGE_MS / passedMs).toInt().coerceIn(MIN_AVERAGE, MAX_AVERAGE)
         }
         lastFrame = frame
         lastStartMs = startMs
@@ -664,8 +670,6 @@ class LightRenderer(
         GLES30.glUniform1f(uniform("screen.uGrown"), frame.grown)
         GLES30.glUniform1f(uniform("screen.uHeaderLight"), frame.headerLight)
         GLES30.glUniform1f(uniform("screen.uHeaderEnd"), frame.headerEnd)
-        GLES30.glUniform1f(uniform("screen.uHeaderWaves"), if (com.shyan.dreamin.LightCount.waves) 1f else 0f)
-        GLES30.glUniform1f(uniform("screen.uTime"), frame.time)
         GLES30.glUniform1f(uniform("screen.uHeaderY"), frame.headerY)
         GLES30.glUniform1f(uniform("screen.uTextY"), frame.textY)
         GLES30.glBindVertexArray(quadVao)
@@ -679,13 +683,16 @@ class LightRenderer(
         const val INDEX_COUNT = GRID_X * GRID_Y * 6
         const val LIGHT_SCALE = 2f / 3f
         const val AVERAGE_MS = 100L
+        const val SLOWEST_AVERAGED = 0.2f
         const val MIN_AVERAGE = 2
         const val MAX_AVERAGE = 6
+        const val SLOW_AVERAGE = 12
         const val NUDGES = 16
         /** How far the soft glow around a line reaches, in screen widths. */
         const val GLOW_REACH = 0.15f
         const val SETTLE_FRAMES = 16
-        const val SETTLE_DELAY_MS = 50L
+        /** Longer than the light takes from frame to frame on pause. */
+        const val SETTLE_DELAY_MS = 200L
         const val RAY_COUNT = (GRID_X + 1) * (GRID_Y + 1)
         const val MAX_WAIT_NANOS = 1_000_000_000L
 
@@ -717,7 +724,7 @@ internal fun nudge(index: Int, base: Int): Float {
     return result - 0.5f
 }
 
-/** How much of the screen Home's view of the light covers, in screen widths from the top. The lowest wave dips a little below the header. */
+/** How much of the screen Home's view of the light covers, in screen widths from the top. The light ends a little below the header. */
 internal fun homeViewHeight(headerEnd: Float): Float = headerEnd + 0.06f
 
 private const val FRAME_MS = 15L

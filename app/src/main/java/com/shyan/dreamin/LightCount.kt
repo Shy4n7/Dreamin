@@ -1,8 +1,5 @@
 package com.shyan.dreamin
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.shyan.dreamin.ui.components.LightPlace
 import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicLong
@@ -11,6 +8,5 @@ import java.util.concurrent.atomic.AtomicLong
 object LightCount {
     val drawn = AtomicIntegerArray(2)
     val ms = AtomicLong()
-    var waves by mutableStateOf(true)
     fun add(place: LightPlace, took: Long) { drawn.incrementAndGet(place.ordinal); ms.addAndGet(took) }
 }

@@ -91,7 +91,7 @@ class BarPictures {
 
     /** Songs that turn up above the list push it down, so go back to the header. */
     private fun toTop() { repeat(3) { drag(.4f, .8f) }; run(1500); Thread.sleep(700); run(300) }
-    private fun both(name: String, width: Int) { for (waves in listOf(true, false)) { LightCount.waves = waves; run(900); Thread.sleep(700); run(64); Thread.sleep(300); shot("${name}_${if (waves) "waves" else "plain"}", width) }; LightCount.waves = true }
+    private fun both(name: String, width: Int) { run(900); Thread.sleep(700); run(64); Thread.sleep(300); shot(name, width) }
 
     /** The light behind the header, in the waves and plain. */
     @org.junit.Test
@@ -99,7 +99,7 @@ class BarPictures {
         start(); play(4); toTop(); both("b_playing", 1080)
         ins.runOnMainSync { vm.togglePlayPause() }; run(4500); Thread.sleep(900)
         both("c_paused", 1080)
-        run(2000); Thread.sleep(4000); val still = LightCount.drawn.get(0); run(2000); Thread.sleep(1500); log("light frames in 2 s of pause ${LightCount.drawn.get(0) - still}")
+        val slow = LightCount.drawn.get(0); run(2000); Thread.sleep(1500); log("light frames in 2 s of pause ${LightCount.drawn.get(0) - slow}")
     }
 
     @org.junit.Test

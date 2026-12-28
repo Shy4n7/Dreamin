@@ -25,13 +25,14 @@ class BarSpeed {
         val totals = Collections.synchronizedList(mutableListOf<Double>())
         val thread = HandlerThread("metrics").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> totals += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6 }
-        val light = LightCount.drawn.get(0); val cpu = android.os.Process.getElapsedCpuTime(); val from = SystemClock.uptimeMillis()
+        fun lights() = LightCount.drawn.get(0) + LightCount.drawn.get(1)
+        val light = lights(); val cpu = android.os.Process.getElapsedCpuTime(); val from = SystemClock.uptimeMillis()
         ins.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
         while (SystemClock.uptimeMillis() < from + seconds * 1000) { during(); Thread.sleep(50) }
         ins.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
         val took = (SystemClock.uptimeMillis() - from) / 1000.0
         val s = totals.toList().sorted()
-        Log.i("GLASS", "SPEED $name | $label | %.1f frames/s | frame ms p50 %.0f p90 %.0f | light %.1f/s | cpu %.0f%%".format(s.size / took, s.getOrElse(s.size / 2) { -1.0 }, s.getOrElse(s.size * 9 / 10) { -1.0 }, (LightCount.drawn.get(0) - light) / took, (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / took))
+        Log.i("GLASS", "SPEED $name | $label | %.1f frames/s | frame ms p50 %.0f p90 %.0f | light %.1f/s | cpu %.0f%%".format(s.size / took, s.getOrElse(s.size / 2) { -1.0 }, s.getOrElse(s.size * 9 / 10) { -1.0 }, (lights() - light) / took, (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / took))
         thread.quitSafely()
     }
 
@@ -54,7 +55,17 @@ class BarSpeed {
             touch(MotionEvent.ACTION_UP, w * .5f, h * b, d)
         }
         ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(6000)
-        measure(activity, "paused", 6)
+        measure(activity, "paused", 8)
+        fun tap(x: Float, y: Float) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(60); touch(MotionEvent.ACTION_UP, x, y, d) }
+        fun shell(c: String) { ins.uiAutomation.executeShellCommand(c).close() }
+        tap(w * .45f, h * .945f); Thread.sleep(6000)
+        Log.i("GLASS", "$name now playing frames so far ${LightCount.drawn.get(1)}")
+        measure(activity, "Now Playing, paused", 8)
+        shell("input keyevent 223"); Thread.sleep(4000); measure(activity, "screen off, paused", 6)
+        shell("input keyevent 224"); Thread.sleep(1500); shell("wm dismiss-keyguard"); Thread.sleep(3000)
+        measure(activity, "screen on again, paused", 4)
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(4000)
+        measure(activity, "app hidden, paused", 6)
         activity.finish()
     }
 
@@ -86,7 +97,9 @@ class BarSpeed {
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500); shot("x4_search_no_keyboard")
         ins.runOnMainSync { if (vm.uiState.value.toString().contains("isSearchActive=true")) activity.onBackPressedDispatcher.onBackPressed() }
         Thread.sleep(2500); shot("x5_search_closed")
-        val light = LightCount.drawn.get(0); Thread.sleep(3000); Log.i("GLASS", "light frames in 3 s after it all ${LightCount.drawn.get(0) - light}")
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(6000); shot("y1_paused"); Thread.sleep(25_000); shot("y2_paused_later")
+        val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .45f, h * .945f, d); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .45f, h * .945f, d); Thread.sleep(6000)
+        shot("z1_now_playing_paused"); Thread.sleep(25_000); shot("z2_now_playing_paused_later")
         activity.finish()
     }
 
