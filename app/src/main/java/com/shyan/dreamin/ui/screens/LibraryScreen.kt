@@ -131,7 +131,6 @@ fun LibraryScreen(
     onOpenList: (LibraryList?) -> Unit = {},
     litHeader: LitHeader = remember { LitHeader() },
     isShown: Boolean = true,
-    hasLight: Boolean = false,
     state: PlayerUiState,
     onCreatePlaylist: (String, android.net.Uri?) -> Unit = { _, _ -> },
     onPlayPlaylist: (Long) -> Unit = {},
@@ -166,8 +165,6 @@ fun LibraryScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (!hasLight) HeaderGlow(Color(state.dominantColor))
-
         // The pages have no background, so the light behind the header stays still while they change.
         AnimatedContent(
             targetState = openList,
