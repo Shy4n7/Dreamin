@@ -284,18 +284,18 @@ class ItemMenuTest {
 
     private fun watchMessage(text: String) {
         val start = System.currentTimeMillis()
-        for (i in 0..7) {
+        for (i in 0..15) {
             val at = System.currentTimeMillis() - start
             val b = instrumentation.uiAutomation.takeScreenshot()
             val t2 = System.currentTimeMillis() - start
-            val has = device.hasObject(By.text(text))
+            val has = "not asked"
             android.util.Log.i("SHOT", "WATCH $i shot at $at took ${t2 - at} found=$has at ${System.currentTimeMillis() - start} in=${songIds(chill)}")
             if (b != null) {
                 val small = android.graphics.Bitmap.createScaledBitmap(b.copy(android.graphics.Bitmap.Config.ARGB_8888, false), 270, 600, true)
                 val o = java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
                 kept += "w$i" to o
             }
-            Thread.sleep(150)
+            Thread.sleep(350)
         }
         kept.forEach { (n, o) -> android.util.Base64.encodeToString(o, android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { k, part -> android.util.Log.i("SHOT", "$n %03d $part".format(k)); Thread.sleep(10) } }
     }

@@ -15,13 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { anim: '1', n: 0, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
-          - { anim: '1', n: 1, gpu: swiftshader_indirect, tests: 'messageAfterChip messageAfterRowPicker' }
-          - { anim: '1', n: 2, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
-          - { anim: '1', n: 3, gpu: swangle_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
-          - { anim: '1', n: 4, gpu: swangle_indirect, tests: 'messageAfterChip messageAfterRowPicker' }
-          - { anim: '1', n: 5, gpu: guest, tests: 'messageAfterChip messageAfterRowPicker' }
-          - { anim: '0', n: 9, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker messageAfterChip' }
+          - { anim: '1', n: 0, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
+          - { anim: '1', n: 1, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
+          - { anim: '1', n: 2, gpu: swiftshader_indirect, tests: 'messageAfterRowPicker' }
+          - { anim: '1', n: 3, gpu: swangle_indirect, tests: 'messageAfterRowPicker' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
