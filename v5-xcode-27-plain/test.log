@@ -1163,3 +1163,20 @@ MARK shot-page0
     t =    96.48s     Check for interrupting elements affecting "DreaminTest" Icon
     t =    96.58s     Synthesize event
     t =    98.04s     Wait for com.apple.springboard to idle
+MARK shot-home-app
+MARK installed
+webapp state 2
+MARK shot-app
+    t =   112.43s Waiting 15.0s for Any (First Match) to exist
+    t =   113.46s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   113.46s         Checking existence of `Any (First Match)`
+    t =   113.55s Find the Any (First Match)
+    t =   113.61s Tap "Play plain" Button
+    t =   113.61s     Wait for com.apple.webapp to idle
+    t =   113.62s     Find the "Play plain" Button
+    t =   113.67s     Check for interrupting elements affecting "Play plain" Button
+    t =   113.76s     Synthesize event
+    t =   114.10s     Wait for com.apple.webapp to idle
+MARK shot-playing
+MARK lock-plain
+    t =   123.75s Pressing lock button
