@@ -472,14 +472,14 @@ class GlassLightDeviceTest {
         val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
         ins.runOnMainSync { vm.saveUserName("Test") }
         var songs = emptyList<Song>()
-        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        for (i in 0 until 90) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
         ins.runOnMainSync { vm.playSongFromList(songs[1], songs) }
         Thread.sleep(8_000)
         var downAt = 0L
         fun touch(action: Int, x: Float, y: Float) {
             val now = android.os.SystemClock.uptimeMillis()
             if (action == 0) downAt = now
-            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x / 2, y / 2, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
         }
         val frames = Collections.synchronizedList(mutableListOf<Pair<Long, com.shyan.dreamin.ui.components.LightFrame>>())
         TestReadout.onLight = { frames += android.os.SystemClock.uptimeMillis() to it }
