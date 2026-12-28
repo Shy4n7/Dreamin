@@ -197,8 +197,8 @@ private fun MainAppScaffold(
     )
     // One menu for every row and card, drawn above whatever is open.
     val itemMenu = remember(vm) { ItemMenu(loadPicks = vm::playlistPicks) }
-    // These pages cover the bottom bar with its messages, so the messages move on top of them.
-    val messagesOnTop = isNowPlayingOpen || state.selectedAlbum != null || state.selectedArtistProfile != null
+    // Now Playing covers the bottom bar with its messages, so the messages move on top of it.
+    val messagesOnTop = isNowPlayingOpen
     val navScreens = Screen.entries
     val trendingCharts = state.trendingCharts
     val onHomeSongClick = remember(onOpenNowPlaying) {
@@ -280,7 +280,8 @@ private fun MainAppScaffold(
                         com.shyan.dreamin.ui.components.OfflineBar(
                             onOpenDownloads = {
                                 if (state.openPlaylistId != null) vm.closePlaylist()
-                                if (state.selectedAlbum != null) vm.closeAlbum()
+                                vm.closeAlbum()
+                                vm.closeArtistProfile()
                                 onScreenChange(Screen.Library)
                                 openNight = null
                                 openLibraryList = LibraryList.Downloads
@@ -292,6 +293,9 @@ private fun MainAppScaffold(
                     bottomAction?.let { shownAction[0] = it }
                     val actionShare = animateFloatAsState(if (bottomAction != null) 1f else 0f, tween(DreaminMotion.DurationShort), label = "bottom_action")
                     Box {
+                    // Before anything plays, the bar has the song from last time and goes on where it stopped.
+                    val waitingSong = state.lastSession?.takeIf { state.currentSong == null }?.let { BarSong(it.song, 0, 1) }
+                    val isSongWaiting = waitingSong != null
                     BottomBar(
                         modifier       = Modifier
                             .graphicsLayer { alpha = 1f - actionShare.value }
@@ -302,6 +306,8 @@ private fun MainAppScaffold(
                             if (state.openPlaylistId != null) {
                                 vm.closePlaylist()
                             }
+                            vm.closeAlbum()
+                            vm.closeArtistProfile()
                             if (screen == Screen.Home && state.isSearchActive) {
                                 keyboard?.hide()
                                 vm.clearSearch()
@@ -310,15 +316,15 @@ private fun MainAppScaffold(
                             openNight = null
                             onScreenChange(screen)
                         },
-                        playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
+                        playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) } ?: waitingSong,
                         playbackState  = state.playbackState,
                         progressFlow   = vm.progressFlow,
                         skipEvents     = vm.skipEvents,
                         isSongOpen     = isNowPlayingOpen,
-                        onOpenSong     = onOpenNowPlaying,
-                        onPlayPause    = vm::togglePlayPause,
-                        onNext         = vm::playNext,
-                        onPrevious     = vm::playPrevious,
+                        onOpenSong     = if (isSongWaiting) onResumeSession else onOpenNowPlaying,
+                        onPlayPause    = if (isSongWaiting) vm::resumeLastSession else vm::togglePlayPause,
+                        onNext         = if (isSongWaiting) vm::resumeLastSession else vm::playNext,
+                        onPrevious     = if (isSongWaiting) vm::resumeLastSession else vm::playPrevious,
                         dominantColor  = Color(state.dominantColor),
                         hazeState      = hazeState
                     )
@@ -600,7 +606,7 @@ private fun MainAppScaffold(
                     ) + fadeOut(tween(DreaminMotion.DurationMedium)),
                     modifier = Modifier
                         .fillMaxSize()
-                        .zIndex(2.5f)
+                        .zIndex(2.1f)
                 ) {
                     RecognizeMusicScreen(
                         state = state,
@@ -612,6 +618,72 @@ private fun MainAppScaffold(
                         onOpenNowPlaying = onOpenNowPlaying,
                         onBack = { isRecognizeMusicOpen = false }
                     )
+                }
+
+                // 5. An album, and an artist on top of it. The bar with the playing song stays below them.
+                AnimatedVisibility(
+                    visibleState = albumVisibility,
+                    enter = slideInVertically(
+                        animationSpec = DreaminMotion.standard()
+                    ) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = slideOutVertically(
+                        animationSpec = DreaminMotion.standard()
+                    ) { it } + fadeOut(tween(DreaminMotion.DurationMedium)),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(2.3f)
+                ) {
+                    val album = state.selectedAlbum
+                    if (album != null) {
+                        AlbumDetailScreen(
+                            album             = album,
+                            currentSongId     = state.currentSong?.id,
+                            onBack            = vm::closeAlbum,
+                            bottomPadding     = padding.calculateBottomPadding(),
+                            onSongClick       = { song -> vm.playAlbum(album, song); onOpenNowPlaying() },
+                            onPlayAll         = { vm.playAlbum(album); onOpenNowPlaying() },
+                            onShuffleAll      = {
+                                if (album.songs.isNotEmpty()) {
+                                    vm.shuffleAndPlayList(album.songs)
+                                    onOpenNowPlaying()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visibleState = artistVisibility,
+                    enter = scaleIn(
+                        initialScale = 0.93f,
+                        animationSpec = DreaminMotion.emphasized()
+                    ) + slideInVertically(
+                        animationSpec = DreaminMotion.emphasized()
+                    ) { artistSlidePx } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = scaleOut(
+                        targetScale = 0.93f,
+                        animationSpec = DreaminMotion.emphasized()
+                    ) + slideOutVertically(
+                        animationSpec = DreaminMotion.emphasized()
+                    ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
+                    modifier = Modifier.fillMaxSize().zIndex(2.4f)
+                ) {
+                    val profile = state.selectedArtistProfile
+                    if (profile != null) {
+                        ArtistDetailScreen(
+                            profile = profile,
+                            currentSongId = state.currentSong?.id,
+                            onBack = vm::closeArtistProfile,
+                            bottomPadding = padding.calculateBottomPadding(),
+                            onSongClick = { song -> vm.playSong(song); onOpenNowPlaying() },
+                            onShuffleAll = { songs ->
+                                if (songs.isNotEmpty()) {
+                                    vm.shuffleAndPlayList(songs)
+                                    onOpenNowPlaying()
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -631,71 +703,6 @@ private fun MainAppScaffold(
                         indication = null
                     ) { onCloseNowPlaying() }
             )
-        }
-
-        // 4. Album Detail Screen overlay (slides in from bottom, over home)
-        AnimatedVisibility(
-            visibleState = albumVisibility,
-            enter = slideInVertically(
-                animationSpec = DreaminMotion.standard()
-            ) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
-            exit = slideOutVertically(
-                animationSpec = DreaminMotion.standard()
-            ) { it } + fadeOut(tween(DreaminMotion.DurationMedium)),
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(3f)
-                .then(unlessCovered)
-        ) {
-            val album = state.selectedAlbum
-            if (album != null) {
-                AlbumDetailScreen(
-                    album             = album,
-                    currentSongId     = state.currentSong?.id,
-                    onBack            = vm::closeAlbum,
-                    onSongClick       = { song -> vm.playAlbum(album, song); onOpenNowPlaying() },
-                    onPlayAll         = { vm.playAlbum(album); onOpenNowPlaying() },
-                    onShuffleAll      = {
-                        if (album.songs.isNotEmpty()) {
-                            vm.shuffleAndPlayList(album.songs)
-                            onOpenNowPlaying()
-                        }
-                    }
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visibleState = artistVisibility,
-            enter = scaleIn(
-                initialScale = 0.93f,
-                animationSpec = DreaminMotion.emphasized()
-            ) + slideInVertically(
-                animationSpec = DreaminMotion.emphasized()
-            ) { artistSlidePx } + fadeIn(tween(DreaminMotion.DurationMedium)),
-            exit = scaleOut(
-                targetScale = 0.93f,
-                animationSpec = DreaminMotion.emphasized()
-            ) + slideOutVertically(
-                animationSpec = DreaminMotion.emphasized()
-            ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
-            modifier = Modifier.fillMaxSize().zIndex(3.5f).then(unlessCovered)
-        ) {
-            val profile = state.selectedArtistProfile
-            if (profile != null) {
-                ArtistDetailScreen(
-                    profile = profile,
-                    currentSongId = state.currentSong?.id,
-                    onBack = vm::closeArtistProfile,
-                    onSongClick = { song -> vm.playSong(song); onOpenNowPlaying() },
-                    onShuffleAll = { songs ->
-                        if (songs.isNotEmpty()) {
-                            vm.shuffleAndPlayList(songs)
-                            onOpenNowPlaying()
-                        }
-                    }
-                )
-            }
         }
 
         // NowPlaying full-screen sheet overlay (Topmost in stack)
