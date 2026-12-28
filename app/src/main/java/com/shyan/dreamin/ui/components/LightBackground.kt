@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil.Coil
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -158,6 +160,27 @@ class AppLight internal constructor(context: Context) {
         onFailure = { isAvailable = false }
     )
 
+    internal lateinit var clock: PlaybackClock
+
+    /** True while the light waits, so a scrolling Home has the phone to itself. */
+    internal var isHeld by mutableStateOf(false)
+        private set
+    private var heldAt = 0.0
+    private var skipped = 0.0
+
+    /** Goes up when the picture has to be drawn again although nothing in it has changed. */
+    internal var redraws by mutableIntStateOf(0)
+
+    /** Seconds of drift. The time spent waiting does not count, so the light goes on where it stopped. */
+    internal val drift: Double get() = START_SECONDS + (if (isHeld) heldAt else clock.seconds) - skipped
+
+    /** Lets the light on Home wait while [isWaiting]. */
+    fun hold(isWaiting: Boolean) {
+        if (isWaiting == isHeld) return
+        if (isWaiting) heldAt = clock.seconds else skipped += clock.seconds - heldAt
+        isHeld = isWaiting
+    }
+
     internal fun isShown(place: LightPlace): Boolean = shown[place.ordinal]
 
     internal fun viewIsGone(place: LightPlace) {
@@ -215,7 +238,7 @@ fun rememberAppLight(
         label = "light_on_home"
     )
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
-    val clock = rememberPlaybackClock(isMoving && place != null)
+    light.clock = rememberPlaybackClock(isMoving && place != null)
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }
     var isFirstSong by remember { mutableStateOf(true) }
@@ -233,7 +256,7 @@ fun rememberAppLight(
         val rise = homeRise(light.miniPlayerY, light.aspect)
         return LightFrame(
             place = where,
-            time = (START_SECONDS + clock.seconds).toFloat(),
+            time = light.drift.toFloat(),
             softness = softness.value,
             dim = if (where == LightPlace.NowPlaying) light.dim().coerceIn(0f, 1f) else 0f,
             coverFrom = covers.from,
@@ -261,9 +284,13 @@ fun rememberAppLight(
     // the light has settled, nothing changes and nothing is drawn.
     val currentPlace by rememberUpdatedState(place)
     LaunchedEffect(light, background) {
-        snapshotFlow { currentPlace?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) } }
-            .collect { frame -> if (frame != null) light.renderer.submit(frame) }
+        snapshotFlow {
+            light.redraws
+            currentPlace?.takeUnless { it == LightPlace.Home && light.isHeld }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
+        }.collect { frame -> if (frame != null) light.renderer.submit(frame) }
     }
+    // Android drops the picture when the app goes to the background, also that of a paused song.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { light.redraws++ }
     LaunchedEffect(light, isHomeInView) {
         if (isHomeInView) light.renderer.submitOnce(frameFor(LightPlace.Home, 0f))
     }
