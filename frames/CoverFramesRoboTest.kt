@@ -9,8 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -71,7 +69,14 @@ class CoverFramesRoboTest {
     }
 
     private fun look(): String {
-        val image = rule.onRoot().captureToImage().asAndroidBitmap()
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        looper.idle()
+        val view = rule.activity.window.decorView
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        var result = -1
+        android.view.PixelCopy.request(rule.activity.window, image, { result = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+        looper.idle()
+        check(result == 0) { "no picture: $result" }
         val w = 108
         val small = Bitmap.createScaledBitmap(image, w, w * image.height / image.width, true)
         strip += Bitmap.createBitmap(small, 0, small.height / 8, w, small.height * 45 / 100)
