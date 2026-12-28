@@ -1,0 +1,320 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test -project ui/Check.xcodeproj -scheme Check -destination id=8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F -derivedDataPath dd
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'Tests' in project 'Check'
+        ➜ Explicit dependency on target 'Host' in project 'Check'
+    Target 'Host' in project 'Check' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 54086cd966226cd54dcd7f207d1979a0
+Build description path: /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/XCBuildData/54086cd966226cd54dcd7f207d1979a0.xcbuilddata
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Check-61e9995a59d85d352bae91a3d4c89a38-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Check-61e9995a59d85d352bae91a3d4c89a38-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/Dreamin/Dreamin/ui/Check.xcodeproj
+    builtin-create-build-directory /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/empty-Tests.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyStaticMetadataFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-non-framework-target-headers.hmap (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Tests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ProductTypeInfoPlistAdditions.plist (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftConstValuesFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.LinkFileList (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Tests.build/Objects-normal/arm64/Tests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftConstValuesFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.LinkFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyStaticMetadataFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-non-framework-target-headers.hmap (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibPath-normal-arm64.txt (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibInstallName-normal-arm64.txt (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    write-file /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-DebugDylibInstallName-normal-arm64.txt
+
+MkDir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest (in target 'Tests' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /bin/mkdir -p /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Tests-Runner.app/PlugIns/Tests.xctest
+
+MkDir /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /bin/mkdir -p /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app
+
+Ld /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/__preview.dylib normal (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -install_name @rpath/Host.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_dependency_info.dat -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/__preview.dylib
+
+ProcessInfoPlistFile /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-infoPlistUtility /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/empty-Host.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/Host.app/Info.plist
+
+SwiftDriver Host normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Host' from project 'Check')
+    cd /Users/runner/work/Dreamin/Dreamin/ui
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Host -Onone @/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/Dreamin/Dreamin/dd/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/Dreamin/Dreamin/dd/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-generated-files.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-own-target-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Host-project-headers.hmap -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/Dreamin/Dreamin/dd/Build/Intermediates.noindex/Check.build/Debug-iphonesimulator/Host.build/Objects-normal/arm64/Host-Swift.h -working-directory /Users/runner/work/Dreamin/Dreamin/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ptrcheck-6F0MUALPKPNRQ9FZ1CFTHLWPP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdbool-2VDX7V18DPP48HX85O6DJJ8X7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdarg-90MLIPP9CE90YXW5EA0PLWQKK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ptrauth-3LMREUJIU5HAGOQP87QKH7QL2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/SwiftShims-B4GB5NB0VMZ1UII66H2HZRRMG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_AvailabilityInternal-4VCUL1MEG2ABLN1PI1BYJKWE0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_float-BD4NCIXVAOZV427W7CXRFS0KJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stddef-DUDO5H80HJIWWJJ5L75AYOZB8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/DeveloperToolsSupport-9SOE74137OWUNH4L7EOV3METC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation1-BURG4JKGKIS90O6FSUNM0327B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_SwiftConcurrencyShims-BT59HT8P6G96UL4EHU0TI3P8I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation2-4MC2WRL575YBVMWNKR6UER44J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_limits-ETBZULZ84WPBLGWOJWP2JVTZX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/sys_types-CQ5ILRIZ4SUAR5YRYPESEPKVQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_tgmath-5CZHMOPWACLCJPWLJBFENPKD3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdint-D573M63DGYZ3L51IVZT62QGQ1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_intrinsics-BRHTZY6VTC2TJSW6USS4WTPBV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_stdatomic-188XQ1FZJH2EUPE5CVE1T42WS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_DarwinFoundation3-8SVQIHUC6PR0I018UZN7EXQ94.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/_Builtin_inttypes-EPN48TV6QP55V5GUNMXCS4WMD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Darwin-2Y71AWKFSODX58ZWO0L8LJMXD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/simd-9U90LDIPEA36MVOHY4A2WKIBA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/MachO-CZT8ZQ4DZT9762QNQA7OP6C65.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ObjectiveC-ALS3MRNTTILGAEJGHOU7FGZKN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os_object-4E33F3LIE1ZQ174O7TWLHBOYH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Spatial-CXYRT8CNRN0OJVPDDPYJHX10G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os_workgroup-5744S4NLTE8N17ZSLKCK9DVAU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Dispatch-CRF8PSIBS632GZGZHSNFOH4XO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/XPC-6CJCUW49BJGU1NU45LRVEXEBA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreFoundation-1G7NUHSRLIJ0I8MWUFMEN09IN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/os-CHBODVQOSG53KS49KMJJM9FQB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CFNetwork-4D8TMVBW0VGTI97BDZ36IFWNV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreGraphics-V5BFL70DY0AE4UB0GKZR3TFS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Security-AS8TJ5IBW1YLC4F899IYT7MG7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Foundation-SVY70IA7F1TXJZUYH9WYGM1G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/ImageIO-A9FTQ63HZEQO5A4FW1BT6XE83.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreText-F4IFYKUJANDSNAPSEA802STUI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/DataDetection-EUQGAIODYPLKDNCR7MUUV3HV5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UIUtilities-AQLL73GE8YISMQW2JKH5B91YU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Symbols-A0LO4MZUAUAQ5JT42Q45IGJ4O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/IOSurface-3UCEYI0PJDLGLEDCNLYNMD2M0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreData-F3UL368BGO0ODODDVVTFGSR2E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Accessibility-3RILKLFI7WVL51S1S5VUTDVD2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreTransferable-F1W0F1VH713VWFWY2XTW9AERJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/OpenGLES-4ZS8CLYQJIIEVCT4A303YDSQM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/OSLog-EZ2YI9GYT3CMGUQFOUHNTCPT1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UserNotifications-912C998ATE9MLMDMOY7OYV9KM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/Metal-1XH1Q4JRXG5QYGQ2VL6KZFQG8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/FileProvider-9QZAO6XBWCN28OESK0PZA85TJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UniformTypeIdentifiers-71Q0ONGDZOMH5O7W7BP5W7MV5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreVideo-C3NYQLTGII1EXDTBWC236CTEV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/QuartzCore-1O9ZU3WCY3ATZBM2HS9HLGA6K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/CoreImage-A84ZQ6OBD2MWG4OE9GKRJQAHV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/SwiftUICore-E1NB5OZFU393YHQSU2JYXAYL0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/Dreamin/Dreamin/dd/ModuleCache.noindex/UIKit-9DZWE376Y07DP1DQV2KUU3877.pcm
