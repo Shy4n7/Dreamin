@@ -10,9 +10,14 @@ import kotlin.math.abs
  * the film album, a playlist copy), each under its own id, so the id alone misses downloads.
  *
  * [songs] carry their original title and language. A song in [unsure] is one whose version isn't known
- * yet, so it only counts for its own id.
+ * yet, so it only counts for its own id. [asked] remembers the songs that were looked up and goes on to
+ * the next index, so that an id alone is enough to find the download later.
  */
-class DownloadIndex(songs: List<Song>, unsure: Set<String> = emptySet()) {
+class DownloadIndex(
+    songs: List<Song>,
+    unsure: Set<String> = emptySet(),
+    val asked: MutableMap<String, Song> = ConcurrentHashMap()
+) {
 
     private val ids = songs.mapTo(HashSet()) { it.id }
     private val comparable = songs.filter { it.duration > 0L && it.id !in unsure }
@@ -24,11 +29,14 @@ class DownloadIndex(songs: List<Song>, unsure: Set<String> = emptySet()) {
     fun idFor(song: Song): String? = when {
         song.id in ids -> song.id
         song.id.isBlank() || song.duration <= 0L || comparable.isEmpty() -> null
-        else -> answers.getOrPut(song.id) { sameSong(song)?.id.orEmpty() }.ifEmpty { null }
+        else -> answers.getOrPut(song.id) {
+            asked[song.id] = song
+            sameSong(song)?.id.orEmpty()
+        }.ifEmpty { null }
     }
 
-    /** The download that [idFor] found for [songId], or [songId] itself. */
-    fun resolvedId(songId: String): String = if (songId in ids) songId else answers[songId]?.ifEmpty { null } ?: songId
+    /** The id under which a song that was looked up before is downloaded, or [songId] itself. */
+    fun resolvedId(songId: String): String = if (songId in ids) songId else asked[songId]?.let(::idFor) ?: songId
 
     /**
      * Stricter than a search for a replacement: a wrong song from the phone would play without a word.
