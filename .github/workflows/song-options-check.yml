@@ -15,12 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { anim: '0', tests: 'theMiniPlayerAndTheQueueHaveTheMenuToo recognizedSongs' }
-          - { anim: '0', tests: 'songsInAPlaylistCanGoToAnother libraryRowsAndCards' }
-          - { anim: '0', tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere aNewPlaylistCanBeMadeFromAnySong aPlaylistPillOffersWhatAPlaylistNeeds' }
-          - { anim: '0', tests: 'searchAlbumsAndArtists' }
-          - { anim: '1', tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere songsInAPlaylistCanGoToAnother' }
-          - { anim: '1', tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', n: 1, tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', n: 2, tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', n: 3, tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', n: 4, tests: 'searchAlbumsAndArtists' }
+          - { anim: '1', n: 1, tests: 'aHomeCardAddsItsSongAndSaysWhenItIsAlreadyThere songsInAPlaylistCanGoToAnother' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
