@@ -18,9 +18,12 @@ import com.shyan.dreamin.ui.screens.MusicPlayerScreen
 import com.shyan.dreamin.ui.theme.ResonanceTheme
 import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.ui.components.BackgroundPlaybackPrompt
+import com.shyan.dreamin.ui.components.requestHighestFrameRate
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -80,6 +83,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val view = LocalView.current
+            LaunchedEffect(view) { view.requestHighestFrameRate() }
             ResonanceTheme {
                 MusicPlayerScreen()
                 val isPlaying by remember {

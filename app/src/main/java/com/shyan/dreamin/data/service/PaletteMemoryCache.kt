@@ -94,6 +94,8 @@ object PaletteMemoryCache {
                 .data(url)
                 .allowHardware(false)
                 .size(96) // the palette only samples a 48px copy, so skip decoding the full image
+                // This small copy would replace the full cover in the memory cache.
+                .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
                 .build()
             val result = Coil.imageLoader(context).execute(req)
             if (result is coil.request.SuccessResult) {
