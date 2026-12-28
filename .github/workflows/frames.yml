@@ -30,4 +30,4 @@ jobs:
           P
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for n in 1 2 3; do bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' > out.txt 2>&1; grep -q 'code: 429' out.txt || break; sleep 40; done; cut -c1-4000 out.txt
+          for n in 1 2 3; do bash ./gradlew testDebugUnitTest --tests '*CoverFramesRoboTest*' > out.txt 2>&1 || true; grep -q 'code: 429' out.txt || break; sleep 40; done; cut -c1-4000 out.txt

@@ -39,13 +39,17 @@ class CoverFramesRoboTest {
     private var strip = mutableListOf<Bitmap>()
 
     private fun open(index: Int) {
-        val loader = coil.ImageLoader.Builder(rule.activity).allowHardware(false).build()
-        coil.Coil.setImageLoader(loader)
+        val pictures = HashMap<String, Bitmap>()
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(rule.activity).components {
+            add(coil.intercept.Interceptor { chain ->
+                coil.request.SuccessResult(android.graphics.drawable.BitmapDrawable(rule.activity.resources, pictures.getValue(chain.request.data.toString())), chain.request, coil.decode.DataSource.MEMORY_CACHE)
+            })
+        }.build())
         songs = colours.mapIndexed { i, c ->
             val b = Bitmap.createBitmap(800, 800, Bitmap.Config.ARGB_8888)
             Canvas(b).apply { drawColor(c); drawText("${i + 1}", 250f, 560f, Paint().apply { textSize = 480f; color = Color.BLACK }) }
             Song(id = "s$i", title = "Song ${i + 1}", artist = "Artist", duration = 240_000L, artworkUrl = "https://covers.test/$i.png").also {
-                loader.memoryCache!![coil.memory.MemoryCache.Key(it.displayArtworkUrl)] = coil.memory.MemoryCache.Value(b)
+                pictures[it.displayArtworkUrl] = b
             }
         }
         ui = at(index)
