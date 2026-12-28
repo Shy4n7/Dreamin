@@ -119,7 +119,7 @@ class ItemMenuTest {
         device.pressBack()
     }
 
-    BetaTest
+    @Test
     fun aNewPlaylistCanBeMadeFromAnySong() {
         dotsOf("Alpha Song").click()
         tapText("Add to playlist")
