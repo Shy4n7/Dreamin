@@ -1013,3 +1013,21 @@ MARK shot-app
     t =   178.23s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
     t =   178.23s         Checking existence of `Any (First Match)`
     t =   178.29s         Capturing element debug description
+    t =   179.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   179.34s         Checking existence of `Any (First Match)`
+    t =   179.62s         Capturing element debug description
+    t =   180.17s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   180.19s         Checking existence of `Any (First Match)`
+    t =   180.43s         Capturing element debug description
+    t =   181.17s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   181.17s         Checking existence of `Any (First Match)`
+    t =   181.26s         Capturing element debug description
+    t =   182.22s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   182.22s         Checking existence of `Any (First Match)`
+    t =   182.26s         Capturing element debug description
+    t =   183.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   183.21s         Checking existence of `Any (First Match)`
+    t =   183.25s         Capturing element debug description
+    t =   184.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   184.20s         Checking existence of `Any (First Match)`
+    t =   184.26s         Capturing element debug description
