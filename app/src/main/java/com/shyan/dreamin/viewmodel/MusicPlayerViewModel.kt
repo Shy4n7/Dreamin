@@ -1643,6 +1643,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private suspend fun isOnThisPhone(song: Song): Boolean =
+        downloadRepo.getPrefetchedOrDownloadedPath(song) != null ||
+            com.shyan.dreamin.data.service.AudioStreamResolver.getCachedStreamUrl(song.id) != null
+
     private suspend fun resolveStreamUrl(song: Song): String {
         return streamResolver.resolve(song)
     }
@@ -1697,6 +1701,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         currentPlayJob = viewModelScope.launch {
             try {
+                // Without a connection the lookup can take a minute to fail.
+                if (getApplication<Application>().isOffline() && !isOnThisPhone(song)) error("No connection")
                 val streamUrl = resolveStreamUrl(song)
                 publishStreamSource(song.id)
                 val mediaItem = MediaItemFactory.build(song, streamUrl)
