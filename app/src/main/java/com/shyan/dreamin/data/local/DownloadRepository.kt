@@ -72,6 +72,11 @@ class DownloadRepository(
         present.map { it.toSong() }
     }.flowOn(Dispatchers.IO)
 
+    /** How large the file of each download is. */
+    fun observeSizes(): Flow<Map<String, Long>> =
+        downloadDao.getAllDownloads().map { list -> list.associate { it.songId to if (it.fileSizeBytes > 0L) it.fileSizeBytes else File(it.localFilePath).length() } }
+            .flowOn(Dispatchers.IO)
+
     /** What is downloaded, also for songs that carry another id. */
     val index: StateFlow<DownloadIndex?>
         get() {

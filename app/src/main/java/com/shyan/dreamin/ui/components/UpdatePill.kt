@@ -38,11 +38,23 @@ import com.shyan.dreamin.util.logIgnored
 
 private const val MAX_FONT_SCALE = 1.2f
 
+/** Opens the page with the newest release. */
+@Composable
+fun rememberOpenReleasePage(): () -> Unit {
+    val links = LocalUriHandler.current
+    return remember(links) {
+        {
+            // A phone without a browser has nothing to open the page with.
+            try { links.openUri(UpdateCheck.RELEASE_PAGE) } catch (e: Exception) { e.logIgnored("UpdatePill") }
+        }
+    }
+}
+
 /** Says that [version] is out. Tapping it opens the page to get it from. Shows nothing without a version. */
 @Composable
 fun UpdatePill(version: String?, modifier: Modifier = Modifier) {
     val colors = LocalDreaminColors.current
-    val links = LocalUriHandler.current
+    val openReleasePage = rememberOpenReleasePage()
     // Keeps its words while it fades out.
     var shown by remember { mutableStateOf(version) }
     if (version != null) shown = version
@@ -57,10 +69,7 @@ fun UpdatePill(version: String?, modifier: Modifier = Modifier) {
                 .clip(CircleShape)
                 .background(colors.surfaceHighest.copy(alpha = 0.92f))
                 .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Open the download page") {
-                    // A phone without a browser has nothing to open the page with.
-                    try { links.openUri(UpdateCheck.RELEASE_PAGE) } catch (e: Exception) { e.logIgnored("UpdatePill") }
-                }
+                .clickable(role = Role.Button, onClickLabel = "Open the download page", onClick = openReleasePage)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)

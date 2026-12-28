@@ -545,7 +545,13 @@ private fun PlaylistsPage(
 
 /** A page's name in the style of Home, with one line below it. */
 @Composable
-internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) =
+    PageHeader(title, onBack, actions) {
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = LocalDreaminColors.current.onSurfaceVariant)
+    }
+
+@Composable
+internal fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}, line: @Composable () -> Unit) {
     val colors = LocalDreaminColors.current
     Column(Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = HEADER_HEIGHT)) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -566,7 +572,7 @@ internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = nul
             )
             actions()
         }
-        Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        line()
     }
 }
 
