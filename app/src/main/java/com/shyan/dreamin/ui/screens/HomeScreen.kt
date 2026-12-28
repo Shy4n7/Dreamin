@@ -44,6 +44,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -235,7 +237,7 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (light != null) {
-            HomeLight(light, dominantColor, listState)
+            HomeLight(light, dominantColor, listState, isSearchActive) { (scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) }
         } else {
             // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
             FluidMeshGradientBackground(
@@ -275,7 +277,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 👑 DREAMIN Top Header & Greeting (smoothly fades and collapses 1:1 with scroll)
-            val scrollFraction = if (isSearchActive) 1f else (scrollOffset / 110f).coerceIn(0f, 1f)
+            val scrollFraction = if (isSearchActive) 1f else (scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f)
             val headerAlpha = (1f - scrollFraction * 1.3f).coerceIn(0f, 1f)
             val headerHeightDp = 76.dp * (1f - scrollFraction)
 
@@ -345,18 +347,26 @@ fun HomeScreen(
             }
 
             // 🔍 Unified Docking SearchBar (smoothly moves UP to top when active, DOWN to feed when idle)
-            DreaminSearchBar(
-                query = searchQuery,
-                onQueryChange = onSearchChange,
-                onClear = handleCloseSearch,
-                onActivate = onActivateSearch,
-                autoFocus = isSearchActive,
-                showBackButton = isSearchActive,
-                onBack = handleCloseSearch,
-                recentSearches = recentSearches,
-                onRecentSearchClick = onSearchChange,
-                onClearRecentSearches = onClearRecentSearches
-            )
+            Column(
+                Modifier.onGloballyPositioned { place ->
+                    val screenWidth = place.findRootCoordinates().size.width
+                    val isAtRest = !isSearchActive && scrollOffset == 0f
+                    if (isAtRest && screenWidth > 0) light?.headerEnd = place.boundsInRoot().bottom / screenWidth
+                }
+            ) {
+                DreaminSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchChange,
+                    onClear = handleCloseSearch,
+                    onActivate = onActivateSearch,
+                    autoFocus = isSearchActive,
+                    showBackButton = isSearchActive,
+                    onBack = handleCloseSearch,
+                    recentSearches = recentSearches,
+                    onRecentSearchClick = onSearchChange,
+                    onClearRecentSearches = onClearRecentSearches
+                )
+            }
 
             // 🔴 YouTube Clipboard Detection Banner
             if (detectedYouTubeUrl != null || detectedYouTubeTrack != null) {
@@ -2029,10 +2039,17 @@ fun HomeFeedOnlyContent(
 
 /**
  * The app's light on Home: it rises from the song in the bottom bar, because that is what plays, and fades
- * out behind the cards. A faint, still glow keeps the header from being plain black.
+ * out behind the cards. At the top it fills the waves behind the header, and fades out as the header folds
+ * away ([folded] goes from 0 to 1). A faint, still glow keeps the rest of the header from being plain black.
  */
 @Composable
-private fun HomeLight(light: AppLight, glowColor: Color, listState: LazyListState) {
+private fun HomeLight(
+    light: AppLight,
+    glowColor: Color,
+    listState: LazyListState,
+    isSearchActive: Boolean,
+    folded: () -> Float
+) {
     LaunchedEffect(light, listState) {
         try {
             snapshotFlow { listState.isScrollInProgress }.collect(light::hold)
@@ -2041,7 +2058,19 @@ private fun HomeLight(light: AppLight, glowColor: Color, listState: LazyListStat
         }
     }
     val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
+    // The light waits while the page moves, so what fades it out as the header folds away is drawn over it.
+    val background = LocalDreaminColors.current.background
+    val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
     LightView(light, LightPlace.Home)
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            val hidden = maxOf(folded(), hiddenBySearch)
+            if (hidden == 0f) return@drawBehind
+            val end = light.headerEnd * size.width
+            val fade = Brush.verticalGradient(0.8f to background, 1f to Color.Transparent, endY = end * HEADER_LIGHT_REACH)
+            drawRect(fade, size = Size(size.width, end * HEADER_LIGHT_REACH), alpha = hidden)
+        }
+    )
     Spacer(
         Modifier
             .fillMaxWidth()
@@ -2052,6 +2081,10 @@ private fun HomeLight(light: AppLight, glowColor: Color, listState: LazyListStat
 
 private val HEADER_GLOW_HEIGHT = 240.dp
 private const val HEADER_GLOW = 0.14f
+/** How far the list moves until the header has folded away. */
+private const val HEADER_FOLD_PX = 110f
+/** The lowest wave behind the header dips a little below it. */
+private const val HEADER_LIGHT_REACH = 1.25f
 
 @Composable
 fun HomeHeader(

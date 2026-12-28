@@ -11,6 +11,7 @@ uniform float uTime;
 uniform vec2 uCoverCenter;  // the middle of the glass
 uniform float uCoverSize;
 uniform vec2 uSource;    // where the light comes from; moving it never changes the lines
+uniform float uHeader;   // on Home: 1 when light also falls in behind the header, 0 without
 uniform vec4 uGlass;     // the shape of the glass
 uniform sampler2D uCoverA;
 uniform sampler2D uCoverB;
@@ -30,6 +31,16 @@ vec3 lightOf(sampler2D cover, vec2 uv) {
     return mix(here, here / max(peak, 0.05), 0.75)
         + overall / max(overallPeak, 0.05) * 0.35 * (1.0 - smoothstep(0.02, 0.15, peak));
 }
+
+// The colour of the light at a place that is [fromSource] away from where it comes in.
+vec3 lightFrom(vec2 fromSource) {
+    vec2 uv = clamp(fromSource / uCoverSize + 0.5, 0.04, 0.96);
+    // Each cover's light is worked out before the two are mixed. Brightening the mix instead would make
+    // the light flash halfway between two songs.
+    return mix(lightOf(uCoverA, uv), lightOf(uCoverB, uv), uCoverMix);
+}
+
+const vec2 HEADER_SOURCE = vec2(0.5, 0.16);
 
 float surfaceHeight(vec2 p) {
     vec2 q = p - uCoverCenter;
@@ -61,12 +72,12 @@ void main() {
     float travel = mix(0.55, 1.35, smoothstep(0.1, 1.25, r));
 
     vec2 fromSource = p - uSource;
-    vec2 uv = clamp(fromSource / uCoverSize + 0.5, 0.04, 0.96);
-    // Each cover's light is worked out before the two are mixed. Brightening the mix instead would make
-    // the light flash halfway between two songs.
-    vec3 color = mix(lightOf(uCoverA, uv), lightOf(uCoverB, uv), uCoverMix);
     vOrigin = p;
-    vColor = color * (1.15 * exp(-dot(fromSource, fromSource) * 1.15) + 0.16);
+    vColor = lightFrom(fromSource) * (1.15 * exp(-dot(fromSource, fromSource) * 1.15) + 0.16);
+    if (uHeader > 0.0) {
+        vec2 fromHeader = p - HEADER_SOURCE;
+        vColor += lightFrom(fromHeader) * 1.15 * exp(-dot(fromHeader, fromHeader) * 1.6) * uHeader;
+    }
     // The glass ends just outside the screen. Its rim fades out, so it never bends into view as a hard edge.
     vec2 toRim = min(p + 0.45, vec2(1.45, uAspect + 0.45) - p);
     vColor *= smoothstep(0.0, 0.3, min(toRim.x, toRim.y));

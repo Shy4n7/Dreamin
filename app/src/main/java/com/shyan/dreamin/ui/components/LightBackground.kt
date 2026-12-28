@@ -16,14 +16,10 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -35,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,11 +65,11 @@ private const val SOFTEN_MS = 800
 private const val START_SECONDS = 20.0
 private const val SMALLEST_MOVE = 0.03f
 
-/** How much of the screen, from the bottom, Home's view of the light covers. */
-private const val HOME_SHARE = 0.7f
 /** How far the light rises above the song in the bottom bar, in screen widths, and how close to it the light is full. */
 private const val RISE_HEIGHT = 1.15f
 private const val RISE_FULL = 0.05f
+/** The dark gap that is always left between the light behind Home's header and the light that rises to it. */
+private const val HEADER_GAP = 0.1f
 private const val HOME_LIGHT_PAUSED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
@@ -121,9 +116,9 @@ private class LightCovers(val from: Bitmap, val to: Bitmap) {
 
 /**
  * The app's light: light falling through glass (caustics), in the colours of the playing song's cover.
- * On Home it rises from the song in the bottom bar, and on Now Playing it fills the screen from the cover. It is
- * one light with one glass, one drift and one renderer, so opening Now Playing only lets it grow. The
- * lines stay where they are.
+ * On Home it rises from the song in the bottom bar and fills the waves behind the header, and on Now
+ * Playing it fills the screen from the cover. It is one light with one glass, one drift and one
+ * renderer, so opening Now Playing only lets it grow. The lines stay where they are.
  *
  * Create it with [rememberAppLight] and show it with [LightView].
  */
@@ -135,8 +130,8 @@ class AppLight internal constructor(context: Context) {
 
     val anchors = LightAnchors()
 
-    /** The height of the screen in screen widths. */
-    internal var aspect by mutableFloatStateOf(2.2f)
+    /** Where Home's header ends, in screen widths from the top. The light behind it is gone there. */
+    var headerEnd by mutableFloatStateOf(0.44f)
 
     /** From 0 to 1, how much Now Playing quiets the light behind lyrics and the queue. */
     internal var dim: () -> Float by mutableStateOf({ 0f })
@@ -232,6 +227,12 @@ fun rememberAppLight(
         animationSpec = tween(HOME_WAKE_MS, easing = FastOutSlowInEasing),
         label = "light_on_home"
     )
+    // Without a song there is still a little light behind the header, which stands still.
+    val headerLight = animateFloatAsState(
+        targetValue = if (isMoving) 1f else HOME_LIGHT_PAUSED,
+        animationSpec = tween(HOME_WAKE_MS, easing = FastOutSlowInEasing),
+        label = "light_behind_header"
+    )
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
     light.clock = rememberPlaybackClock(isMoving && place != null)
 
@@ -249,7 +250,7 @@ fun rememberAppLight(
     fun frameFor(where: LightPlace, grownNow: Float): LightFrame {
         val anchors = light.anchors
         val barY = songY()
-        val rise = homeRise(barY, light.aspect)
+        val rise = homeRise(barY, light.headerEnd)
         return LightFrame(
             place = where,
             time = light.drift.toFloat(),
@@ -272,7 +273,9 @@ fun rememberAppLight(
             grown = grownNow,
             riseEnd = rise.start,
             riseStart = rise.endInclusive,
-            riseLight = homeLight.value
+            riseLight = homeLight.value,
+            headerLight = headerLight.value,
+            headerEnd = light.headerEnd
         )
     }
 
@@ -293,16 +296,14 @@ fun rememberAppLight(
     return light
 }
 
-/** Where the light on Home has faded away (start) and where it is full (end). It never leaves Home's view. */
-internal fun homeRise(songY: Float, aspect: Float): ClosedFloatingPointRange<Float> {
+/** Where the light on Home has faded away (start) and where it is full (end). It always ends below the header. */
+internal fun homeRise(songY: Float, headerEnd: Float): ClosedFloatingPointRange<Float> {
     val full = songY - RISE_FULL
-    val gone = maxOf(songY - RISE_HEIGHT, aspect * (1f - HOME_SHARE)).coerceAtMost(full - 0.1f)
+    val gone = maxOf(songY - RISE_HEIGHT, headerEnd + HEADER_GAP).coerceAtMost(full - 0.1f)
     return gone..full
 }
 
-/**
- * Shows [light] on one of its screens. Give it the whole screen, also on Home, where it uses the bottom part.
- */
+/** Shows [light] on one of its screens. Give it the whole screen. */
 @Composable
 fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier) {
     val isShown = light.isShown(place)
@@ -314,25 +315,13 @@ fun LightView(light: AppLight, place: LightPlace, modifier: Modifier = Modifier)
         label = "light_fade_in"
     )
     DisposableEffect(light, place) { onDispose { light.viewIsGone(place) } }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val screenWidth = constraints.maxWidth
-        val screenHeight = constraints.maxHeight
-        SideEffect {
-            if (screenWidth > 0) light.aspect = screenHeight.toFloat() / screenWidth
-        }
-        key(light) {
-            val listener = remember { LightSurfaceListener(light.renderer, place) }
-            listener.screenHeight = screenHeight
-            AndroidView(
-                factory = { viewContext -> TextureView(viewContext).apply { surfaceTextureListener = listener } },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(if (place == LightPlace.Home) HOME_SHARE else 1f)
-                    .graphicsLayer { alpha = shownAlpha.value },
-                update = { it.post(it::requestHighestFrameRate) }
-            )
-        }
+    key(light) {
+        val listener = remember { LightSurfaceListener(light.renderer, place) }
+        AndroidView(
+            factory = { viewContext -> TextureView(viewContext).apply { surfaceTextureListener = listener } },
+            modifier = modifier.fillMaxSize().graphicsLayer { alpha = shownAlpha.value },
+            update = { it.post(it::requestHighestFrameRate) }
+        )
     }
 }
 
@@ -354,11 +343,9 @@ private class LightSurfaceListener(
     private val renderer: LightRenderer,
     private val place: LightPlace
 ) : TextureView.SurfaceTextureListener {
-    var screenHeight = 0
-
     private fun sizeFor(width: Int, height: Int): LightSurfaceSize {
         val (w, h) = bufferSize(width, height)
-        return LightSurfaceSize(w, h, bufferSize(width, screenHeight).second)
+        return LightSurfaceSize(w, h)
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {

@@ -41,12 +41,12 @@ class LightBackgroundTest {
 
     @Test
     fun theLightOnHomeIsGoneBelowTheHeaderAndFullAtTheSong() {
-        val tall = homeRise(songY = 1.87f, aspect = 2.22f)
+        val tall = homeRise(songY = 1.87f, headerEnd = 0.44f)
         assertEquals(0.72f, tall.start, 0.01f)
         assertEquals(1.82f, tall.endInclusive, 0.01f)
-        // On a short screen it stops where Home's view of it begins, so there is never a cut edge.
-        val short = homeRise(songY = 1.4f, aspect = 1.78f)
-        assertEquals(1.78f * 0.3f, short.start, 0.01f)
+        // On a short screen it stops earlier, so it never meets the light behind the header.
+        val short = homeRise(songY = 1.4f, headerEnd = 0.44f)
+        assertEquals(0.54f, short.start, 0.01f)
         assertTrue(short.start < short.endInclusive)
     }
 
