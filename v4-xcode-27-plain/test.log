@@ -48,3 +48,4 @@ MISSING Close
     t =    24.79s Open com.apple.mobilesafari with URL http://localhost:8123/
     t =    24.80s     Launch com.apple.mobilesafari
     t =    26.60s         Wait for accessibility to load
+    t =    86.80s             Capturing diagnostic spindump
