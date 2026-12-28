@@ -340,7 +340,6 @@ private fun SongPill(
                     deck.grab()
                 },
                 onDragStopped = { velocity ->
-                    println("## stopped at ${deck.dragOffset} v=$velocity need $skipDistancePx $skipVelocityPx")
                     val direction = swipeResult(deck.dragOffset, velocity, skipDistancePx, skipVelocityPx)
                     if (direction != null) skip(direction)
                     settle(if (direction != null) SKIP_SONG_WAIT_MS else 0L)
@@ -377,7 +376,6 @@ private fun SongPill(
             SkipHint(deck, SkipDirection.NEXT, skipDistancePx, Modifier.align(Alignment.CenterEnd).padding(end = 14.dp))
             deck.visible.forEach { card ->
                 key(card) {
-                    println("## compose ${card.songId} of ${deck.visible.map { it.songId }}")
                     val cardSong = texts[card.songId] ?: song
                     val isCurrent = card.songId == song.id
                     Row(
@@ -386,7 +384,6 @@ private fun SongPill(
                             .graphicsLayer {
                                 translationX = deck.offsetOf(card)
                                 alpha = deck.alphaOf(card)
-                                println("## layer ${card.songId} x=$translationX a=$alpha")
                             },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -512,12 +509,11 @@ private fun Modifier.softEndWhile(isMoving: () -> Boolean): Modifier = this
     .graphicsLayer {
         val moving = isMoving()
         clip = moving
-        compositingStrategy = if (moving && DEBUG_SOFT) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
     .drawWithContent {
         drawContent()
-        println("## draw moving=${isMoving()} size=$size soft=${DEBUG_SOFT}")
-        if (isMoving() && DEBUG_SOFT) {
+        if (isMoving()) {
             drawRect(
                 Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - SOFT_EDGE.toPx(), endX = size.width),
                 blendMode = BlendMode.DstIn
@@ -540,5 +536,3 @@ internal fun Color.readableOnDark(): Color {
 private fun lighten(from: Color, to: Color): Color? = (0..LIGHTEN_STEPS).firstNotNullOfOrNull { step ->
     lerp(from, to, step / LIGHTEN_STEPS.toFloat()).takeIf { it.luminance() >= READABLE_LUMINANCE }
 }
-
-var DEBUG_SOFT = true
