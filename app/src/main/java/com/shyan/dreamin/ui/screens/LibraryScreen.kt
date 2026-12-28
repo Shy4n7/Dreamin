@@ -109,9 +109,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 
 /** The parts of the Library that also open as a full list. */
-enum class LibraryList { Playlists, Favourites, Downloads }
+enum class LibraryList { Rewind, Playlists, Favourites, Downloads }
 
-private val PAGE_PADDING = 16.dp
+/** What the Library shows: its page, a full list, or a night of Rewind on top of either. */
+private data class LibraryPlace(val list: LibraryList?, val night: java.time.LocalDate?) {
+    val depth: Int get() = (if (list != null) 1 else 0) + (if (night != null) 1 else 0)
+}
+
+internal val PAGE_PADDING = 16.dp
 /** As high as Home's header, so nothing moves when the pages change. */
 private val HEADER_HEIGHT = 76.dp
 private val CARD_SIZE = 135.dp
@@ -129,6 +134,10 @@ fun LibraryScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     openList: LibraryList? = null,
     onOpenList: (LibraryList?) -> Unit = {},
+    rewind: RewindState = RewindState(emptyList(), emptyMap()) {},
+    openNight: java.time.LocalDate? = null,
+    onOpenNight: (java.time.LocalDate?) -> Unit = {},
+    onPlaySongs: (List<Song>, Boolean) -> Unit = { _, _ -> },
     litHeader: LitHeader = remember { LitHeader() },
     isShown: Boolean = true,
     hasLight: Boolean = false,
@@ -152,6 +161,7 @@ fun LibraryScreen(
     val colors = LocalDreaminColors.current
     // Kept here, so the page is where the person left it when they come back from a full list.
     val pageState = rememberLazyListState()
+    val nightsState = rememberLazyListState()
     var showCreateDialog by remember { mutableStateOf(false) }
     val onNewPlaylist = { showCreateDialog = true }
 
@@ -169,16 +179,32 @@ fun LibraryScreen(
 
         // The pages have no background, so the light behind the header stays still while they change.
         AnimatedContent(
-            targetState = openList,
+            targetState = LibraryPlace(openList, openNight),
             transitionSpec = {
-                val side = if (targetState != null) 1 else -1
+                val side = if (targetState.depth > initialState.depth) 1 else -1
                 (slideInHorizontally(DreaminMotion.standard()) { side * it / 4 } + fadeIn(tween(DreaminMotion.DurationMedium))) togetherWith
                     (slideOutHorizontally(DreaminMotion.standard()) { -side * it / 4 } + fadeOut(tween(DreaminMotion.DurationShort)))
             },
             label = "library_list"
-        ) { list ->
-            val isListShown = isShown && list == openList
-            when (list) {
+        ) { place ->
+            val isListShown = isShown && place.list == openList && place.night == openNight
+            val night = remember(place, rewind.nights) { place.night?.let { date -> rewind.nights?.firstOrNull { it.date == date } } }
+            if (night != null) {
+                NightPage(
+                    night = night,
+                    rewind = rewind,
+                    currentSong = state.currentSong,
+                    playColor = Color(state.dominantColor),
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenNight(null) },
+                    onSongClick = { song -> onSongClickInList(song, night.songs) },
+                    onPlay = { isShuffled -> onPlaySongs(night.songs, isShuffled) }
+                )
+                return@AnimatedContent
+            }
+            when (place.list) {
                 null -> LibraryPage(
                     state = state,
                     listState = pageState,
@@ -187,6 +213,8 @@ fun LibraryScreen(
                     bottomPadding = bottomPadding,
                     onNewPlaylist = onNewPlaylist,
                     onOpenList = onOpenList,
+                    rewind = rewind,
+                    onOpenNight = onOpenNight,
                     onOpenPlaylist = onOpenPlaylist,
                     onPlayPlaylist = onPlayPlaylist,
                     onSongClickInList = onSongClickInList,
@@ -194,6 +222,15 @@ fun LibraryScreen(
                     onSyncSpotifyPlaylist = onSyncSpotifyPlaylist,
                     onDismissSpotifySyncAlert = onDismissSpotifySyncAlert,
                     onUnlinkSpotifyPlaylist = onUnlinkSpotifyPlaylist
+                )
+                LibraryList.Rewind -> RewindPage(
+                    rewind = rewind,
+                    listState = nightsState,
+                    litHeader = litHeader,
+                    isShown = isListShown,
+                    bottomPadding = bottomPadding,
+                    onBack = { onOpenList(null) },
+                    onOpenNight = onOpenNight
                 )
                 LibraryList.Playlists -> PlaylistsPage(
                     playlists = state.playlists,
@@ -311,6 +348,8 @@ private fun LibraryPage(
     bottomPadding: androidx.compose.ui.unit.Dp,
     onNewPlaylist: () -> Unit,
     onOpenList: (LibraryList) -> Unit,
+    rewind: RewindState,
+    onOpenNight: (java.time.LocalDate) -> Unit,
     onOpenPlaylist: (Long) -> Unit,
     onPlayPlaylist: (Long) -> Unit,
     onSongClickInList: (Song, List<Song>) -> Unit,
@@ -348,6 +387,20 @@ private fun LibraryPage(
                 onUnlink = { onUnlinkSpotifyPlaylist(alert.playlistId) },
                 isSyncing = state.isSyncingSpotifyPlaylist
             )
+        }
+
+        val nights = rewind.nights
+        item(key = "rewind_title", contentType = "SectionHeader") {
+            LibrarySection("Rewind", nights?.size ?: 0, hasMore = (nights?.size ?: 0) > 1, link = "All nights") { onOpenList(LibraryList.Rewind) }
+        }
+        item(key = "rewind", contentType = "Rewind") {
+            val newest = nights?.firstOrNull()
+            when {
+                newest != null -> LastNight(newest, rewind) { onOpenNight(newest.date) }
+                nights != null -> NoNights()
+                // Holds the place while the history is being read, so the page does not jump.
+                else -> Spacer(modifier = Modifier.height(LAST_NIGHT_HEIGHT))
+            }
         }
 
         item(key = "playlists_title", contentType = "SectionHeader") {
@@ -488,7 +541,7 @@ private fun PlaylistsPage(
 
 /** A page's name in the style of Home, with one line below it. */
 @Composable
-private fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val colors = LocalDreaminColors.current
     Column(Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = HEADER_HEIGHT)) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -522,7 +575,7 @@ private fun NewPlaylistButton(onClick: () -> Unit) {
 
 /** The title of a part of the page. With [hasMore], all of it is a link to the full list. */
 @Composable
-private fun LibrarySection(title: String, count: Int, hasMore: Boolean, onShowAll: () -> Unit) {
+private fun LibrarySection(title: String, count: Int, hasMore: Boolean, link: String = "All $count", onShowAll: () -> Unit) {
     val colors = LocalDreaminColors.current
     Row(
         modifier = Modifier
@@ -541,7 +594,7 @@ private fun LibrarySection(title: String, count: Int, hasMore: Boolean, onShowAl
             modifier = Modifier.weight(1f)
         )
         if (hasMore) {
-            Text("All $count", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+            Text(link, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
@@ -672,7 +725,7 @@ private fun NoDownloads() = Hint(Icons.Outlined.Download, "No downloads yet", "T
 
 /** Says how to fill a part of the Library that is still empty. */
 @Composable
-private fun Hint(icon: ImageVector, title: String, text: String) {
+internal fun Hint(icon: ImageVector, title: String, text: String) {
     val colors = LocalDreaminColors.current
     Row(
         modifier = Modifier
@@ -694,9 +747,9 @@ private fun Hint(icon: ImageVector, title: String, text: String) {
     }
 }
 
-private fun counted(count: Int, word: String): String = if (count == 1) "1 $word" else "$count ${word}s"
+internal fun counted(count: Int, word: String): String = if (count == 1) "1 $word" else "$count ${word}s"
 
-private fun songCount(count: Int): String = counted(count, "song")
+internal fun songCount(count: Int): String = counted(count, "song")
 
 private fun playlistSongCount(playlist: com.shyan.dreamin.data.local.Playlist, artworkUrls: List<String>): String =
     songCount(if (playlist.songCount > 0) playlist.songCount else artworkUrls.size)
