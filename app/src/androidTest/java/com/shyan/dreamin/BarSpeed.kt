@@ -80,6 +80,8 @@ class BarSpeed {
             touch(MotionEvent.ACTION_UP, w * .5f, h * b, d); Thread.sleep(2500)
         }
         repeat(3) { swipe(.35f, .75f) }; Thread.sleep(2000); shot("x1_top")
+        swipe(.75f, .35f); Thread.sleep(3000); val far = LightCount.drawn.get(0); Thread.sleep(3000); Log.i("GLASS", "light frames in 3 s while scrolled away ${LightCount.drawn.get(0) - far}"); shot("x2_folded")
+        repeat(3) { swipe(.35f, .75f) }; Thread.sleep(1500); shot("x3_back_at_top")
         val t = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, w * .33f, t); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .5f, w * .33f, t); Thread.sleep(4000); shot("x4_search")
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500); shot("x4_search_no_keyboard")
         ins.runOnMainSync { if (vm.uiState.value.toString().contains("isSearchActive=true")) activity.onBackPressedDispatcher.onBackPressed() }

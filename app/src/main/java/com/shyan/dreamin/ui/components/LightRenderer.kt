@@ -18,6 +18,7 @@ import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.ceil
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -57,14 +58,9 @@ class LightFrame(
     /** Where the light comes from. Unlike the cover, which is the middle of the glass, it can move without bending a line. */
     val sourceX: Float,
     val sourceY: Float,
-    /** 0 while the light rises from the song in the bottom bar on Home, 1 when it fills Now Playing. */
+    /** 0 while the light is behind the header on Home, 1 when it fills Now Playing. */
     val grown: Float,
-    /** On Home, the height where the light has faded away and the height where it is full. */
-    val riseEnd: Float,
-    val riseStart: Float,
-    /** On Home, 1 while a song plays, less on pause and 0 without a song. */
-    val riseLight: Float,
-    /** On Home, how much light there is in the waves behind the header, and the height where the header ends. */
+    /** On Home, how much light there is in the waves behind the header (1 while a song plays), and the height where the header ends. */
     val headerLight: Float,
     val headerEnd: Float
 )
@@ -72,8 +68,8 @@ class LightFrame(
 /** The screens that show the light. Only one of them is drawn at a time. */
 enum class LightPlace { Home, NowPlaying }
 
-/** The size of a view's drawing surface. */
-internal data class LightSurfaceSize(val width: Int, val height: Int)
+/** The size of a view's drawing surface. A view that covers only the top of the screen has a smaller [height]. */
+internal data class LightSurfaceSize(val width: Int, val height: Int, val screenHeight: Int)
 
 /**
  * Draws the app's light on its own thread: a sheet of rays bends through a moving glass
@@ -119,6 +115,7 @@ class LightRenderer(
     private val targets = arrayOfNulls<Target>(LightPlace.entries.size)
     private var current: Target? = null
     private var failed = false
+    // The picture that would fill the whole screen. A view on the top part of it shows its upper rows.
     private var width = 0
     private var height = 0
 
@@ -139,6 +136,7 @@ class LightRenderer(
     private val lightTexture = IntArray(1)
     private val lightFramebuffer = IntArray(1)
     private var averagedFrames = 0
+    private var averagedPart = 1f
     private var stillFrames = 0
     private var frameNumber = 0
     private var lastStartMs = 0L
@@ -501,7 +499,7 @@ class LightRenderer(
         // When the app comes back from the background, the view gives its surface the full view size
         // again without telling anyone. The light would then fill only a corner of it.
         target.texture.setDefaultBufferSize(target.size.width, target.size.height)
-        drawScreen(frame)
+        drawScreen(frame, target.size)
         val isFinished = waitForGpu()
         val shortestFrameMs = if (frame.place == LightPlace.Home && frame.grown == 0f) HOME_FRAME_MS else FRAME_MS
         pace.frameDrawn(startMs, SystemClock.uptimeMillis(), shortestFrameMs)
@@ -527,9 +525,9 @@ class LightRenderer(
     /** Both screens share one picture, so this only does something when the size of the screen changes. */
     private fun fitScreen(size: LightSurfaceSize): Boolean {
         if (size.width <= 0 || size.height <= 0) return false
-        if (size.width != width || size.height != height) {
+        if (size.width != width || size.screenHeight != height) {
             width = size.width
-            height = size.height
+            height = size.screenHeight
             createLightBuffer()
         }
         return true
@@ -549,6 +547,9 @@ class LightRenderer(
         }
         lastFrame = frame
         lastStartMs = startMs
+        val region = visiblePart(frame)
+        if (region != averagedPart) averagedFrames = 0
+        averagedPart = region
         // Eight bits per colour are too coarse to average without leaving traces.
         if (lightFormat != GLES30.GL_RGBA16F) averagedFrames = 0
         averagedFrames = minOf(averagedFrames + 1, maxOf(moving, stillFrames))
@@ -579,8 +580,6 @@ class LightRenderer(
         GLES30.glUniform2f(uniform("bend.uCoverCenter"), frame.coverX, frame.coverY)
         GLES30.glUniform1f(uniform("bend.uCoverSize"), frame.coverSize)
         GLES30.glUniform2f(uniform("bend.uSource"), frame.sourceX, frame.sourceY)
-        // The light behind the header belongs to Home. It leaves while Now Playing opens.
-        GLES30.glUniform1f(uniform("bend.uHeader"), if (frame.headerLight > 0f) 1f - frame.grown else 0f)
         GLES30.glUniform4fv(uniform("bend.uGlass"), 1, frame.glass, 0)
         GLES30.glUniform1i(uniform("bend.uCoverA"), 1)
         GLES30.glUniform1i(uniform("bend.uCoverB"), 2)
@@ -597,6 +596,12 @@ class LightRenderer(
         GLES30.glBindBufferBase(GLES30.GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0)
     }
 
+    /** The part of the screen, from the top, that [frame] can light up. The rest is not drawn at all. */
+    private fun visiblePart(frame: LightFrame): Float {
+        if (frame.grown > 0f) return 1f
+        return ((homeViewHeight(frame.headerEnd) + GLOW_REACH) * width / height).coerceAtMost(1f)
+    }
+
     private fun drawRays(frame: LightFrame, share: Float) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lightFramebuffer[0])
         GLES30.glViewport(0, 0, lightWidth, lightHeight)
@@ -605,6 +610,9 @@ class LightRenderer(
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
+        val lit = ceil(lightHeight * visiblePart(frame)).toInt()
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(0, lightHeight - lit, lightWidth, lit)
         if (share < 1f) {
             GLES30.glUseProgram(fadeProgram)
             GLES30.glUniform1f(uniform("fade.uKeep"), 1f - share)
@@ -631,6 +639,7 @@ class LightRenderer(
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, INDEX_COUNT, GLES30.GL_UNSIGNED_INT, 0)
         }
         GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -638,9 +647,10 @@ class LightRenderer(
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
-    private fun drawScreen(frame: LightFrame) {
+    private fun drawScreen(frame: LightFrame, view: LightSurfaceSize) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glViewport(0, 0, width, height)
+        // OpenGL counts from the bottom, and the top of the screen belongs at the top of the view.
+        GLES30.glViewport(0, view.height - height, width, height)
         GLES30.glUseProgram(screenProgram)
         GLES30.glUniform1i(uniform("screen.uLight"), 0)
         GLES30.glUniform2f(uniform("screen.uTexel"), 1f / lightWidth, 1f / lightHeight)
@@ -652,8 +662,6 @@ class LightRenderer(
         GLES30.glUniform3fv(uniform("screen.uSecondary"), 1, frame.secondary, 0)
         GLES30.glUniform2f(uniform("screen.uSource"), frame.sourceX, frame.sourceY)
         GLES30.glUniform1f(uniform("screen.uGrown"), frame.grown)
-        GLES30.glUniform2f(uniform("screen.uRise"), frame.riseEnd, frame.riseStart)
-        GLES30.glUniform1f(uniform("screen.uRiseLight"), frame.riseLight)
         GLES30.glUniform1f(uniform("screen.uHeaderLight"), frame.headerLight)
         GLES30.glUniform1f(uniform("screen.uHeaderEnd"), frame.headerEnd)
         GLES30.glUniform1f(uniform("screen.uHeaderWaves"), if (com.shyan.dreamin.LightCount.waves) 1f else 0f)
@@ -674,6 +682,8 @@ class LightRenderer(
         const val MIN_AVERAGE = 2
         const val MAX_AVERAGE = 6
         const val NUDGES = 16
+        /** How far the soft glow around a line reaches, in screen widths. */
+        const val GLOW_REACH = 0.15f
         const val SETTLE_FRAMES = 16
         const val SETTLE_DELAY_MS = 50L
         const val RAY_COUNT = (GRID_X + 1) * (GRID_Y + 1)
@@ -706,6 +716,9 @@ internal fun nudge(index: Int, base: Int): Float {
     }
     return result - 0.5f
 }
+
+/** How much of the screen Home's view of the light covers, in screen widths from the top. The lowest wave dips a little below the header. */
+internal fun homeViewHeight(headerEnd: Float): Float = headerEnd + 0.06f
 
 private const val FRAME_MS = 15L
 private const val HOME_FRAME_MS = 31L

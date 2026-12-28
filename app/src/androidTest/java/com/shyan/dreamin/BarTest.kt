@@ -112,7 +112,7 @@ class BarPictures {
     }
 
     @org.junit.Test
-    fun headersongs() { start(); for (k in listOf(2, 0, 6)) { play(k); toTop(); both("g_song$k", 720) } }
+    fun headersongs() { start(); for (k in listOf(2, 3)) { play(k); toTop(); both("g_song$k", 720) } }
 
     @org.junit.Test
     fun headeropening() {

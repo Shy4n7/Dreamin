@@ -45,7 +45,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,8 +57,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -154,8 +151,6 @@ private fun MainAppScaffold(
         currentScreen == Screen.Home && !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
         else -> null
     }
-    // Where the song sits in the bottom bar, in screen widths from the top. The light on Home rises from it.
-    var songY by remember { mutableFloatStateOf(1.9f) }
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
         songId = state.currentSong?.id,
@@ -167,8 +162,7 @@ private fun MainAppScaffold(
         isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
         place = lightPlace,
         isGrown = isNowPlayingOpen,
-        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers,
-        songY = { songY }
+        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
@@ -290,11 +284,7 @@ private fun MainAppScaffold(
                         onNext         = vm::playNext,
                         onPrevious     = vm::playPrevious,
                         dominantColor  = Color(state.dominantColor),
-                        hazeState      = hazeState,
-                        onSongPlaced   = { place ->
-                            val screenWidth = place.findRootCoordinates().size.width
-                            if (screenWidth > 0) songY = place.boundsInRoot().center.y / screenWidth
-                        }
+                        hazeState      = hazeState
                     )
                 }
             }
