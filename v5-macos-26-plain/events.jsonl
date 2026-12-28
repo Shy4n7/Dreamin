@@ -28,3 +28,6 @@
 {"src": "test", "w": 1798500992528, "ev": "unlocked-plain"}
 {"src": "test", "w": 1798500992831, "ev": "away-plain"}
 {"src": "page", "r": 1798500996088, "w": 1798500995987, "ev": "visibility", "mode": "none", "home": false, "vis": "hidden", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "page", "r": 1798501041151, "w": 1798501038962, "ev": "visibility", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798501041814, "ev": "back-plain"}
+{"src": "test", "w": 1798501044692, "ev": "done"}

@@ -973,3 +973,36 @@ MARK unlock-plain
 MARK unlocked-plain
 MARK away-plain
     t =   318.03s Pressing Home button
+    t =   363.58s Open com.apple.mobilesafari
+    t =   363.58s     Activate com.apple.mobilesafari
+    t =   363.70s         Wait for com.apple.mobilesafari to idle
+MARK back-plain
+    t =   367.03s Waiting 8.0s for Any (First Match) to exist
+    t =   368.09s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   368.10s         Checking existence of `Any (First Match)`
+    t =   368.47s Find the Any (First Match)
+    t =   368.70s Tap "Stop all" Button
+    t =   368.70s     Wait for com.apple.mobilesafari to idle
+    t =   368.70s     Find the "Stop all" Button
+    t =   368.88s     Check for interrupting elements affecting "Stop all" Button
+    t =   369.06s     Synthesize event
+    t =   369.47s     Wait for com.apple.mobilesafari to idle
+MARK done
+    t =   371.84s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' passed (372.326 seconds).
+Test Suite 'WebAppTests' passed at 2026-12-28 23:37:27.419.
+	 Executed 1 test, with 0 failures (0 unexpected) in 372.326 (372.331) seconds
+Test Suite 'Tests.xctest' passed at 2026-12-28 23:37:27.420.
+	 Executed 1 test, with 0 failures (0 unexpected) in 372.326 (372.332) seconds
+Test Suite 'All tests' passed at 2026-12-28 23:37:27.420.
+	 Executed 1 test, with 0 failures (0 unexpected) in 372.326 (372.338) seconds
+2026-12-28 23:37:28.711 xcodebuild[7771:28596] [MT] IDETestOperationsObserverDebug: 437.502 elapsed -- Testing started completed.
+2026-12-28 23:37:28.711 xcodebuild[7771:28596] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 23:37:28.711 xcodebuild[7771:28596] [MT] IDETestOperationsObserverDebug: 437.502 sec, +437.502 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Dreamin/Dreamin/dd/Logs/Test/Test-Check-2026.12.28_23-30-06-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
