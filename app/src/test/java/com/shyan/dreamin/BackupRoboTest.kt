@@ -43,9 +43,16 @@ class BackupRoboTest {
         val out = java.io.ByteArrayOutputStream(); Bitmap.createScaledBitmap(all, 720, 720 * all.height / all.width, true).compress(Bitmap.CompressFormat.JPEG, 90, out)
         android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> println("SHOT $name %03d ".format(i) + part) }
     }
+    /** Off the main thread, which has to be free for the picture loader. */
+    private fun off(act: suspend () -> Unit) {
+        checkNotNull(context); var failure: Throwable? = null
+        val t = Thread { try { runBlocking { act() } } catch (e: Throwable) { failure = e } }.apply { start() }
+        while (t.isAlive) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(10) }
+        failure?.let { throw it }
+    }
     private fun db(name: String) = Room.databaseBuilder(context, AppDatabase::class.java, name).allowMainThreadQueries().build()
 
-    @Test fun backupComesBack() = runBlocking {
+    @Test fun backupComesBack() = off {
         val db = db("a"); val dao = db.playlistDao()
         val cover = File(context.filesDir, "playlist_covers/mine.jpg").apply { parentFile!!.mkdirs(); outputStream().use { Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
         fun songs(list: Long, vararg ids: String) = ids.mapIndexed { i, id -> PlaylistSongEntity(playlistId = list, songId = id, title = "Title $id", artist = "Artist & Co", artworkUrl = "https://x/$id.jpg", position = i) }
@@ -84,7 +91,7 @@ class BackupRoboTest {
         listOf(db, other, third).forEach { it.close() }
     }
 
-    @Test fun savedNamesAreCleaned() = runBlocking {
+    @Test fun savedNamesAreCleaned() = off {
         val name = "dreamin_db"
         db(name).apply {
             favoriteDao().insert(FavoriteEntity("1", "T", "Dev Prakash, &, Baby", "")); favoriteDao().insert(FavoriteEntity("2", "T2", "Simon & Garfunkel", ""))

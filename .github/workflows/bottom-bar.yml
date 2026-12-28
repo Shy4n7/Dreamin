@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   frames:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['--tests *RoboTest', '']
     if: "contains(github.event.head_commit.message, '[frames]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -18,7 +22,7 @@ jobs:
         with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
       - run: |
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
-          for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --continue > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
+          for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --continue ${{ matrix.part }} > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
           cut -c1-4000 out.txt; git status --short app/schemas
           grep -q 'BUILD SUCCESSFUL' out.txt
   device:
