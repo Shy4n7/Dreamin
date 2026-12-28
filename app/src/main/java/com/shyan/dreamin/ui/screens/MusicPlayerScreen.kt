@@ -248,7 +248,8 @@ private fun MainAppScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.6f))))
+                        // The page fades out toward the bottom edge, so its rows do not show below the bar.
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to colors.background.copy(alpha = 0.3f), 0.9f to colors.background.copy(alpha = 0.9f)))
                 ) {
                     AnimatedVisibility(
                         visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen,
