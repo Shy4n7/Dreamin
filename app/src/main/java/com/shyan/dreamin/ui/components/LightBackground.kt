@@ -13,12 +13,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,16 +44,21 @@ import com.shyan.dreamin.R
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.min
 
 private const val COVER_PX = 128
 private const val MAX_SURFACE_WIDTH = 540
 private const val SONG_CHANGE_MS = 2400
+private const val LIGHT_CHANGE_MS = 1200
 private const val SHARPEN_MS = 2400
 private const val SOFTEN_MS = 800
 private const val START_SECONDS = 20.0
+private const val TILT_FOLLOW_SECONDS = 0.07f
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
 @Stable
@@ -69,31 +77,10 @@ fun glassForSong(songId: String?): FloatArray {
     return floatArrayOf(seed % 97 / 97f * turn, seed % 89 / 89f * turn, seed % 83 / 83f * turn, seed % 79 / 79f * turn)
 }
 
-/** The covers and glass shapes the light is moving between while the song changes. */
+/** One song's cover and glass, and how far its light has replaced the light before it (0 to 1). */
 @Stable
-private class LightSong(cover: Bitmap, glass: FloatArray) {
-    var fromCover by mutableStateOf(cover)
-    var toCover by mutableStateOf(cover)
-    var fromGlass by mutableStateOf(glass)
-    var toGlass by mutableStateOf(glass)
-    val progress = Animatable(1f)
-
-    fun glassNow(): FloatArray {
-        val k = progress.value
-        return FloatArray(4) { fromGlass[it] + (toGlass[it] - fromGlass[it]) * k }
-    }
-
-    /** Starts from what is on screen right now, so skipping quickly never makes the light jump. */
-    suspend fun moveTo(cover: Bitmap, glass: FloatArray) {
-        val shownCover = blend(fromCover, toCover, progress.value)
-        val shownGlass = glassNow()
-        progress.snapTo(0f)
-        fromCover = shownCover
-        fromGlass = shownGlass
-        toCover = cover
-        toGlass = glass
-        progress.animateTo(1f, tween(SONG_CHANGE_MS, easing = FastOutSlowInEasing))
-    }
+private class LightSong(val cover: Bitmap, val glass: FloatArray, arrival: Float) {
+    val arrival = Animatable(arrival)
 }
 
 /**
@@ -129,24 +116,20 @@ fun LightBackground(
         label = "light_softness"
     )
     val clock = rememberPlaybackClock(isPlaying)
-    val currentTilt by rememberUpdatedState(tilt)
+    val shownTilt = rememberLightTilt(tilt)
     val currentDim by rememberUpdatedState(dim)
     val currentOnUnavailable by rememberUpdatedState(onUnavailable)
 
-    val song = remember { LightSong(plainCover(dominantColor, secondaryColor), glassForSong(songId)) }
+    var song by remember { mutableStateOf(LightSong(plainCover(dominantColor, secondaryColor), glassForSong(songId), arrival = 1f)) }
     var isFirstSong by remember { mutableStateOf(true) }
     LaunchedEffect(songId, artworkUrl) {
         val cover = loadCover(context, artworkUrl) ?: plainCover(dominantColor, secondaryColor)
-        if (isFirstSong) {
-            isFirstSong = false
-            song.fromCover = cover
-            song.toCover = cover
-            song.fromGlass = glassForSong(songId)
-            song.toGlass = song.fromGlass
-        } else {
-            song.moveTo(cover, glassForSong(songId))
-        }
+        // Skipping quickly never cuts a change short: the light finishes it and then goes to the latest song.
+        snapshotFlow { song.arrival.value }.first { it == 1f }
+        song = LightSong(cover, glassForSong(songId), arrival = if (isFirstSong) 1f else 0f)
+        isFirstSong = false
     }
+    LaunchedEffect(song) { song.arrival.animateTo(1f, tween(LIGHT_CHANGE_MS, easing = LinearEasing)) }
 
     var isShown by remember { mutableStateOf(false) }
     val renderer = remember {
@@ -167,11 +150,10 @@ fun LightBackground(
                 time = (START_SECONDS + clock.seconds).toFloat(),
                 softness = softness.value,
                 dim = currentDim().coerceIn(0f, 1f),
-                tilt = currentTilt(),
-                coverFrom = song.fromCover,
-                coverTo = song.toCover,
-                coverMix = song.progress.value,
-                glass = song.glassNow(),
+                tilt = shownTilt.floatValue,
+                cover = song.cover,
+                glass = song.glass,
+                arrival = song.arrival.value,
                 background = background,
                 dominant = dominant.value.toRgb(),
                 secondary = secondary.value.toRgb(),
@@ -197,6 +179,35 @@ fun LightBackground(
             .fillMaxSize()
             .graphicsLayer { alpha = shownAlpha.value }
     )
+}
+
+/**
+ * Follows [target] (-1 to 1) a little behind, like liquid, so the light never jumps when the cover
+ * does. Runs only while there is something to catch up with.
+ */
+@Composable
+private fun rememberLightTilt(target: () -> Float): FloatState {
+    val currentTarget by rememberUpdatedState(target)
+    val shown = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            snapshotFlow { currentTarget().coerceIn(-1f, 1f) }.first { it != shown.floatValue }
+            var lastNanos = withFrameNanos { it }
+            while (shown.floatValue != currentTarget().coerceIn(-1f, 1f)) {
+                withFrameNanos { now ->
+                    shown.floatValue = follow(shown.floatValue, currentTarget().coerceIn(-1f, 1f), (now - lastNanos) / 1e9f)
+                    lastNanos = now
+                }
+            }
+        }
+    }
+    return shown
+}
+
+/** Moves [shown] toward [target] by what [seconds] allow, and lands on it exactly. */
+internal fun follow(shown: Float, target: Float, seconds: Float): Float {
+    val next = shown + (target - shown) * (1f - exp(-seconds.coerceIn(0f, 0.05f) / TILT_FOLLOW_SECONDS))
+    return if (abs(target - next) < 0.002f) target else next
 }
 
 /** Hands the view's surface to the renderer, at a resolution that is kind to the battery. */
@@ -271,12 +282,4 @@ private fun plainCover(top: Color, bottom: Color): Bitmap {
     canvas.drawColor(top.toArgb())
     canvas.drawRect(0f, COVER_PX / 2f, COVER_PX.toFloat(), COVER_PX.toFloat(), Paint().apply { color = bottom.toArgb() })
     return cover
-}
-
-private fun blend(from: Bitmap, to: Bitmap, amount: Float): Bitmap {
-    if (amount >= 1f) return to
-    if (amount <= 0f) return from
-    val mixed = from.copy(Bitmap.Config.ARGB_8888, true)
-    Canvas(mixed).drawBitmap(to, 0f, 0f, Paint().apply { alpha = (amount * 255).toInt() })
-    return mixed
 }

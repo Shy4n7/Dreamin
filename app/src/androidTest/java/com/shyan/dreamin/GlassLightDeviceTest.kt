@@ -408,4 +408,57 @@ class GlassLightDeviceTest {
         }
         activity.finish()
     }
+
+    /** Drags the cover sideways and the page down, skips a song, and takes pictures on the way. */
+    @Test
+    fun l_swipes() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs.first(), songs) }
+        Thread.sleep(8_000)
+        var downAt = 0L
+        fun touch(action: Int, x: Float, y: Float) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (action == 0) downAt = now
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true)
+        }
+        touch(0, 309f, 2130f); Thread.sleep(60); touch(1, 309f, 2130f)
+        Thread.sleep(9_000)
+        val taken = mutableListOf<Pair<String, Bitmap>>()
+        var from = 0L
+        fun take(name: String) {
+            val ms = android.os.SystemClock.uptimeMillis() - from
+            ins.uiAutomation.takeScreenshot()?.let { taken += "${name}_${ms}" to it.copy(Bitmap.Config.ARGB_8888, false) }
+        }
+        fun drag(dx: Float, dy: Float, steps: Int, name: String) {
+            touch(0, 540f, 900f)
+            for (i in 1..steps) { touch(2, 540f + dx * i / steps, 900f + dy * i / steps); Thread.sleep(25); if (i == steps / 2 || i == steps) take(name) }
+        }
+        take("still")
+        drag(-150f, 0f, 12, "side")
+        for (i in 12 downTo 0) { touch(2, 540f - 150f * i / 12, 900f); Thread.sleep(25) }
+        touch(1, 540f, 900f)
+        Thread.sleep(3_000)
+        drag(0f, 420f, 14, "down")
+        for (i in 14 downTo 0) { touch(2, 540f, 900f + 420f * i / 14); Thread.sleep(25) }
+        touch(1, 540f, 900f)
+        Thread.sleep(3_000)
+        val before = vm.uiState.value.currentSong?.id
+        ins.runOnMainSync { vm.playNext() }
+        from = android.os.SystemClock.uptimeMillis()
+        repeat(9) { take("next"); Thread.sleep(150) }
+        Thread.sleep(4_000); take("after")
+        Log.i("GLASS", "song changed ${before != vm.uiState.value.currentSong?.id}")
+        measure(activity, "after")
+        for ((name, b) in taken) {
+            val out = java.io.ByteArrayOutputStream()
+            Bitmap.createScaledBitmap(b, 432, 432 * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 82, out)
+            android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(20) }
+        }
+        activity.finish()
+    }
 }

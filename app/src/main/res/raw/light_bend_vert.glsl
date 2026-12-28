@@ -8,13 +8,10 @@ layout(location = 0) in vec2 aGrid;
 uniform float uAspect;   // screen height / width
 uniform vec2 uNudge;     // moves the whole grid by part of a cell, differently in each frame
 uniform float uTime;
-uniform float uTilt;     // sideways push while the cover is dragged
 uniform vec2 uCoverCenter;
 uniform float uCoverSize;
 uniform vec4 uGlass;     // this song's glass
-uniform sampler2D uCoverA;
-uniform sampler2D uCoverB;
-uniform float uCoverMix;
+uniform sampler2D uCover;
 out vec2 vOrigin;  // where the ray leaves the glass
 out vec3 vColor;
 out vec2 vRest;    // where it would land if it did not bend
@@ -50,14 +47,14 @@ void main() {
     float travel = mix(0.55, 1.35, smoothstep(0.1, 1.25, r));
 
     vec2 uv = clamp(q / uCoverSize + 0.5, 0.04, 0.96);
-    vec3 cover = mix(textureLod(uCoverA, uv, 5.0).rgb, textureLod(uCoverB, uv, 5.0).rgb, uCoverMix);
+    vec3 cover = textureLod(uCover, uv, 5.0).rgb;
     float peak = max(cover.r, max(cover.g, cover.b));
     vOrigin = p;
     vColor = mix(cover, cover / max(peak, 0.05), 0.75) * (1.15 * exp(-r * r * 1.15) + 0.16);
     // The glass ends just outside the screen. Its rim fades out, so it never bends into view as a hard edge.
     vec2 toRim = min(p + 0.45, vec2(1.45, uAspect + 0.45) - p);
     vColor *= smoothstep(0.0, 0.3, min(toRim.x, toRim.y));
-    vRest = p + vec2(uTilt * (0.10 + 0.16 * r), 0.0);
+    vRest = p;
     vBend = slope * travel;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
 }

@@ -648,10 +648,11 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { screenCoordinates[0] = it }
             .graphicsLayer {
                 translationY = swipeOffsetY.value.coerceAtLeast(0f)
             }
+            // Inside the layer that moves the page, so pulling the page down does not move the light in it.
+            .onGloballyPositioned { screenCoordinates[0] = it }
             .background(colors.background)
     ) {
         // 🌌 Full-screen animated background spanning both pages: glass light, or the liquid mesh
@@ -664,7 +665,8 @@ fun NowPlayingScreen(
                 backgroundColor = colors.background,
                 isPlaying = state.playbackState is PlaybackState.Playing,
                 anchors = lightAnchors,
-                tilt = { artworkOffsetX.value / lightTiltPx },
+                // While the next cover comes in from the other side, the light just settles back.
+                tilt = { if (instantArtworkSwap) 0f else artworkOffsetX.value / lightTiltPx },
                 dim = { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) },
                 onUnavailable = { isLightAvailable = false }
             )
