@@ -1,3 +1,4 @@
+adb shell settings put global hide_error_dialogs 1
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -G 8M; adb logcat -c

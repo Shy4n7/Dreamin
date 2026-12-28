@@ -130,6 +130,11 @@ class GlassLightDeviceTest {
         activity.finish()
     }
 
+    private fun roots() = ins.uiAutomation.run {
+        serviceInfo = serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        windows.mapNotNull { it.root }
+    }
+
     private fun find(node: android.view.accessibility.AccessibilityNodeInfo?, text: String): android.graphics.Rect? {
         node ?: return null
         if (node.contentDescription?.contains(text) == true) return android.graphics.Rect().also { node.getBoundsInScreen(it) }
@@ -149,7 +154,8 @@ class GlassLightDeviceTest {
         ins.runOnMainSync { vm.playSong(songs.firstOrNull() ?: Song(id = "x", title = "Song", artist = "Artist", duration = 200_000L)) }
         Thread.sleep(12_000)
         var next: android.graphics.Rect? = null
-        for (i in 0 until 10) { next = find(ins.uiAutomation.rootInActiveWindow, "Skip to next track"); if (next != null) break; Thread.sleep(1000) }
+        for (i in 0 until 10) { next = roots().firstNotNullOfOrNull { find(it, "Skip to next track") }; if (next != null) break; Thread.sleep(1000) }
+        if (next == null) { Log.i("GLASS", "windows ${roots().map { it.packageName }}"); shot("stuck") }
         Log.i("GLASS", "mini player at $next, playback ${vm.uiState.value.playbackState::class.simpleName}")
         val at = next ?: return
         val now = android.os.SystemClock.uptimeMillis()
