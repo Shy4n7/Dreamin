@@ -8,3 +8,49 @@ Command line invocation:
 2026-12-28 23:19:00.180069+0000 Tests-Runner[8585:31929] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
 2026-12-28 23:19:00.223698+0000 Tests-Runner[8585:31927] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
 objc[8585]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10b288310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a654398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:19:17.956.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:19:17.960.
+Test Suite 'WebAppTests' started at 2026-12-28 23:19:17.961.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.00s Start Test at 2026-12-28 23:19:17.962
+    t =     1.77s Set Up
+MARK test-started
+    t =     2.48s Open com.apple.mobilesafari
+    t =     2.49s     Activate com.apple.mobilesafari
+    t =    14.74s         Wait for com.apple.mobilesafari to idle
+    t =    20.12s Waiting 2.0s for Any (First Match) to exist
+    t =    21.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    21.21s         Checking existence of `Any (First Match)`
+    t =    21.77s         Capturing element debug description
+    t =    22.13s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.13s         Checking existence of `Any (First Match)`
+    t =    22.26s         Capturing element debug description
+    t =    22.27s     Checking existence of `Any (First Match)`
+    t =    22.40s Collecting debug information to assist test failure triage
+    t =    22.40s     Requesting snapshot of accessibility hierarchy for app with pid 5245
+MISSING Continue
+    t =    22.65s Waiting 2.0s for Any (First Match) to exist
+    t =    23.71s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.71s         Checking existence of `Any (First Match)`
+    t =    23.82s         Capturing element debug description
+    t =    24.65s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    24.66s         Checking existence of `Any (First Match)`
+    t =    24.79s         Capturing element debug description
+    t =    24.79s     Checking existence of `Any (First Match)`
+    t =    24.92s Collecting debug information to assist test failure triage
+    t =    24.92s     Requesting snapshot of accessibility hierarchy for app with pid 5245
+MISSING Not Now
+    t =    25.03s Waiting 2.0s for Any (First Match) to exist
+    t =    26.10s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    26.10s         Checking existence of `Any (First Match)`
+    t =    26.17s Find the Any (First Match)
+    t =    26.32s Tap "xmark.circle.fill" Button
+    t =    26.32s     Wait for com.apple.mobilesafari to idle
+    t =    26.34s     Find the "xmark.circle.fill" Button
+    t =    26.41s     Check for interrupting elements affecting "xmark.circle.fill" Button
+    t =    26.60s     Synthesize event
+    t =    27.14s     Wait for com.apple.mobilesafari to idle
+    t =    27.97s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    27.97s     Launch com.apple.mobilesafari
+    t =    28.12s         Wait for accessibility to load
