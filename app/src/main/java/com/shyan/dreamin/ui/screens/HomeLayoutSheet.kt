@@ -142,7 +142,7 @@ internal fun HomeLayoutEditor(
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Your Home", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Your Home", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onSurface, modifier = Modifier.weight(1f))
             if (layout != HomeLayout()) {
                 TextButton(onClick = { haptic.confirm(); onChange(HomeLayout()) }) {
                     Text("Reset", color = colors.primary, fontWeight = FontWeight.SemiBold)
