@@ -79,3 +79,33 @@
 {"src": "server", "w": 1798501243969, "ev": "song-request", "path": "/two.m4a?m=plain&t=1798501243684", "range": "bytes=0-647565", "down": false}
 {"src": "page", "r": 1798501244055, "w": 1798501244033, "ev": "next-ok", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 0, "paused": false, "ctx": null}
 {"src": "page", "r": 1798501244695, "w": 1798501244654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 0.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501246676, "w": 1798501246653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 2.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501248671, "w": 1798501248653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 4.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501250672, "w": 1798501250654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 6.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501252742, "w": 1798501252654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 8.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501254692, "w": 1798501254654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 10.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501256872, "w": 1798501256655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 12.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501258676, "w": 1798501258653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 14.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501260705, "w": 1798501260655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 16.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501262663, "w": 1798501262653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 18.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501264664, "w": 1798501264653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 20.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501266669, "w": 1798501266654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 22.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501268674, "w": 1798501268655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 24.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501270722, "w": 1798501270655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 26.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501272669, "w": 1798501272654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 28.6, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501274178, "w": 1798501274108, "ev": "audio-pause", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501274178, "w": 1798501274108, "ev": "ended", "mode": "plain", "home": true, "vis": "hidden", "song": "two", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798501274178, "w": 1798501274143, "ev": "audio-waiting", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 0, "paused": false, "ctx": null}
+{"src": "server", "w": 1798501274214, "ev": "song-request", "path": "/three.m4a?m=plain&t=1798501274108", "range": "bytes=0-1", "down": false}
+{"src": "server", "w": 1798501274415, "ev": "song-request", "path": "/three.m4a?m=plain&t=1798501274108", "range": "bytes=0-630002", "down": false}
+{"src": "page", "r": 1798501274510, "w": 1798501274479, "ev": "next-ok", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798501274666, "w": 1798501274654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 0.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501276666, "w": 1798501276655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 2.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501278679, "w": 1798501278654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 4.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501280681, "w": 1798501280654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 6.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501282684, "w": 1798501282655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 8.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501284663, "w": 1798501284653, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 10.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501286662, "w": 1798501286655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 12.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501288664, "w": 1798501288654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 14.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501290682, "w": 1798501290654, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 16.1, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798501292674, "w": 1798501292655, "ev": "tick", "mode": "plain", "home": true, "vis": "hidden", "song": "three", "pos": 18.1, "paused": false, "ctx": null, "level": null}
