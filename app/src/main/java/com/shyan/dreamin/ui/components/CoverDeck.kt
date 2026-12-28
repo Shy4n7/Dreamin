@@ -1,6 +1,7 @@
 package com.shyan.dreamin.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -138,7 +139,7 @@ class CoverSlide(
 
     internal suspend fun play() = coroutineScope {
         launch { out.animateTo(1f, DreaminMotion.exit(DreaminMotion.DurationMedium)) }
-        launch { fade.animateTo(1f, tween(DreaminMotion.DurationShort)) }
+        launch { fade.animateTo(1f, tween(DreaminMotion.DurationInstant, easing = LinearEasing)) }
         // Does not swing past the middle, which would look like coming from the other side.
         arrive.animateTo(1f, DreaminMotion.smooth())
     }

@@ -521,9 +521,8 @@ fun NowPlayingScreen(
         }
     }
 
-    LaunchedEffect(covers, song?.id, song?.displayArtworkUrl, state.currentQueueIndex) {
-        covers.show(song?.id, song?.displayArtworkUrl, state.currentQueueIndex, state.queue.size)
-    }
+    // Runs with the frame that brings the new song, not one frame later.
+    SideEffect { covers.show(song?.id, song?.displayArtworkUrl, state.currentQueueIndex, state.queue.size) }
 
     val coverSlide = covers.slide
     LaunchedEffect(coverSlide) { if (coverSlide != null) covers.play(coverSlide) }
