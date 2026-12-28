@@ -99,7 +99,6 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
-import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 

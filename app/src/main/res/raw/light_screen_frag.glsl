@@ -22,7 +22,7 @@ const float BEHIND_HEADER = 0.56;
 // How much of the light behind the header is left right behind the name and the greeting.
 const float BEHIND_NAME = 0.40;
 // The brightest a line of light may get behind lyrics, so white words stay readable on it.
-const float BEHIND_WORDS = 0.42;
+const float BEHIND_WORDS = 0.34;
 
 float noise(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
