@@ -85,7 +85,12 @@ class BottomBarRoboTest {
     private fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); if (it % 8 == 0) Thread.sleep(10) }
 
     private fun shot(name: String) {
-        val all = rule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()); looper.idle()
+        val view = rule.activity.window.decorView
+        val all = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        var result = -1
+        android.view.PixelCopy.request(rule.activity.window, all, { result = it }, android.os.Handler(android.os.Looper.getMainLooper())); looper.idle()
+        check(result == 0) { "no picture: $result" }
         val cut = Bitmap.createBitmap(all, 0, all.height * 6 / 10, all.width, all.height * 4 / 10)
         val out = java.io.ByteArrayOutputStream(); cut.compress(Bitmap.CompressFormat.JPEG, 90, out)
         android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> println("SHOT $name %03d ".format(i) + part) }
@@ -114,17 +119,17 @@ class BottomBarRoboTest {
     @Test @org.robolectric.annotation.Config(qualifiers = "w320dp-h360dp-400dpi") fun smallPhone() { index = 0; start(); shot("11_small_phone") }
 
     @Test fun swipeToNext() {
-        start(); drag(*FloatArray(7) { -10f }); rest(); frames(2); shot("20_held_left"); up()
+        start(); drag(*FloatArray(9) { -10f }); rest(); frames(2); shot("20_held_left"); up()
         for (i in 0..5) { frames(3); shot("21_let_go_$i") }
         frames(60); shot("22_next"); assertEquals(1, nexts); assertEquals(0, opened); assertEquals(2, index)
     }
     @Test fun swipeToPrevious() {
-        start(); drag(*FloatArray(7) { 10f }); rest(); frames(2); shot("30_held_right"); up(); frames(6); shot("31_let_go"); frames(60); shot("32_previous")
+        start(); drag(*FloatArray(9) { 10f }); rest(); frames(2); shot("30_held_right"); up(); frames(6); shot("31_let_go"); frames(60); shot("32_previous")
         assertEquals(1, previouses); assertEquals(0, index)
     }
     @Test fun aShortSwipeComesBack() { start(); drag(*FloatArray(4) { -8f }); rest(); up(); frames(60); assertEquals(0, nexts + previouses + opened); shot("40_back") }
-    @Test fun aFlickSkips() { start(); drag(-14f, -18f, -20f, stepMs = 8); up(); frames(60); assertEquals(1, nexts) }
-    @Test fun theLastSongComesBack() { index = 3; start(); drag(*FloatArray(7) { -10f }); rest(); up(); frames(80); assertEquals(1, nexts); assertEquals(3, index); shot("41_last_song") }
+    @Test fun aFlickSkips() { start(); drag(-20f, -9f, -9f, -9f, -9f, stepMs = 8); up(); frames(60); assertEquals(1, nexts) }
+    @Test fun theLastSongComesBack() { index = 3; start(); drag(*FloatArray(9) { -10f }); rest(); up(); frames(80); assertEquals(1, nexts); assertEquals(3, index); shot("41_last_song") }
     @Test fun tapsAndActions() {
         start()
         rule.onNodeWithText("Vellichudare", useUnmergedTree = false).performClick(); frames(5); assertEquals(1, opened)

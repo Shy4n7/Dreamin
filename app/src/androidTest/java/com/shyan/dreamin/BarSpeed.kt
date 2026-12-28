@@ -1,0 +1,60 @@
+package com.shyan.dreamin
+
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
+import android.view.FrameMetrics
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.Window
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
+import java.util.Collections
+
+/** The same measurement for the build before and after, on the real clock. */
+class BarSpeed {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private val name = InstrumentationRegistry.getArguments().getString("label")
+    private fun touch(action: Int, x: Float, y: Float, down: Long) =
+        ins.uiAutomation.injectInputEvent(MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }, false)
+
+    private fun measure(activity: MainActivity, label: String, seconds: Int = 10, during: () -> Unit = {}) {
+        val totals = Collections.synchronizedList(mutableListOf<Double>())
+        val thread = HandlerThread("metrics").apply { start() }
+        val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> totals += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6 }
+        val light = LightCount.drawn.get(0); val cpu = android.os.Process.getElapsedCpuTime(); val from = SystemClock.uptimeMillis()
+        ins.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
+        while (SystemClock.uptimeMillis() < from + seconds * 1000) { during(); Thread.sleep(50) }
+        ins.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+        val took = (SystemClock.uptimeMillis() - from) / 1000.0
+        val s = totals.toList().sorted()
+        Log.i("GLASS", "SPEED $name | $label | %.1f frames/s | frame ms p50 %.0f p90 %.0f | light %.1f/s | cpu %.0f%%".format(s.size / took, s.getOrElse(s.size / 2) { -1.0 }, s.getOrElse(s.size * 9 / 10) { -1.0 }, (LightCount.drawn.get(0) - light) / took, (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / took))
+        thread.quitSafely()
+    }
+
+    @org.junit.Test
+    fun speed() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[0], songs) }; Thread.sleep(15_000)
+        Log.i("GLASS", "$name ${vm.uiState.value.playbackState::class.simpleName} ${songs[0].title}")
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        var up = false
+        measure(activity, "playing")
+        measure(activity, "playing and scrolling") {
+            up = !up; val d = SystemClock.uptimeMillis(); val a = if (up) .62f else .3f; val b = if (up) .3f else .62f
+            touch(MotionEvent.ACTION_DOWN, w * .5f, h * a, d)
+            for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (a + (b - a) * i / 20), d); Thread.sleep(16) }
+            touch(MotionEvent.ACTION_UP, w * .5f, h * b, d)
+        }
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(6000)
+        measure(activity, "paused", 6)
+        activity.finish()
+    }
+}
