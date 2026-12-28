@@ -433,11 +433,12 @@ class GlassLightDeviceTest {
         fun take(name: String) {
             val ms = android.os.SystemClock.uptimeMillis() - from
             Log.i("GLASS", "picture $name $ms")
-            ins.uiAutomation.takeScreenshot()?.let { taken += "${name}_${ms}" to it.copy(Bitmap.Config.ARGB_8888, false) }
+            ins.uiAutomation.takeScreenshot()?.let { taken += "${name}_${ms}" to Bitmap.createScaledBitmap(it.copy(Bitmap.Config.ARGB_8888, false), 432, 432 * it.height / it.width, true) }
         }
         fun drag(dx: Float, dy: Float, steps: Int, name: String) {
             touch(0, 540f, 900f)
-            for (i in 1..steps) { touch(2, 540f + dx * i / steps, 900f + dy * i / steps); Thread.sleep(25); if (i == steps / 2 || i == steps) take(name) }
+            for (i in 1..steps) { touch(2, 540f + dx * i / steps, 900f + dy * i / steps); Thread.sleep(120) }
+            Thread.sleep(3_500); take(name)
         }
         take("still")
         drag(-150f, 0f, 12, "side")
@@ -451,7 +452,7 @@ class GlassLightDeviceTest {
         val before = vm.uiState.value.currentSong?.id
         ins.runOnMainSync { vm.playNext() }
         from = android.os.SystemClock.uptimeMillis()
-        repeat(9) { take("next"); Thread.sleep(150) }
+        Thread.sleep(2_200); repeat(16) { take("next"); Thread.sleep(60) }
         Thread.sleep(4_000); take("after")
         Log.i("GLASS", "song changed ${before != vm.uiState.value.currentSong?.id}")
         measure(activity, "after")
