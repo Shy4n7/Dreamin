@@ -92,6 +92,13 @@ class ItemMenuTest {
 
     private fun songIds(playlist: Long) = runBlocking { db.playlistDao().getSongs(playlist).map { it.songId } }
 
+    /** Says whether the song itself went missing or only its message was not seen. */
+    private fun waitForSongs(playlist: Long, count: Int) {
+        val end = System.currentTimeMillis() + 10_000
+        while (songIds(playlist).size != count && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertEquals("songs in the playlist", count, songIds(playlist).size)
+    }
+
     private fun shot(name: String) {
         Thread.sleep(700)
         val full = instrumentation.uiAutomation.takeScreenshot() ?: return
@@ -288,8 +295,8 @@ class ItemMenuTest {
         see(By.text("New playlist"))
         shot("picker-from-row")
         tapText("Chill")
+        waitForSongs(chill, 1)
         see(By.text("Added to Chill"))
-        assertEquals(1, songIds(chill).size)
 
         val rowDots = device.findObjects(By.desc("More options")).filter { it.visibleBounds.centerX() > device.displayWidth * 4 / 5 }
             .maxByOrNull { it.visibleBounds.centerY() }!!
