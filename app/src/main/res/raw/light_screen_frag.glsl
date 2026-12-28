@@ -12,10 +12,15 @@ uniform vec3 uSecondary;
 uniform vec2 uSource;     // where the light comes from
 uniform float uGrown;     // 0 rising from the mini player on Home, 1 filling Now Playing
 uniform vec2 uRise;       // on Home: the height where the light has faded away, and where it is full
-uniform float uRiseLight; // on Home: how bright it gets
+uniform float uRiseLight; // on Home: 1 while playing, less on pause, 0 without a song
 uniform float uHeaderY;   // bottom of the header
 uniform float uTextY;     // top of the song title
 out vec4 fragColor;
+
+// Behind the songs on Home the light never gets brighter than this, so the small grey text on top of it
+// keeps a contrast of about 4.5 to 1. Around the mini player there is no such text.
+const float BEHIND_SONGS = 0.30;
+const float AT_MINI_PLAYER = 0.90;
 
 float noise(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -40,11 +45,14 @@ void main() {
     // On Home the light rises from the bottom and is gone before it reaches the header.
     float rise = smoothstep(uRise.x, uRise.y, p.y);
     float presence = mix(rise * uRiseLight, 1.0, uGrown);
-    light *= mix(1.0, quiet, uGrown) * presence;
+    float limit = mix(BEHIND_SONGS, AT_MINI_PLAYER, smoothstep(uRise.y - 0.14, uRise.y + 0.09, p.y));
+    float peak = max(light.r, max(light.g, light.b)) + 0.001;
+    vec3 onHome = light * pow(peak, -0.25) * limit * rise * uRiseLight;
+    light = mix(onHome, light * quiet, uGrown);
     light *= mix(1.0, 0.30, uDim);
 
     float r = length((p - uSource) * vec2(1.0, 0.8));
-    vec3 base = uBackground + (uDominant * 0.11 * exp(-r * r * 1.6) + uSecondary * 0.035) * presence;
+    vec3 base = uBackground + (uDominant * 0.11 * exp(-r * r * 1.6) + uSecondary * 0.035) * presence * mix(0.5, 1.0, uGrown);
     vec3 color = base + light * (1.0 - base);
     fragColor = vec4(color + (noise(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }
