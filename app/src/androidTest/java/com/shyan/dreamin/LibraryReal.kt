@@ -41,8 +41,8 @@ class LibraryReal {
         android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(8) }
     }
     private fun tapText(text: String, restMs: Long = 2500) {
-        val n = device.wait(Until.findObject(By.text(text)), 6000) ?: run { log("NOT FOUND $text"); return }
-        val c = n.visibleCenter; tap(c.x.toFloat(), c.y.toFloat()); Thread.sleep(restMs)
+        val c = (1..5).firstNotNullOfOrNull { runCatching { device.wait(Until.findObject(By.text(text)), 3000)?.visibleCenter }.getOrNull() } ?: run { log("NOT FOUND $text"); return }
+        tap(c.x.toFloat(), c.y.toFloat()); Thread.sleep(restMs)
     }
     private fun back(restMs: Long = 2500) { ins.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }; Thread.sleep(restMs) }
 
@@ -67,7 +67,7 @@ class LibraryReal {
         tapText("All 9"); shot("j_all_playlists", 1080); swipe(.8f, .3f); swipe(.8f, .3f); shot("j_all_playlists_end", 540); back(); shot("j_back", 540)
         tapText("All 24"); shot("k_all_favourites", 1080); swipe(.8f, .4f); shot("k_all_favourites_scrolled", 540); back()
         tapText("All 7"); shot("l_all_downloads", 1080); tab(true); Thread.sleep(2500); shot("m_library_button_closes_it", 540)
-        device.findObject(By.desc("More options"))?.visibleCenter?.let { tap(it.x.toFloat(), it.y.toFloat()); Thread.sleep(2500); shot("n_playlist_menu") }
+        (1..5).firstNotNullOfOrNull { runCatching { device.findObject(By.desc("More options"))?.visibleCenter }.getOrNull() }?.let { tap(it.x.toFloat(), it.y.toFloat()); Thread.sleep(2500); shot("n_playlist_menu") }
         back(); tapText("Blue Pill"); shot("o_playlist_open"); back(); shot("p_back_from_playlist", 540)
         ins.runOnMainSync { vm.createPlaylist("Brand new", null) }; Thread.sleep(3000); shot("p_new_one_is_first", 540)
         log("many done")
@@ -87,7 +87,7 @@ class LibraryReal {
         frames("r_to_list") { tapText("All 24", 0) }; Thread.sleep(5000)
         frames("r_back") { back(0) }
         shell("settings put global animator_duration_scale 1"); Thread.sleep(3000)
-        ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("s_light_off"); tab(false); Thread.sleep(2500); shot("t_home_light_off")
+        ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("s_light_off"); tab(false); Thread.sleep(9000); shot("t_home_light_off")
         ins.runOnMainSync { vm.toggleLightBackground() }; Thread.sleep(4000); shot("t_home_light_on_again", 540)
         log("change done")
     }

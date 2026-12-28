@@ -342,7 +342,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = homeAlpha
+                                alpha = tabAlpha(homeAlpha)
                                 translationX = homeParallaxX * size.width
                             }
                             .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
@@ -410,7 +410,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = libraryAlpha
+                                alpha = tabAlpha(libraryAlpha)
                                 translationX = libraryParallaxX * size.width
                             }
                             .zIndex(if (isLibrary && !isPlaylistOpen) 1f else 0f)
@@ -692,3 +692,6 @@ private fun MainAppScaffold(
 private fun MutableTransitionState<Boolean>.fullyShown(): Boolean = isIdle && currentState
 
 private const val ARTIST_SLIDE_DESIGN_PX = 70f
+
+/** Home and Library have the light behind them and no background, so one is gone before the other turns up. */
+private fun tabAlpha(shown: Float): Float = (shown * 2f - 1f).coerceIn(0f, 1f)

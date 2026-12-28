@@ -155,6 +155,7 @@ fun LibraryScreen(
     val pageState = rememberLazyListState()
     var showCreateDialog by remember { mutableStateOf(false) }
     val onNewPlaylist = { showCreateDialog = true }
+    val playColor by animateColorAsState(Color(state.dominantColor), DreaminMotion.ambient(), label = "library_play")
 
     LaunchedEffect(Unit) {
         onCheckClipboard()
@@ -182,6 +183,7 @@ fun LibraryScreen(
             when (list) {
                 null -> LibraryPage(
                     state = state,
+                    playColor = playColor,
                     listState = pageState,
                     litHeader = litHeader,
                     isShown = isListShown,
@@ -199,6 +201,7 @@ fun LibraryScreen(
                 LibraryList.Playlists -> PlaylistsPage(
                     playlists = state.playlists,
                     playlistArtworks = state.playlistArtworks,
+                    playColor = playColor,
                     litHeader = litHeader,
                     isShown = isListShown,
                     bottomPadding = bottomPadding,
@@ -306,6 +309,7 @@ fun LibraryScreen(
 @Composable
 private fun LibraryPage(
     state: PlayerUiState,
+    playColor: Color,
     listState: LazyListState,
     litHeader: LitHeader,
     isShown: Boolean,
@@ -326,7 +330,6 @@ private fun LibraryPage(
     val favouritesOnPage = remember(favourites) { favourites.take(CARDS_ON_PAGE) }
     val downloadsOnPage = remember(downloads) { downloads.take(DOWNLOADS_ON_PAGE) }
     val playlistRow = rememberLazyListState()
-    val playColor by animateColorAsState(Color(state.dominantColor), DreaminMotion.ambient(), label = "library_play")
 
     LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
 
@@ -365,11 +368,12 @@ private fun LibraryPage(
                         playlist = playlist,
                         artworkUrls = state.playlistArtworks[playlist.id] ?: emptyList(),
                         playColor = playColor,
+                        modifier = Modifier.width(CARD_SIZE),
                         onOpen = { onOpenPlaylist(playlist.id) },
                         onPlay = { onPlayPlaylist(playlist.id) }
                     )
                 }
-                item(contentType = "NewPlaylistCard") { NewPlaylistCard(onNewPlaylist) }
+                item(contentType = "NewPlaylistCard") { NewPlaylistCard(Modifier.width(CARD_SIZE), onNewPlaylist) }
             }
         }
 
@@ -451,6 +455,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.songRows(
 private fun PlaylistsPage(
     playlists: List<com.shyan.dreamin.data.local.Playlist>,
     playlistArtworks: Map<Long, List<String>>,
+    playColor: Color,
     litHeader: LitHeader,
     isShown: Boolean,
     bottomPadding: androidx.compose.ui.unit.Dp,
@@ -474,9 +479,11 @@ private fun PlaylistsPage(
             PageHeader("PLAYLISTS", counted(playlists.size, "playlist"), onBack) { NewPlaylistButton(onNewPlaylist) }
         }
         items(playlists, key = { it.id }, contentType = { "PlaylistCard" }) { playlist ->
-            PlaylistGridCard(
+            PlaylistCard(
                 playlist = playlist,
                 artworkUrls = playlistArtworks[playlist.id] ?: emptyList(),
+                playColor = playColor,
+                modifier = Modifier.fillMaxWidth(),
                 onOpen = { onOpenPlaylist(playlist.id) },
                 onPlay = { onPlayPlaylist(playlist.id) }
             )
@@ -553,6 +560,7 @@ private fun PlaylistCard(
     playlist: com.shyan.dreamin.data.local.Playlist,
     artworkUrls: List<String>,
     playColor: Color,
+    modifier: Modifier,
     onOpen: () -> Unit,
     onPlay: () -> Unit
 ) {
@@ -563,7 +571,8 @@ private fun PlaylistCard(
         line = playlistSongCount(playlist, artworkUrls),
         onClick = onOpen,
         onLongClick = { haptic.longPress(); menu.openPlaylist(playlist) },
-        onMore = { menu.openPlaylist(playlist) }
+        onMore = { menu.openPlaylist(playlist) },
+        modifier = modifier
     ) {
         PlaylistCoverArt(
             artworkUrls = artworkUrls,
@@ -592,16 +601,16 @@ private fun PlaylistCard(
 }
 
 @Composable
-private fun NewPlaylistCard(onClick: () -> Unit) {
+private fun NewPlaylistCard(modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalDreaminColors.current
-    LibraryCard(title = "New playlist", line = "Create or import", onClick = onClick) {
+    LibraryCard(title = "New playlist", line = "Create or import", onClick = onClick, modifier = modifier) {
         Box(Modifier.fillMaxSize().background(colors.surfaceHighest.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(34.dp))
         }
     }
 }
 
-/** A picture with two lines below it, the size of Home's song cards. */
+/** A picture with two lines below it, in the look of Home's song cards. */
 @Composable
 private fun LibraryCard(
     title: String,
@@ -609,6 +618,7 @@ private fun LibraryCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     picture: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalDreaminColors.current
@@ -616,8 +626,7 @@ private fun LibraryCard(
     val isPressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (isPressed) 0.94f else 1f, DreaminMotion.standard(), label = "library_card_press")
     Column(
-        modifier = Modifier
-            .width(CARD_SIZE)
+        modifier = modifier
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -634,7 +643,8 @@ private fun LibraryCard(
     ) {
         Box(
             modifier = Modifier
-                .size(CARD_SIZE)
+                .fillMaxWidth()
+                .aspectRatio(1f)
                 .clip(DreaminShapes.large)
                 .border(1.dp, Color.White.copy(alpha = 0.08f), DreaminShapes.large),
             content = picture
@@ -800,99 +810,6 @@ fun PlaylistCoverArt(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun PlaylistGridCard(
-    playlist: com.shyan.dreamin.data.local.Playlist,
-    artworkUrls: List<String> = emptyList(),
-    onOpen: () -> Unit,
-    onPlay: () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val menu = LocalItemMenu.current
-    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(DreaminShapes.large)
-            .background(colors.surfaceHigh.copy(alpha = 0.65f))
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = colors.primary),
-                onLongClickLabel = "More options",
-                onLongClick = {
-                    haptic.longPress()
-                    menu.openPlaylist(playlist)
-                },
-                onClick = onOpen
-            )
-            .padding(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(DreaminShapes.large)
-        ) {
-            PlaylistCoverArt(
-                artworkUrls = artworkUrls,
-                coverUrl = playlist.coverUrl,
-                shape = DreaminShapes.large,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            // Quick Play floating action overlay button
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = Color.White)
-                    ) { onPlay() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = "Play",
-                    tint = colors.background,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
-                Text(
-                    text = playlist.name,
-                    color = colors.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = playlistSongCount(playlist, artworkUrls),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1
-                )
-            }
-
-            MoreOptionsButton(onClick = { menu.openPlaylist(playlist) }, size = 28.dp, iconSize = 18.dp)
         }
     }
 }
