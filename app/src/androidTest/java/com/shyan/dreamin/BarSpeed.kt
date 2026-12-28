@@ -58,6 +58,37 @@ class BarSpeed {
         activity.finish()
     }
 
+    private fun shot(name: String) {
+        val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
+        b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(12) }
+    }
+
+    /** Scrolls away from the header and back, and opens and closes the search, on the real clock. */
+    @org.junit.Test
+    fun header() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[2], songs) }; Thread.sleep(12_000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        fun swipe(a: Float, b: Float) {
+            val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * a, d)
+            for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (a + (b - a) * i / 20), d); Thread.sleep(16) }
+            touch(MotionEvent.ACTION_UP, w * .5f, h * b, d); Thread.sleep(2500)
+        }
+        repeat(3) { swipe(.35f, .75f) }; Thread.sleep(2000); shot("x1_top")
+        swipe(.75f, .35f); Thread.sleep(1500); shot("x2_folded")
+        repeat(3) { swipe(.35f, .75f) }; Thread.sleep(1500); shot("x3_back_at_top")
+        val t = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, w * .44f, t); Thread.sleep(60); touch(MotionEvent.ACTION_UP, w * .5f, w * .44f, t); Thread.sleep(4000); shot("x4_search")
+        repeat(2) { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
+        Thread.sleep(2500); shot("x5_search_closed")
+        val light = LightCount.drawn.get(0); Thread.sleep(3000); Log.i("GLASS", "light frames in 3 s after it all ${LightCount.drawn.get(0) - light}")
+        activity.finish()
+    }
+
     /** A playlist of 15 songs, scrolled to its end and back on the real clock while a song plays. */
     @org.junit.Test
     fun playlist() {

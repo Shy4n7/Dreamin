@@ -1,5 +1,5 @@
 W=$1; A=app/build/outputs/apk
-case $W in speed|scroll) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
+case $W in speed|scroll|headerreal) SZ=540x1200; DP=200;; *) SZ=1080x2400; DP=400;; esac
 adb shell wm size $SZ; adb shell wm density $DP
 S=1; [ $W = menu ] && S=0
 [ $W = home ] && adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
@@ -19,6 +19,7 @@ case $W in
   speed) for n in 1 2 3; do put base; t BarSpeed#speed 200 "-e label before"; put .; t BarSpeed#speed 200 "-e label after"; done;;
   scroll) put base; t BarSpeed#playlist 240 "-e label before"; put .; t BarSpeed#playlist 240 "-e label after";;
   menu) t ItemMenuTest 1200;;
+  headerreal) t BarSpeed#header 400;;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
 esac
