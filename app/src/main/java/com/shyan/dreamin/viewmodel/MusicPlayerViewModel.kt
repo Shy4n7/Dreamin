@@ -460,6 +460,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { playlistRepo.renamePlaylist(playlistId, name.trim()) }
     }
 
+    /** The song ids of the open playlist as the person dragged them, until that order is saved. */
+    private var unsavedOrder: List<String>? = null
+
     fun openPlaylist(playlistId: Long) {
         val coverArt = _uiState.value.playlists.find { it.id == playlistId }?.coverUrl
             ?: _uiState.value.playlistArtworks[playlistId]?.firstOrNull()
@@ -471,8 +474,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
         _uiState.update { it.copy(openPlaylistId = playlistId) }
         openPlaylistJob?.cancel()
+        unsavedOrder = null
         openPlaylistJob = viewModelScope.launch {
-            playlistRepo.observeSongs(playlistId).collect { songs ->
+            playlistRepo.observeSongs(playlistId).collect { saved ->
+                // A cover that arrives during a drag sends the list again, still in the old order.
+                val songs = unsavedOrder?.let(saved::inOrderOf) ?: saved
                 _uiState.update { it.copy(openPlaylistSongs = songs) }
                 com.shyan.dreamin.data.service.OfficialArtworkService.prefetchSongListArtworks(songs, viewModelScope) { id, poster ->
                     updateSongArtworkAcrossApp(id, poster)
@@ -1227,6 +1233,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         val movedSong = currentSongs.removeAt(fromIndex)
         currentSongs.add(toIndex, movedSong)
+        unsavedOrder = currentSongs.map { it.id }
         _uiState.update { it.copy(openPlaylistSongs = currentSongs) }
     }
 
@@ -1237,6 +1244,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val songIds = state.openPlaylistSongs.map { it.id }
         viewModelScope.launch {
             playlistRepo.updateSongPositions(playlistId, songIds)
+            // A new drag may have started while this one was saved.
+            if (unsavedOrder == songIds) unsavedOrder = null
         }
     }
 

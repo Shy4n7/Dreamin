@@ -42,4 +42,12 @@ class OwnSongsTest {
         assertEquals(DownloadOffer.USUAL_SONG_BYTES, DownloadOffer.bytesPerSong(listOf(4_000_000L)))
         assertEquals(6_000_000L, DownloadOffer.bytesPerSong(List(6) { 6_000_000L }))
     }
+
+    @Test
+    fun `a dragged order holds for a list that comes in the old one`() {
+        val new = songs(1..5).map { it.copy(artworkUrl = "new") }
+        val shown = new.inOrderOf(listOf("s2", "s3", "s1", "s4", "gone"))
+        assertEquals(listOf("s2", "s3", "s1", "s4", "s5"), shown.map { it.id })
+        assertTrue(shown.all { it.artworkUrl == "new" })
+    }
 }
