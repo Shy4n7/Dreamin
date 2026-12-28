@@ -621,3 +621,20 @@ MARK server-up
 MARK done
     t =   354.40s Tear Down
     t =   354.87s Checking for crash reports corresponding to unexpected termination of com.apple.mobilesafari
+Test Case '-[Tests.WebAppTests testWebApp]' passed (374.947 seconds).
+Test Suite 'WebAppTests' passed at 2026-12-28 23:37:19.811.
+	 Executed 1 test, with 0 failures (0 unexpected) in 374.947 (374.950) seconds
+Test Suite 'Tests.xctest' passed at 2026-12-28 23:37:19.811.
+	 Executed 1 test, with 0 failures (0 unexpected) in 374.947 (374.951) seconds
+Test Suite 'All tests' passed at 2026-12-28 23:37:19.811.
+	 Executed 1 test, with 0 failures (0 unexpected) in 374.947 (374.953) seconds
+2026-12-28 23:37:22.133 xcodebuild[5542:21490] [MT] IDETestOperationsObserverDebug: 443.099 elapsed -- Testing started completed.
+2026-12-28 23:37:22.133 xcodebuild[5542:21490] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-28 23:37:22.133 xcodebuild[5542:21490] [MT] IDETestOperationsObserverDebug: 443.099 sec, +443.099 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Dreamin/Dreamin/dd/Logs/Test/Test-Check-2026.12.28_23-29-52-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
