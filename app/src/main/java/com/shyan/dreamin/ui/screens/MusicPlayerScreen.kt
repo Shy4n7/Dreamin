@@ -65,6 +65,7 @@ import com.shyan.dreamin.data.model.AlbumItem
 import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.model.SongSource
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -127,6 +128,7 @@ private fun MainAppScaffold(
     var isRecognizeMusicOpen by remember { mutableStateOf(false) }
     val isOnline by com.shyan.dreamin.ui.components.rememberIsOnline()
     var openLibraryList by remember { mutableStateOf<LibraryList?>(null) }
+    var openNight by remember { mutableStateOf<java.time.LocalDate?>(null) }
     val litHeader = remember { LitHeader() }
     val colors = LocalDreaminColors.current
 
@@ -217,8 +219,8 @@ private fun MainAppScaffold(
             if (idx > 0) onScreenChange(navScreens[idx - 1])
         }
     }
-    BackHandler(enabled = openLibraryList != null && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
-        openLibraryList = null
+    BackHandler(enabled = (openLibraryList != null || openNight != null) && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+        if (openNight != null) openNight = null else openLibraryList = null
     }
     BackHandler(enabled = state.selectedAlbum != null && !isNowPlayingOpen && !isRecognizeMusicOpen) {
         vm.closeAlbum()
@@ -259,6 +261,7 @@ private fun MainAppScaffold(
                                 if (state.openPlaylistId != null) vm.closePlaylist()
                                 if (state.selectedAlbum != null) vm.closeAlbum()
                                 onScreenChange(Screen.Library)
+                                openNight = null
                                 openLibraryList = LibraryList.Downloads
                             }
                         )
@@ -275,6 +278,7 @@ private fun MainAppScaffold(
                                 vm.clearSearch()
                             }
                             openLibraryList = null
+                            openNight = null
                             onScreenChange(screen)
                         },
                         playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
@@ -420,10 +424,16 @@ private fun MainAppScaffold(
                         CompositionLocalProvider(
                             com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides (tabAmbient && (isLibrary || isLibraryShowing))
                         ) {
+                        val nights by vm.nights.collectAsStateWithLifecycle()
+                        val coverColors by vm.coverColors.collectAsStateWithLifecycle()
                         LibraryScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
                             openList                 = openLibraryList,
                             onOpenList               = { openLibraryList = it },
+                            rewind                   = remember(nights, coverColors) { RewindState(nights, coverColors, vm::findCoverColors) },
+                            openNight                = openNight,
+                            onOpenNight              = { openNight = it },
+                            onPlaySongs              = { songs, isShuffled -> vm.play(SongSource.Many(songs), isShuffled) { onOpenNowPlaying() } },
                             litHeader                = litHeader,
                             isShown                  = isLibrary,
                             hasLight                 = headerLight != null,
