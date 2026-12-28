@@ -2038,9 +2038,9 @@ fun HomeFeedOnlyContent(
 }
 
 /**
- * The app's light on Home: it rises from the song in the bottom bar, because that is what plays, and fades
- * out behind the cards. At the top it fills the waves behind the header, and fades out as the header folds
- * away ([folded] goes from 0 to 1). A faint, still glow keeps the rest of the header from being plain black.
+ * The app's light on Home: it fills the waves behind the header, and fades out as the header folds away
+ * ([folded] goes from 0 to 1) and during a search. A faint, still glow keeps the header from being plain
+ * black then.
  */
 @Composable
 private fun HomeLight(
@@ -2058,19 +2058,17 @@ private fun HomeLight(
         }
     }
     val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
-    // The light waits while the page moves, so what fades it out as the header folds away is drawn over it.
-    val background = LocalDreaminColors.current.background
     val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
-    LightView(light, LightPlace.Home)
-    Spacer(
-        Modifier.fillMaxSize().drawBehind {
-            val hidden = maxOf(folded(), hiddenBySearch)
-            if (hidden == 0f) return@drawBehind
-            val end = light.headerEnd * size.width
-            val fade = Brush.verticalGradient(0.8f to background, 1f to Color.Transparent, endY = end * HEADER_LIGHT_REACH)
-            drawRect(fade, size = Size(size.width, end * HEADER_LIGHT_REACH), alpha = hidden)
+    val currentFolded by rememberUpdatedState(folded)
+    val hidden = { maxOf(currentFolded(), hiddenBySearch) }
+    LaunchedEffect(light) {
+        try {
+            snapshotFlow { hidden() == 1f }.collect { light.isHomeCovered = it }
+        } finally {
+            light.isHomeCovered = false
         }
-    )
+    }
+    LightView(light, LightPlace.Home, Modifier.graphicsLayer { alpha = 1f - hidden() })
     Spacer(
         Modifier
             .fillMaxWidth()
@@ -2083,8 +2081,6 @@ private val HEADER_GLOW_HEIGHT = 240.dp
 private const val HEADER_GLOW = 0.14f
 /** How far the list moves until the header has folded away. */
 private const val HEADER_FOLD_PX = 110f
-/** The lowest wave behind the header dips a little below it. */
-private const val HEADER_LIGHT_REACH = 1.25f
 
 @Composable
 fun HomeHeader(

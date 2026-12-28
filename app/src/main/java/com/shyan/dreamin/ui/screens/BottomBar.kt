@@ -69,8 +69,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -140,8 +138,6 @@ class BarSong(val song: Song, val queueIndex: Int, val queueSize: Int)
  * The one bar at the bottom of the app: Home on the left, Library on the right and the playing song
  * between them. Tapping the song opens it, swiping it skips, and holding it opens its menu. Without a
  * song the two buttons share the bar.
- *
- * [onSongPlaced] tells where the song sits, which is where the light on Home rises from.
  */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -159,8 +155,7 @@ fun BottomBar(
     onPrevious: () -> Unit,
     dominantColor: Color,
     hazeState: HazeState,
-    modifier: Modifier = Modifier,
-    onSongPlaced: (LayoutCoordinates) -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
     val tint by animateColorAsState(dominantColor, DreaminMotion.ambient(), label = "bar_tint")
@@ -188,7 +183,7 @@ fun BottomBar(
         Layout(
             content = {
                 PageButton(Screen.Home, Icons.Filled.Home, currentScreen == Screen.Home, accent) { onScreenChange(Screen.Home) }
-                Box(Modifier.onGloballyPositioned(onSongPlaced)) {
+                Box {
                     if (playing != null) {
                         SongPill(
                             playing, playbackState, progressFlow, skipEvents, isSongOpen,

@@ -3,7 +3,6 @@ package com.shyan.dreamin.ui
 import com.shyan.dreamin.ui.components.LightAnchors
 import com.shyan.dreamin.ui.components.bufferSize
 import com.shyan.dreamin.ui.components.glassShape
-import com.shyan.dreamin.ui.components.homeRise
 import com.shyan.dreamin.ui.components.nudge
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,17 +36,6 @@ class LightBackgroundTest {
         assertEquals(1.1f, anchors.coverY, 0f)
         anchors.moveCover(0.5f, 0.8f)
         assertEquals(0.8f, anchors.coverY, 0f)
-    }
-
-    @Test
-    fun theLightOnHomeIsGoneBelowTheHeaderAndFullAtTheSong() {
-        val tall = homeRise(songY = 1.87f, headerEnd = 0.44f)
-        assertEquals(0.72f, tall.start, 0.01f)
-        assertEquals(1.82f, tall.endInclusive, 0.01f)
-        // On a short screen it stops earlier, so it never meets the light behind the header.
-        val short = homeRise(songY = 1.4f, headerEnd = 0.44f)
-        assertEquals(0.54f, short.start, 0.01f)
-        assertTrue(short.start < short.endInclusive)
     }
 
     @Test
