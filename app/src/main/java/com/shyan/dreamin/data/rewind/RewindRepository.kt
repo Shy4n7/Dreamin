@@ -39,7 +39,7 @@ class RewindRepository(private val history: PlayHistoryDao, private val details:
             if (cover.isBlank() || cover in known) continue
             val triad = PaletteMemoryCache.extractPaletteTriad(context, cover)
             // The same object means that the cover could not be loaded, so it gets another try next time.
-            if (triad !== PaletteMemoryCache.DEFAULT_TRIAD) details.saveColor(CoverColorEntity(cover, triad.dominant))
+            if (triad !== PaletteMemoryCache.DEFAULT_TRIAD) details.saveColor(CoverColorEntity(cover, triad.cover))
         }
     }
 }

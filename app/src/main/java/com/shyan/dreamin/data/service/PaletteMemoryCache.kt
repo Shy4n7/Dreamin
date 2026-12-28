@@ -17,7 +17,9 @@ import androidx.core.graphics.ColorUtils
 data class PaletteTriad(
     val dominant: Int = 0xFF6C5CE7.toInt(),
     val secondary: Int = 0xFF8E44AD.toInt(),
-    val accent: Int = 0xFF00CEC9.toInt()
+    val accent: Int = 0xFF00CEC9.toInt(),
+    /** The cover's own main colour, only as light as it must be to be seen on black. A grey cover stays grey. */
+    val cover: Int = dominant
 )
 
 /**
@@ -38,13 +40,14 @@ object PaletteMemoryCache {
         colorInt: Int,
         minLightness: Float = 0.32f,
         maxLightness: Float = 0.68f,
-        minSaturation: Float = 0.50f
+        minSaturation: Float = 0.50f,
+        tintsGrey: Boolean = true
     ): Int {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(colorInt, hsl)
 
         // If artwork is almost monochromatic / grayscale, infuse Dreamin signature amethyst tint
-        if (hsl[1] < 0.08f) {
+        if (tintsGrey && hsl[1] < 0.08f) {
             hsl[0] = 255f
         }
 
@@ -180,7 +183,9 @@ object PaletteMemoryCache {
                         val secondary = boostColorVibrancy(rawSecondary, minLightness = 0.28f, maxLightness = 0.58f, minSaturation = 0.45f)
                         val accent = boostColorVibrancy(rawAccent, minLightness = 0.36f, maxLightness = 0.76f, minSaturation = 0.55f)
 
-                        PaletteTriad(dominant, secondary, accent)
+                        val cover = boostColorVibrancy(rawDominant, minLightness = 0.34f, maxLightness = 0.72f, minSaturation = 0f, tintsGrey = false)
+
+                        PaletteTriad(dominant, secondary, accent, cover)
                     }
 
                     putTriad(url, triad)
