@@ -69,6 +69,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Android 15 and newer otherwise lower the rate to save power when a page moves slowly, like
+        // Now Playing does.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.setFrameRatePowerSavingsBalanced(false)
+        }
+
         // Kick off DB connection on IO immediately — runs in parallel with Compose inflation
         AppDatabase.warmUp(this)
 
