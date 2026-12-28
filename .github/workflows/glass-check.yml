@@ -62,7 +62,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [background] }
+      matrix: { ref: [before, frames] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

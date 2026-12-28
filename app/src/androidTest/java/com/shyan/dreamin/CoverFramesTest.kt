@@ -10,8 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -55,6 +53,7 @@ class CoverFramesTest {
                 onNext = { skip(1) }, onPrevious = { skip(-1) }, onSeek = {}, onToggleShuffle = {}, onToggleRepeat = {}, onToggleFavorite = {},
                 onSetSleepTimer = {}, onCancelSleepTimer = {}, onSongSelect = { _, _ -> })
         }
+        Log.i("GLASS", "opened")
         repeat(60) { rule.mainClock.advanceTimeByFrame(); if (it % 10 == 0) Thread.sleep(150) }
     }
 
@@ -68,7 +67,8 @@ class CoverFramesTest {
     }
 
     private fun look(): String {
-        val image = rule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        Thread.sleep(70)
+        val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
         val w = 108
         val small = Bitmap.createScaledBitmap(image, w, w * image.height / image.width, true)
         strip += Bitmap.createBitmap(small, 0, small.height / 8, w, small.height * 45 / 100)
