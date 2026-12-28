@@ -1394,3 +1394,15 @@ MARK back-plain
     t =   290.58s     Synthesize event
     t =   290.94s     Wait for com.apple.webapp to idle
 MARK done
+    t =   293.30s Tear Down
+    t =   293.63s Checking for reports corresponding to termination of 1 app(s).
+Test Case '-[Tests.WebAppTests testWebApp]' passed (313.772 seconds).
+Test Suite 'WebAppTests' failed at 2026-12-28 23:43:31.464.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 639.143 (639.164) seconds
+Test Suite 'Tests.xctest' failed at 2026-12-28 23:43:31.480.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 639.143 (639.180) seconds
+Test Suite 'All tests' failed at 2026-12-28 23:43:31.481.
+	 Executed 2 tests, with 1 failure (0 unexpected) in 639.143 (639.184) seconds
+2026-12-28 23:43:32.471 xcodebuild[6325:23788] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:43:32.476 xcodebuild[6325:23788] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:43:32.557 xcodebuild[6325:23788] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
