@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,6 +66,8 @@ import kotlin.math.floor
 private const val COVER_PX = 128
 private const val MAX_SURFACE_WIDTH = 540
 private const val SONG_CHANGE_MS = 2400
+/** Another page brings its colours with it, so they come faster than those of the next song. */
+private const val PAGE_CHANGE_MS = 450
 private const val SHARPEN_MS = 2400
 private const val SOFTEN_MS = 800
 private const val START_SECONDS = 20.0
@@ -76,9 +80,9 @@ private const val HOME_LIGHT_PAUSED = 0.4f
 private const val PAUSED_SPEED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
-/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
 /** Pictures per second on a page where the light is calm. */
 private const val CALM_PICTURES = 24.0
+/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
 private const val ABOVE_THE_SCREEN = -0.3f
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
@@ -113,13 +117,17 @@ internal fun glassShape(seed: Int): FloatArray {
 /** One glass for as long as the app runs. The light changes shape only by drifting, never with the song. */
 private val glass = glassShape(Random.nextInt())
 
-/** The covers whose colours the light is moving between while the song changes. */
+/** A page that gives the light behind its header the colours of its own cover, in place of the playing song's. */
+@Immutable
+data class LightPage(val key: Any, val artworkUrl: String?, val dominant: Color, val secondary: Color)
+
+/** The covers whose colours the light is moving between while the song or the page changes. */
 @Stable
-private class LightCovers(val from: Bitmap, val to: Bitmap) {
+private class LightCovers(val from: Bitmap, val to: Bitmap, val changeMs: Int = SONG_CHANGE_MS) {
     val mix = Animatable(if (from === to) 1f else 0f)
 
     /** Starts from the colours on screen right now, so skipping quickly never makes them jump. */
-    fun changeTo(cover: Bitmap) = LightCovers(blend(from, to, mix.value), cover)
+    fun changeTo(cover: Bitmap, changeMs: Int) = LightCovers(blend(from, to, mix.value), cover, changeMs)
 }
 
 /**
@@ -209,8 +217,9 @@ class AppLight internal constructor(context: Context) {
  * nothing had happened, so [isMoving] has to stay true while the next song loads.
  *
  * Only [place] is drawn. Null means that nobody can see the light, and it rests. [isHomeInView] tells
- * that Home comes into view behind Now Playing, where it needs one picture with the colours of now.
+ * that Home can be seen behind Now Playing, which slides in or out over it. The light then goes on there too.
  * [isGrown] says whether the light should fill Now Playing or stay behind the header on Home.
+ * While a [page] is open, the light behind the header has its colours. Now Playing always has the song's.
  */
 @Composable
 fun rememberAppLight(
@@ -223,7 +232,8 @@ fun rememberAppLight(
     isMoving: Boolean,
     place: LightPlace?,
     isGrown: Boolean,
-    isHomeInView: Boolean
+    isHomeInView: Boolean,
+    page: LightPage? = null
 ): AppLight? {
     if (!isEnabled) return null
     val context = LocalContext.current
@@ -233,9 +243,14 @@ fun rememberAppLight(
     // Now Playing gives a phone that failed once another try.
     LaunchedEffect(isGrown) { if (isGrown && !light.isAvailable) attempt++ }
 
-    val colorSpec = tween<Color>(SONG_CHANGE_MS, easing = CubicBezierEasing(0.33f, 0f, 0.20f, 1f))
-    val dominant = animateColorAsState(dominantColor, colorSpec, label = "light_dominant")
-    val secondary = animateColorAsState(secondaryColor, colorSpec, label = "light_secondary")
+    val shownPage = page?.takeUnless { isGrown }
+    // Which page the colours on screen belong to, so that a change of page can be told from a new song.
+    val colorsOf = remember { arrayOfNulls<Any>(2) }
+    val changeMs = if (colorsOf[0] == shownPage?.key) SONG_CHANGE_MS else PAGE_CHANGE_MS
+    SideEffect { colorsOf[0] = shownPage?.key }
+    val colorSpec = tween<Color>(changeMs, easing = CubicBezierEasing(0.33f, 0f, 0.20f, 1f))
+    val dominant = animateColorAsState(shownPage?.dominant ?: dominantColor, colorSpec, label = "light_dominant")
+    val secondary = animateColorAsState(shownPage?.secondary ?: secondaryColor, colorSpec, label = "light_secondary")
     val softness = animateFloatAsState(
         targetValue = if (isMoving && LocalAmbientMotionEnabled.current) 1f else 0f,
         animationSpec = tween(if (isMoving) SOFTEN_MS else SHARPEN_MS, easing = FastOutSlowInEasing),
@@ -250,27 +265,41 @@ fun rememberAppLight(
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
     val isSeen = when (place) {
         LightPlace.Home -> !light.isHomeCovered
-        LightPlace.NowPlaying -> !light.isNowPlayingCovered
+        LightPlace.NowPlaying -> isHomeInView || !light.isNowPlayingCovered
         null -> false
     }
     light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen) PAUSED_SPEED else 0f)
     light.isSlow = !isMoving || light.isCalm
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }
-    var isFirstSong by remember { mutableStateOf(true) }
+    var isFirstCover by remember { mutableStateOf(true) }
+    var songCover by remember { mutableStateOf(covers.to) }
+    var pageCover by remember { mutableStateOf<Pair<Any, Bitmap>?>(null) }
     LaunchedEffect(songId, artworkUrl) {
         if (songId == null) return@LaunchedEffect
-        val cover = loadCover(context, artworkUrl) ?: plainCover(dominantColor, secondaryColor)
-        covers = if (isFirstSong) LightCovers(cover, cover) else covers.changeTo(cover)
-        isFirstSong = false
+        songCover = loadCover(context, artworkUrl) ?: plainCover(dominantColor, secondaryColor)
     }
-    LaunchedEffect(covers) { covers.mix.animateTo(1f, tween(SONG_CHANGE_MS, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(page?.key, page?.artworkUrl) {
+        pageCover = page?.let { it.key to (loadCover(context, it.artworkUrl) ?: plainCover(it.dominant, it.secondary)) }
+    }
+    // Null while the page's cover is still loading. The light keeps its colours until then.
+    val wantedCover = if (shownPage == null) songCover else pageCover?.takeIf { it.first == shownPage.key }?.second
+    LaunchedEffect(wantedCover) {
+        if (wantedCover == null || wantedCover === covers.to) return@LaunchedEffect
+        val isOtherPage = colorsOf[1] != shownPage?.key
+        colorsOf[1] = shownPage?.key
+        covers = if (isFirstCover) LightCovers(wantedCover, wantedCover) else covers.changeTo(wantedCover, if (isOtherPage) PAGE_CHANGE_MS else SONG_CHANGE_MS)
+        isFirstCover = false
+    }
+    LaunchedEffect(covers) { covers.mix.animateTo(1f, tween(covers.changeMs, easing = FastOutSlowInEasing)) }
 
     val background = remember(backgroundColor) { backgroundColor.toRgb() }
+    val isHomeBehind by rememberUpdatedState(isHomeInView)
     fun frameFor(where: LightPlace, grownNow: Float): LightFrame {
         val anchors = light.anchors
         return LightFrame(
             place = where,
+            alsoOnHome = where == LightPlace.NowPlaying && isHomeBehind && !light.isHomeCovered,
             time = light.drift.let { if (light.isCalm) floor(it * CALM_PICTURES) / CALM_PICTURES else it }.toFloat(),
             softness = softness.value,
             dim = if (where == LightPlace.NowPlaying) light.dim().coerceIn(0f, 1f) else 0f,
@@ -283,7 +312,7 @@ fun rememberAppLight(
             dominant = dominant.value.toRgb(),
             secondary = secondary.value.toRgb(),
             coverX = anchors.coverX,
-            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide()) else anchors.coverY,
+            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide() * grownNow) else anchors.coverY,
             coverSize = anchors.coverSize,
             headerY = anchors.headerY,
             textY = anchors.textY,
@@ -302,14 +331,11 @@ fun rememberAppLight(
     LaunchedEffect(light, background) {
         snapshotFlow {
             light.redraws
-            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
+            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered && !isHomeBehind }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
         }.collect { frame -> if (frame != null) light.renderer.submit(frame) }
     }
     // Android drops the picture when the app goes to the background, also that of a paused song.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { light.redraws++ }
-    LaunchedEffect(light, isHomeInView) {
-        if (isHomeInView) light.renderer.submitOnce(frameFor(LightPlace.Home, 0f))
-    }
     return light
 }
 

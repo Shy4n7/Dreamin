@@ -20,6 +20,9 @@ class PlayHistoryRepository(private val dao: PlayHistoryDao, private val details
     fun getTopSongs(limit: Int = 10): Flow<List<Song>> =
         dao.getMostPlayed(limit).map { summaries -> summaries.map { it.toSong() } }
 
+    /** How often each song was played. */
+    suspend fun countPlays(): Map<String, Int> = dao.countPlays().associate { it.songId to it.plays }
+
     override suspend fun add(song: Song, startedAt: Long, heardMs: Long): Long {
         val id = recordPlay(song, startedAt)
         goesOn(id, startedAt, heardMs)

@@ -41,6 +41,8 @@ class LightShaders(
  */
 class LightFrame(
     val place: LightPlace,
+    /** True while Home shows behind Now Playing, which is sliding in or out. Home then gets the same light, without a gap. */
+    val alsoOnHome: Boolean,
     val time: Float,
     val softness: Float,
     val dim: Float,
@@ -107,10 +109,6 @@ class LightRenderer(
     @Volatile
     private var latest: LightFrame? = null
 
-    /** A single frame for the screen that does not have the light right now. */
-    @Volatile
-    private var glance: LightFrame? = null
-
     private val pace = LightPace()
 
     // Everything below is only touched on the render thread.
@@ -148,7 +146,7 @@ class LightRenderer(
     private var lastFrame: LightFrame? = null
 
     /** One view's drawing surface. */
-    private class Target(val texture: SurfaceTexture, val surface: EGLSurface, var size: LightSurfaceSize) {
+    private class Target(val place: LightPlace, val texture: SurfaceTexture, val surface: EGLSurface, var size: LightSurfaceSize) {
         var hasFrame = false
     }
 
@@ -170,12 +168,6 @@ class LightRenderer(
     /** Shows [frame] as soon as possible. Frames that arrive faster than they can be drawn are skipped. */
     fun submit(frame: LightFrame) {
         latest = frame
-        scheduleDraw()
-    }
-
-    /** Shows [frame] once, on a screen that comes into view while another one has the light. */
-    fun submitOnce(frame: LightFrame) {
-        glance = frame
         scheduleDraw()
     }
 
@@ -263,7 +255,7 @@ class LightRenderer(
         removeTarget(place)
         val surface = EGL14.eglCreateWindowSurface(display, config, texture, intArrayOf(EGL14.EGL_NONE), 0)
         check(surface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface failed" }
-        val target = Target(texture, surface, size)
+        val target = Target(place, texture, surface, size)
         targets[place.ordinal] = target
         makeCurrent(target)
         if (screenProgram == 0) createPrograms()
@@ -466,18 +458,12 @@ class LightRenderer(
     }
 
     private fun draw() {
-        glance?.let { frame ->
-            glance = null
-            // Drawn on its own, so it leaves no trace in the running average of the other screen.
-            averagedFrames = 0
-            if (drawInto(targets[frame.place.ordinal], frame) { 1f }) scheduleDraw()
-            averagedFrames = 0
-            return
-        }
         val frame = latest ?: return
-        val target = targets[frame.place.ordinal] ?: return
+        // Home goes on alone while the view of Now Playing is not ready yet.
+        val views = listOfNotNull(targets[frame.place.ordinal], targets[LightPlace.Home.ordinal].takeIf { frame.alsoOnHome })
+        if (views.isEmpty()) return
         handler.removeCallbacks(settleTask)
-        val isDrawn = drawInto(target, frame) { startMs -> shareOf(frame, startMs) }
+        val isDrawn = drawFrame(frame, views)
         if (!isDrawn) {
             scheduleDraw()
             return
@@ -489,31 +475,37 @@ class LightRenderer(
     }
 
     /**
-     * Draws [frame] and hands it to the view. [shareAt] gives its part in the running average. Returns
-     * false when it was not finished in time.
+     * Draws [frame] and hands it to the [views]. The rays are drawn only once for all of them. Returns
+     * false when the picture was not finished in time.
      */
-    private inline fun drawInto(target: Target?, frame: LightFrame, shareAt: (startMs: Long) -> Float): Boolean {
-        if (target == null) return true
-        makeCurrent(target)
-        if (!fitScreen(target.size)) return true
+    private fun drawFrame(frame: LightFrame, views: List<Target>): Boolean {
+        makeCurrent(views.first())
+        if (!fitScreen(views.first().size)) return true
         val startMs = SystemClock.uptimeMillis()
         uploadCover(0, frame.coverFrom)
         uploadCover(1, frame.coverTo)
         bendRays(frame)
-        drawRays(frame, shareAt(startMs))
-        // When the app comes back from the background, the view gives its surface the full view size
-        // again without telling anyone. The light would then fill only a corner of it.
-        target.texture.setDefaultBufferSize(target.size.width, target.size.height)
-        drawScreen(frame, target.size)
+        drawRays(frame, shareOf(frame, startMs))
+        for (view in views) {
+            makeCurrent(view)
+            drawScreen(frame, view)
+        }
         val isFinished = waitForGpu()
         val shortestFrameMs = if (frame.place == LightPlace.Home && frame.grown == 0f) HOME_FRAME_MS else FRAME_MS
         pace.frameDrawn(startMs, SystemClock.uptimeMillis(), shortestFrameMs)
         if (!isFinished) return false
+        views.forEach(::show)
+        return true
+    }
+
+    /** Hands the finished picture to its view. */
+    private fun show(target: Target) {
+        makeCurrent(target)
         if (!EGL14.eglSwapBuffers(display, target.surface)) {
             val error = EGL14.eglGetError()
             // The view can take its surface away at any moment; only a lost context is a real failure.
             check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
-            return true
+            return
         }
         com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
         com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
@@ -522,9 +514,8 @@ class LightRenderer(
             val error = GLES30.glGetError()
             check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }
             target.hasFrame = true
-            mainHandler.post { onFirstFrame(frame.place) }
+            mainHandler.post { onFirstFrame(target.place) }
         }
-        return true
     }
 
     /** Both screens share one picture, so this only does something when the size of the screen changes. */
@@ -555,9 +546,6 @@ class LightRenderer(
         }
         lastFrame = frame
         lastStartMs = startMs
-        val region = visiblePart(frame)
-        if (region != averagedPart) averagedFrames = 0
-        averagedPart = region
         // Eight bits per colour are too coarse to average without leaving traces.
         if (lightFormat != GLES30.GL_RGBA16F) averagedFrames = 0
         averagedFrames = minOf(averagedFrames + 1, maxOf(moving, stillFrames))
@@ -618,8 +606,16 @@ class LightRenderer(
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         }
-        val lit = ceil(lightHeight * visiblePart(frame)).toInt()
+        val part = visiblePart(frame)
+        val lit = ceil(lightHeight * part).toInt()
         GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        if (part > averagedPart && share < 1f) {
+            // What comes into view starts dark, and the part that was there keeps its average.
+            GLES30.glScissor(0, 0, lightWidth, lightHeight - ceil(lightHeight * averagedPart).toInt())
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+        averagedPart = part
         GLES30.glScissor(0, lightHeight - lit, lightWidth, lit)
         if (share < 1f) {
             GLES30.glUseProgram(fadeProgram)
@@ -655,22 +651,27 @@ class LightRenderer(
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
-    private fun drawScreen(frame: LightFrame, view: LightSurfaceSize) {
+    /** Turns the light into the picture for [target]. Home keeps it behind its header, also while it still fills Now Playing. */
+    private fun drawScreen(frame: LightFrame, target: Target) {
+        val isHome = target.place == LightPlace.Home
+        // When the app comes back from the background, the view gives its surface the full view size
+        // again without telling anyone. The light would then fill only a corner of it.
+        target.texture.setDefaultBufferSize(target.size.width, target.size.height)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         // OpenGL counts from the bottom, and the top of the screen belongs at the top of the view.
-        GLES30.glViewport(0, view.height - height, width, height)
+        GLES30.glViewport(0, target.size.height - height, width, height)
         GLES30.glUseProgram(screenProgram)
         GLES30.glUniform1i(uniform("screen.uLight"), 0)
         GLES30.glUniform2f(uniform("screen.uTexel"), 1f / lightWidth, 1f / lightHeight)
         GLES30.glUniform1f(uniform("screen.uSoftness"), frame.softness)
-        GLES30.glUniform1f(uniform("screen.uDim"), frame.dim)
-        GLES30.glUniform1f(uniform("screen.uReading"), frame.reading)
+        GLES30.glUniform1f(uniform("screen.uDim"), if (isHome) 0f else frame.dim)
+        GLES30.glUniform1f(uniform("screen.uReading"), if (isHome) 0f else frame.reading)
         GLES30.glUniform1f(uniform("screen.uAspect"), height.toFloat() / width)
         GLES30.glUniform3fv(uniform("screen.uBackground"), 1, frame.background, 0)
         GLES30.glUniform3fv(uniform("screen.uDominant"), 1, frame.dominant, 0)
         GLES30.glUniform3fv(uniform("screen.uSecondary"), 1, frame.secondary, 0)
         GLES30.glUniform2f(uniform("screen.uSource"), frame.sourceX, frame.sourceY)
-        GLES30.glUniform1f(uniform("screen.uGrown"), frame.grown)
+        GLES30.glUniform1f(uniform("screen.uGrown"), if (isHome) 0f else frame.grown)
         GLES30.glUniform1f(uniform("screen.uHeaderLight"), frame.headerLight)
         GLES30.glUniform1f(uniform("screen.uHeaderEnd"), frame.headerEnd)
         GLES30.glUniform1f(uniform("screen.uHeaderY"), frame.headerY)
