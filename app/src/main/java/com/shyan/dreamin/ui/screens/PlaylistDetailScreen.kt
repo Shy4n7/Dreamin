@@ -406,10 +406,7 @@ fun PlaylistDetailScreen(
     }
 
     // Compute readable text colour on top of the dynamic dominant button background
-    val playAllContentColor = remember(animatedDominant) {
-        val luminance = 0.2126f * animatedDominant.red + 0.7152f * animatedDominant.green + 0.0722f * animatedDominant.blue
-        if (luminance > 0.45f) Color.Black else Color.White
-    }
+    val playAllContentColor = remember(animatedDominant) { readableOn(animatedDominant) }
 
     Box(
         modifier = Modifier
