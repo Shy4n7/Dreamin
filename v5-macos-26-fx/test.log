@@ -486,3 +486,66 @@ MARK back-fx
     t =   286.37s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
     t =   286.37s         Checking existence of `Any (First Match)`
     t =   286.55s         Capturing element debug description
+    t =   287.36s     Checking existence of `Any (First Match)`
+    t =   287.52s Collecting debug information to assist test failure triage
+    t =   287.52s     Requesting snapshot of accessibility hierarchy for app with pid 8564
+MISSING Stop all
+MARK done
+    t =   291.10s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' failed (291.630 seconds).
+Test Case '-[Tests.WebAppTests testWebApp]' started (Iteration 2 of 3).
+    t =     0.00s Start Test at 2026-12-28 23:40:48.780
+    t =     0.24s Set Up
+MARK test-started
+    t =     0.55s Open com.apple.mobilesafari
+    t =     0.56s     Launch com.apple.mobilesafari
+    t =     0.56s         Terminate com.apple.mobilesafari:8564
+    t =     2.42s         Setting up automation session
+    t =     4.89s         Wait for com.apple.mobilesafari to idle
+    t =    18.89s Waiting 2.0s for Any (First Match) to exist
+    t =    19.96s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    19.96s         Checking existence of `Any (First Match)`
+    t =    20.20s         Capturing element debug description
+    t =    20.90s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    20.90s         Checking existence of `Any (First Match)`
+    t =    21.04s         Capturing element debug description
+    t =    21.04s     Checking existence of `Any (First Match)`
+    t =    21.15s Collecting debug information to assist test failure triage
+    t =    21.15s     Requesting snapshot of accessibility hierarchy for app with pid 15691
+MISSING Continue
+    t =    21.29s Waiting 2.0s for Any (First Match) to exist
+    t =    22.33s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.33s         Checking existence of `Any (First Match)`
+    t =    22.46s         Capturing element debug description
+    t =    23.30s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.30s         Checking existence of `Any (First Match)`
+    t =    23.39s         Capturing element debug description
+    t =    23.39s     Checking existence of `Any (First Match)`
+    t =    23.55s Collecting debug information to assist test failure triage
+    t =    23.56s     Requesting snapshot of accessibility hierarchy for app with pid 15691
+MISSING Not Now
+    t =    23.66s Waiting 2.0s for Any (First Match) to exist
+    t =    24.71s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    24.71s         Checking existence of `Any (First Match)`
+    t =    24.86s         Capturing element debug description
+    t =    25.67s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    25.67s         Checking existence of `Any (First Match)`
+    t =    25.78s         Capturing element debug description
+    t =    25.78s     Checking existence of `Any (First Match)`
+    t =    25.89s Collecting debug information to assist test failure triage
+    t =    25.89s     Requesting snapshot of accessibility hierarchy for app with pid 15691
+MISSING Close
+MARK open-page
+MARK shot-safari
+    t =    40.63s Checking existence of `Any (First Match)`
+    t =    40.91s Checking existence of `"MoreMenuButton" Button`
+    t =    41.02s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =    41.02s     Wait for com.apple.mobilesafari to idle
+    t =    41.02s     Find the "MoreMenuButton" Button
+    t =    41.12s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    41.38s     Synthesize event
+    t =    41.40s         Find the "MoreMenuButton" Button
+    t =    41.52s         Find the "MoreMenuButton" Button
+    t =    41.62s         Find the "MoreMenuButton" Button
+    t =    42.05s     Wait for com.apple.mobilesafari to idle
+    t =    42.77s Waiting 5.0s for Any (First Match) to exist
