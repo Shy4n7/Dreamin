@@ -17,6 +17,12 @@ class BottomBarTest {
     }
 
     @Test
+    fun aDarkRedCoverStaysRed() {
+        val red = Color(0xFF2A0508).readableOnDark()
+        assertTrue("$red", red.red > 0.9f && red.red > red.green * 1.5f)
+    }
+
+    @Test
     fun coloursThatCanBeSeenStayAsTheyAre() {
         val green = Color(0xFF3CAA46)
         assertEquals(green, green.readableOnDark())

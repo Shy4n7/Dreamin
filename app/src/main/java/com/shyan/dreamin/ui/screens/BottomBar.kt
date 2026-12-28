@@ -115,6 +115,8 @@ import kotlin.math.abs
 private val BAR_HEIGHT = 64.dp
 private val PILL_HEIGHT = 52.dp
 private val BUTTON_WIDTH = 66.dp
+/** On a narrow phone the buttons give some of their width to the song. */
+private const val BUTTON_SHARE = 0.16f
 private val BAR_MARGIN = 10.dp
 private val GAP_ABOVE = 6.dp
 private val GAP_BELOW = 2.dp
@@ -131,6 +133,8 @@ private const val SKIP_SONG_WAIT_MS = 400L
 
 private const val READABLE_LUMINANCE = 0.26f
 private const val LIGHTEN_STEPS = 20
+/** A colour darker than this is black to the eye, whatever hue it has. */
+private const val NO_HUE_BELOW = 0.1f
 
 /** The song that plays, as the bar needs it. */
 class BarSong(val song: Song, val queueIndex: Int, val queueSize: Int)
@@ -199,7 +203,7 @@ fun BottomBar(
             }
         ) { (home, song, library), constraints ->
             val width = constraints.maxWidth
-            val side = lerp(width / 2f, BUTTON_WIDTH.toPx(), songShare.value).toInt()
+            val side = lerp(width / 2f, minOf(BUTTON_WIDTH.toPx(), width * BUTTON_SHARE), songShare.value).toInt()
             val pillWidth = (width - 2 * side).coerceAtLeast(0)
             val pill = song.measure(Constraints(minWidth = pillWidth, maxWidth = pillWidth, minHeight = PILL_HEIGHT.roundToPx()))
             // Large text makes the song taller, and the bar grows around it.
@@ -517,11 +521,18 @@ private fun Modifier.softEndWhile(isMoving: () -> Boolean): Modifier = this
         }
     }
 
-/** The same colour, made lighter until it can be seen on the dark bar. Some covers are nearly black. */
+/**
+ * The same colour, light enough to be seen on the dark bar. Some covers are nearly black. It is made as
+ * bright as its hue allows first and only then mixed with white, so it keeps looking like the cover.
+ */
 internal fun Color.readableOnDark(): Color {
-    for (step in 0..LIGHTEN_STEPS) {
-        val lighter = lerp(this, Color.White, step / LIGHTEN_STEPS.toFloat())
-        if (lighter.luminance() >= READABLE_LUMINANCE) return lighter
-    }
-    return Color.White
+    if (luminance() >= READABLE_LUMINANCE) return this
+    val strongest = maxOf(red, green, blue)
+    if (strongest < NO_HUE_BELOW) return Color.White
+    val brightest = Color(red / strongest, green / strongest, blue / strongest)
+    return lighten(this, brightest) ?: lighten(brightest, Color.White) ?: Color.White
+}
+
+private fun lighten(from: Color, to: Color): Color? = (0..LIGHTEN_STEPS).firstNotNullOfOrNull { step ->
+    lerp(from, to, step / LIGHTEN_STEPS.toFloat()).takeIf { it.luminance() >= READABLE_LUMINANCE }
 }
