@@ -78,7 +78,7 @@ object TestReadout {
                 val text = e.traceInputStream?.use { s -> String(s.readBytes(), Charsets.ISO_8859_1) }.orEmpty()
                 val printable = text.map { c -> if (c == '\n' || c in ' '..'~') c else ' ' }.joinToString("").replace(Regex(" {2,}"), " ")
                 val start = printable.indexOf("\"main\"").coerceAtLeast(0)
-                "\n" + printable.drop(start).take(5000)
+                "\n" + printable.drop(start).take(if (e === bad.first()) 2500 else 200)
             }.getOrDefault("")
             "${time(e.timestamp)} $name, ${e.pss / 1024} MB: ${e.description.orEmpty().take(if (full) 600 else 90)}$trace"
         }
@@ -153,15 +153,27 @@ object TestReadout {
         activity.window.decorView.display.supportedModes.joinToString("; ") { "${it.modeId}: ${it.physicalWidth}x${it.physicalHeight} %.2f".format(Locale.US, it.refreshRate) }
     }.getOrDefault("?")
 
-    private val history = ArrayList<String>()
+    private val history = java.util.Collections.synchronizedList(ArrayList<String>())
+    private var log: File? = null
+    private var before = "none"
+    @Volatile private var memoryLine = "Memory: measuring"
     private var ticks = 0
+
+    private fun mapKinds(): String = File("/proc/self/maps").useLines { lines ->
+        lines.groupingBy { it.split(Regex("\\s+"), 6).getOrElse(5) { "" }.ifBlank { "unnamed" }.replace(Regex("[0-9]+"), "#").takeLast(28) }.eachCount()
+    }.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key} ${it.value}" }
 
     private fun memory(): String = runCatching {
         val rss = File("/proc/self/status").readLines().first { it.startsWith("VmRSS") }.filter { it.isDigit() }.toLong() / 1024
         val native = android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000
         val maps = File("/proc/self/maps").useLines { it.count() }
         val line = "Memory: $rss MB, native $native MB, maps $maps, threads ${File("/proc/self/task").list()?.size}, files ${File("/proc/self/fd").list()?.size}"
-        if (ticks++ % 10 == 0) { history.add("${time(System.currentTimeMillis())} $line"); if (history.size > 60) history.removeAt(0) }
+        if (ticks++ % 5 == 0) {
+            val info = android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }
+            fun mb(key: String) = (info.getMemoryStat("summary.$key")?.toLongOrNull() ?: 0L) / 1024
+            history.add("${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())} $line | java ${mb("java-heap")} native ${mb("native-heap")} graphics ${mb("graphics")} other ${mb("private-other")} system ${mb("system")} | ${mapKinds()}"); if (history.size > 60) history.removeAt(0)
+            runCatching { log?.appendText(history.last() + "\n") }
+        }
         line
     }.getOrElse { "Memory: ${it.message}" }
 
@@ -192,6 +204,13 @@ object TestReadout {
                 } else if (t > 16.7f) late++
             }
         }, Handler(thread.looper))
+        val worker = Handler(thread.looper)
+        if (log == null) runCatching {
+            val file = File(activity.filesDir, "test_memory.txt")
+            if (file.exists()) before = file.readLines().takeLast(14).joinToString("\n")
+            file.writeText("")
+            log = file
+        }
         var numbers = ""
         val every = 3
         val tick = object : Runnable {
@@ -207,8 +226,9 @@ object TestReadout {
                 numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TEST 3 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
-                    "${memory()}\n${screen(activity)}\n" +
+                    "$memoryLine\n${screen(activity)}\n" +
                     "Last crash: ${exits(activity, false)}"
+                worker.post { memoryLine = memory() }
                 text.text = "$numbers\n(tap to copy everything)"
                 Log.i("READOUT", numbers)
                 main.postDelayed(this, every * 1000L)
@@ -216,7 +236,7 @@ object TestReadout {
         }
         text.setOnClickListener {
             val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
-            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Memory\n${history.joinToString("\n")}\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Memory\n${synchronized(history) { history.joinToString("\n") }}\n\n== Memory last time\n$before\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }
