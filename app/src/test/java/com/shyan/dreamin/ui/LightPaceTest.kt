@@ -47,4 +47,11 @@ class LightPaceTest {
         pace.frameDrawn(startMs = 0L, endMs = 2_000L)
         assertEquals(100L, pace.waitMs(2_000L))
     }
+
+    @Test
+    fun aSwipeLeavesRoomToFollowTheFingerBetweenTwoFrames() {
+        val pace = LightPace()
+        pace.frameDrawn(startMs = 0L, endMs = 6L, leavesRoom = true)
+        assertEquals(34L, pace.waitMs(6L))
+    }
 }
