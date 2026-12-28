@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.semantics
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import com.shyan.dreamin.ui.theme.DreaminShapes
+import com.shyan.dreamin.ui.theme.rememberDreaminHaptics
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.animation.animateColorAsState
@@ -14,7 +15,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +40,9 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
-import com.shyan.dreamin.data.local.Playlist
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.queue.QueueSections
 
@@ -156,6 +155,7 @@ internal fun QueueActionPill(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun QueueSongItemRow(
     song: Song,
@@ -167,17 +167,15 @@ internal fun QueueSongItemRow(
     dragOffsetY: () -> Float,
     onClick: () -> Unit,
     onRemove: (() -> Unit)?,
-    onPlayNext: (() -> Unit)?,
-    onAddToPlaylist: ((Long) -> Unit)?,
-    playlists: List<Playlist>,
     onDragStart: (() -> Unit)?,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
-    var showMenu by remember { mutableStateOf(false) }
-    var showPlaylistPicker by remember { mutableStateOf(false) }
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
+    val openMenu = { menu.openSong(song, extras = listOfNotNull(onRemove?.let { SongMenuActions.removeFromQueue(it) })) }
 
     val dragScale by animateFloatAsState(
         targetValue = if (isDragging) 1.025f else 1.0f,
@@ -200,7 +198,6 @@ internal fun QueueSongItemRow(
     )
     val durationMs = QueueSections.normalizedDurationMs(song.duration)
     val subtitle = if (durationMs > 0L) "${song.artist} • ${formatDuration(durationMs)}" else song.artist
-    val hasMenu = onPlayNext != null || onRemove != null || onAddToPlaylist != null
 
     Box(
         modifier = modifier
@@ -215,7 +212,15 @@ internal fun QueueSongItemRow(
             }
             .clip(DreaminShapes.medium)
             .background(rowBgColor)
-            .clickable(enabled = !isDragging, onClick = onClick)
+            .combinedClickable(
+                enabled = !isDragging,
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    openMenu()
+                },
+                onClick = onClick
+            )
             .alpha(if (isHistory) HISTORY_ALPHA else 1f)
             .padding(horizontal = 16.dp)
     ) {
@@ -265,36 +270,12 @@ internal fun QueueSongItemRow(
                 )
             }
 
-            if (hasMenu) {
-                Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.MoreVert, "More options", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                    SongOptionsMenu(
-                        expanded = showMenu,
-                        onDismiss = { showMenu = false },
-                        actions = listOfNotNull(
-                            onPlayNext?.let { SongMenuActions.playNext(it) },
-                            onAddToPlaylist?.let { SongMenuActions.addToPlaylist { showPlaylistPicker = true } },
-                            onRemove?.let { SongMenuActions.removeFromQueue(it) }
-                        )
-                    )
-                }
-            }
+            MoreOptionsButton(onClick = openMenu, size = 44.dp)
 
             if (onDragStart != null) {
                 com.shyan.dreamin.ui.components.ReorderHandle(dragKey, isDragging, onDragStart, onDrag, onDragEnd)
             }
         }
-    }
-
-    if (showPlaylistPicker && onAddToPlaylist != null) {
-        AddToPlaylistSheet(
-            song = song,
-            playlists = playlists,
-            onDismiss = { showPlaylistPicker = false },
-            onSelect = onAddToPlaylist
-        )
     }
 }
 

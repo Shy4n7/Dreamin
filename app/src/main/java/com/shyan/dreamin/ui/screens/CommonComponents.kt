@@ -325,6 +325,8 @@ fun MiniPlayer(
 ) {
     val s = song ?: return
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val dynamicAura = dominantColor ?: colors.primary
     val animatedAura by animateColorAsState(
         targetValue = dynamicAura,
@@ -419,10 +421,16 @@ fun MiniPlayer(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(
+                        .combinedClickable(
                             interactionSource = expandInteraction,
-                            indication = null
-                        ) { onExpand() },
+                            indication = null,
+                            onLongClickLabel = "More options",
+                            onLongClick = {
+                                haptic.longPress()
+                                menu.openSong(s)
+                            },
+                            onClick = onExpand
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AsyncImage(
@@ -578,26 +586,16 @@ fun SongRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onAddToQueue: () -> Unit,
-    onPlayNext: () -> Unit = {},
-    rank: Int? = null,
-    onAddToPlaylist: (Long) -> Unit = {},
-    onGoToAlbum: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
-    isDownloaded: Boolean = false,
-    isDownloading: Boolean = false,
-    showMoreOptions: Boolean = true
+    rank: Int? = null
 ) {
     val colors = LocalDreaminColors.current
-    val playlists = LocalPlaylists.current
+    val menu = LocalItemMenu.current
     val swipeOffset = remember { Animatable(0f) }
     val swipeThreshold = 110f
-    var showPlaylistPicker by remember { mutableStateOf(false) }
-    val createPlaylistWithSong = LocalCreatePlaylistWithSong.current
     val scope = rememberCoroutineScope()
     val haptic = rememberDreaminHaptics()
 
     val onAddToQueueRef = rememberUpdatedState(onAddToQueue)
-    var showQuickActions by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         val swipeVal = swipeOffset.value
@@ -738,9 +736,10 @@ fun SongRow(
                     interactionSource = rowInteraction,
                     indication = ripple(bounded = true, color = colors.primary),
                     onClick = onClick,
+                    onLongClickLabel = "More options",
                     onLongClick = {
                         haptic.longPress()
-                        showQuickActions = true
+                        menu.openSong(song)
                     }
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -809,211 +808,16 @@ fun SongRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                IconButton(onClick = onAddToQueue, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.AutoMirrored.Outlined.PlaylistAdd,
-                        contentDescription = "Add to queue",
+                        contentDescription = "Add to playlist",
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
-
-                if (showMoreOptions) {
-                    var showOverflowMenu by remember { mutableStateOf(false) }
-
-                    Box {
-                        IconButton(
-                            onClick = { showOverflowMenu = true },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreVert,
-                                contentDescription = "More options",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        SongOptionsMenu(
-                            expanded = showOverflowMenu,
-                            onDismiss = { showOverflowMenu = false },
-                            actions = listOfNotNull(
-                                SongMenuActions.playNext(onPlayNext),
-                                SongMenuActions.addToQueue(onAddToQueue),
-                                SongMenuActions.addToPlaylist { showPlaylistPicker = true },
-                                onGoToAlbum?.let { SongMenuActions.goToAlbum(it) },
-                                onDownload?.let { SongMenuActions.download(isDownloaded, isDownloading, it) }
-                            )
-                        )
-                    }
-                }
+                MoreOptionsButton(onClick = { menu.openSong(song) })
             }
-        }
-    }
-
-    if (showQuickActions) {
-        SongQuickActionsBottomSheet(
-            song = song,
-            onDismiss = { showQuickActions = false },
-            onPlayNext = {
-                onPlayNext()
-                showQuickActions = false
-            },
-            onAddToQueue = {
-                onAddToQueue()
-                showQuickActions = false
-            },
-            onAddToPlaylist = {
-                showQuickActions = false
-                showPlaylistPicker = true
-            }
-        )
-    }
-
-    if (showPlaylistPicker) {
-        AddToPlaylistSheet(
-            song = song,
-            playlists = playlists,
-            onDismiss = { showPlaylistPicker = false },
-            onSelect = onAddToPlaylist
-        )
-    }
-}
-
-@Composable
-fun SongQuickActionsBottomSheet(
-    song: Song,
-    onDismiss: () -> Unit,
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
-    onAddToPlaylist: () -> Unit = {}
-) {
-    val colors = LocalDreaminColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val sheetShape = DreaminShapes.sheet
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surfaceHighest.copy(alpha = 0.85f),
-        contentColor = colors.onSurface,
-        shape = sheetShape,
-        modifier = Modifier.border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.35f),
-                    colors.primary.copy(alpha = 0.15f),
-                    Color.Transparent
-                )
-            ),
-            shape = sheetShape
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(song.displayArtworkUrl)
-                        .crossfade(200)
-                        .build(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(DreaminShapes.medium),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        song.displayTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = colors.outlineVariant)
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Action Item 1: Play Next (Insert right after current track)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onPlayNext() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Play next", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Insert right after current song", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onAddToQueue() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Add to queue", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Plays after your other queued songs", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            // Action Item 3: Add to Playlist
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onAddToPlaylist() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.FolderSpecial, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Add to playlist", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = colors.onSurface)
-                    Text("Save to your personalized library", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -1023,7 +827,8 @@ fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
     onCreate: (String, android.net.Uri?) -> Unit,
     spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
-    onImportSpotify: (String) -> Unit = {},
+    // Without it the dialog only makes an empty playlist, so the import tab is left out.
+    onImportSpotify: ((String) -> Unit)? = null,
     onResetSpotifyImport: () -> Unit = {},
     onSearchOnline: ((String) -> Unit)? = null,
     onAddSuggestedTrack: ((Long, Song, String) -> Unit)? = null,
@@ -1066,48 +871,50 @@ fun CreatePlaylistDialog(
                     style = MaterialTheme.typography.titleMedium
                 )
                 // 2-Tab Switcher
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DreaminShapes.medium)
-                        .background(colors.surfaceHighest)
-                        .padding(3.dp)
-                ) {
-                    Box(
+                if (onImportSpotify != null) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(DreaminShapes.small)
-                            .background(if (selectedTab == 0) colors.primary else Color.Transparent)
-                            .clickable { selectedTab = 0 }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(DreaminShapes.medium)
+                            .background(colors.surfaceHighest)
+                            .padding(3.dp)
                     ) {
-                        Text(
-                            "Manual",
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (selectedTab == 0) Color.White else colors.onSurfaceVariant
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(DreaminShapes.small)
-                            .background(if (selectedTab == 1) colors.primary else Color.Transparent)
-                            .clickable { selectedTab = 1 }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(DreaminShapes.small)
+                                .background(if (selectedTab == 0) colors.primary else Color.Transparent)
+                                .clickable { selectedTab = 0 }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Spotify import",
+                                "Manual",
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (selectedTab == 1) Color.White else colors.onSurfaceVariant
+                                color = if (selectedTab == 0) Color.White else colors.onSurfaceVariant
                             )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(DreaminShapes.small)
+                                .background(if (selectedTab == 1) colors.primary else Color.Transparent)
+                                .clickable { selectedTab = 1 }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Spotify import",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selectedTab == 1) Color.White else colors.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -1523,7 +1330,7 @@ fun CreatePlaylistDialog(
                             onClick = {
                                 val problem = com.shyan.dreamin.data.service.SpotifyImportService.linkProblem(spotifyUrl)
                                 if (problem == null) {
-                                    onImportSpotify(spotifyUrl)
+                                    onImportSpotify?.invoke(spotifyUrl)
                                 } else {
                                     spotifyLinkError = problem
                                     haptic.reject()

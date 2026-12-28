@@ -144,13 +144,11 @@ fun HomeScreen(
     onAlbumClick: (AlbumItem) -> Unit = {},
     onShuffleFab: () -> Unit = {},
     onAddToQueue: (Song) -> Unit,
-    onPlayNext: (Song) -> Unit = {},
     onSearchChange: (String) -> Unit,
     onClearSearch: () -> Unit,
     onActivateSearch: () -> Unit = {},
     onRefresh: () -> Unit,
     onLoadMoreSearch: () -> Unit = {},
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
     onOpenPlaylist: (Long) -> Unit = {},
     onEditName: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
@@ -164,13 +162,11 @@ fun HomeScreen(
     onPlayDetectedYouTubeTrack: () -> Unit = {},
     onDismissDetectedYouTubeLink: () -> Unit = {},
     onCheckClipboard: () -> Unit = {},
-    onOpenRecognizeMusic: () -> Unit = {},
-    onGoToAlbum: (Song) -> Unit = {},
-    onDownloadSong: (Song) -> Unit = {},
-    downloadedSongIds: Set<String> = emptySet(),
-    downloadingSongIds: Set<String> = emptySet()
+    onOpenRecognizeMusic: () -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val listState = remember { LazyListState(0, 0) }
@@ -233,7 +229,6 @@ fun HomeScreen(
         { song: Song -> keyboard?.hide(); onSongClick(song) }
     }
 
-    CompositionLocalProvider(LocalPlaylists provides playlists) {
     Box(modifier = Modifier.fillMaxSize()) {
         // 🌌 Song-Driven Ambient Liquid Mesh Background — updates with every track change
         FluidMeshGradientBackground(
@@ -365,7 +360,11 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(DreaminShapes.medium)
-                        .clickable { onPlayDetectedYouTubeTrack() }
+                        .combinedClickable(
+                            onLongClickLabel = "More options",
+                            onLongClick = detectedYouTubeTrack?.let { track -> { haptic.longPress(); menu.openSong(track) } },
+                            onClick = onPlayDetectedYouTubeTrack
+                        )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -402,6 +401,9 @@ fun HomeScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                        if (detectedYouTubeTrack != null) {
+                            MoreOptionsButton(onClick = { menu.openSong(detectedYouTubeTrack) }, size = 32.dp, iconSize = 18.dp)
                         }
                         IconButton(
                             onClick = onDismissDetectedYouTubeLink,
@@ -447,11 +449,6 @@ fun HomeScreen(
                             hasMore = hasMoreSearchResults,
                             isLoadingMore = isLoadingMoreSearch,
                             onLoadMore = onLoadMoreSearch,
-                            onAddToPlaylist = onAddToPlaylist,
-                            onGoToAlbum = onGoToAlbum,
-                            onDownloadSong = onDownloadSong,
-                            downloadedSongIds = downloadedSongIds,
-                            downloadingSongIds = downloadingSongIds,
                             errorMessage = searchError,
                             onRetry = onRetrySearch,
                             didYouMeanQuery = didYouMeanQuery,
@@ -496,12 +493,10 @@ fun HomeScreen(
                                 onSongClick = onSongClick,
                                 onSongClickFromList = onSongClickFromList,
                                 onAddToQueue = onAddToQueue,
-                                onPlayNext = onPlayNext,
                                 onRefresh = onRefresh,
                                 listState = listState,
                                 isLoading = isLoadingChart,
                                 playlists = playlists,
-                                onAddToPlaylist = onAddToPlaylist,
                                 onOpenPlaylist = onOpenPlaylist,
                                 lastSession = lastSession,
                                 onResumeLastSession = onResumeLastSession
@@ -530,7 +525,6 @@ fun HomeScreen(
             }
         }
     }
-    } // end CompositionLocalProvider(LocalPlaylists)
 
     if (showEditNameDialog) {
         EditNameDialog(
@@ -810,11 +804,6 @@ fun SearchResults(
     hasMore: Boolean = false,
     isLoadingMore: Boolean = false,
     onLoadMore: () -> Unit = {},
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
-    onGoToAlbum: (Song) -> Unit = {},
-    onDownloadSong: (Song) -> Unit = {},
-    downloadedSongIds: Set<String> = emptySet(),
-    downloadingSongIds: Set<String> = emptySet(),
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     didYouMeanQuery: String? = null,
@@ -1027,12 +1016,7 @@ fun SearchResults(
                     song = song,
                     isPlaying = currentSong?.id == song.id,
                     onClick = { onSongClick(song) },
-                    onAddToQueue = { onAddToQueue(song) },
-                    onAddToPlaylist = { playlistId -> onAddToPlaylist(song, playlistId) },
-                    onGoToAlbum = { onGoToAlbum(song) },
-                    onDownload = { onDownloadSong(song) },
-                    isDownloaded = downloadedSongIds.contains(song.id),
-                    isDownloading = downloadingSongIds.contains(song.id)
+                    onAddToQueue = { onAddToQueue(song) }
                 )
             }
         }
@@ -1055,6 +1039,8 @@ fun SearchAlbumCard(
     onClick: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val cardInteraction = remember { MutableInteractionSource() }
     val isPressed by cardInteraction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -1071,12 +1057,17 @@ fun SearchAlbumCard(
                 scaleY = pressScale
             }
             .clip(DreaminShapes.large)
-            .clickable(
+            .combinedClickable(
                 interactionSource = cardInteraction,
                 indication = ripple(bounded = true, color = colors.primary),
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openAlbum(album)
+                },
                 onClick = onClick
             )
-            .padding(bottom = 4.dp),
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -1160,16 +1151,6 @@ fun SearchAlbumCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Album Title
-        Text(
-            text = album.title,
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
         // Subtitle (Year & Artist or Language)
         val subtitle = buildString {
             if (album.year.isNotBlank()) append(album.year)
@@ -1182,13 +1163,26 @@ fun SearchAlbumCard(
             }
         }.ifBlank { "Movie soundtrack" }
 
-        Text(
-            text = subtitle,
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = album.title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            MoreOptionsButton(onClick = { menu.openAlbum(album) }, size = 28.dp, iconSize = 18.dp)
+        }
     }
 }
 
@@ -1377,12 +1371,11 @@ fun HorizontalSongCardsRow(
 fun HorizontalSongCard(
     song: Song,
     isPlaying: Boolean,
-    onClick: () -> Unit,
-    onAddToQueue: () -> Unit = {},
-    onAddToPlaylist: (Long) -> Unit = {}
+    onClick: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
-    var showQuickActions by remember { mutableStateOf(false) }
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val cardInteraction = remember { MutableInteractionSource() }
     val isPressed by cardInteraction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -1403,9 +1396,13 @@ fun HorizontalSongCard(
                 interactionSource = cardInteraction,
                 indication = ripple(bounded = true, color = colors.primary),
                 onClick = onClick,
-                onLongClick = { showQuickActions = true }
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openSong(song)
+                }
             )
-            .padding(bottom = 4.dp),
+            .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -1446,37 +1443,28 @@ fun HorizontalSongCard(
             }
         }
         Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            song.displayTitle,
-            color = if (isPlaying) colors.primary else colors.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            song.artist,
-            color = Color.White.copy(alpha = 0.72f),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-
-    if (showQuickActions) {
-        SongQuickActionsBottomSheet(
-            song = song,
-            onDismiss = { showQuickActions = false },
-            onAddToQueue = {
-                onAddToQueue()
-                showQuickActions = false
-            },
-            onAddToPlaylist = {
-                showQuickActions = false
+        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    song.displayTitle,
+                    color = if (isPlaying) colors.primary else colors.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    song.artist,
+                    color = Color.White.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-        )
+            MoreOptionsButton(onClick = { menu.openSong(song) }, size = 28.dp, iconSize = 18.dp)
+        }
     }
 }
 
@@ -1606,6 +1594,8 @@ fun JumpBackInCard(
     onClick: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val progress = if (session.song.duration > 0)
         (session.positionMs.toFloat() / session.song.duration).coerceIn(0f, 1f)
     else 0f
@@ -1634,10 +1624,16 @@ fun JumpBackInCard(
                     )
                 )
             )
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = colors.primary)
-            ) { onClick() }
+                indication = ripple(bounded = true, color = colors.primary),
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openSong(session.song)
+                },
+                onClick = onClick
+            )
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1713,6 +1709,8 @@ fun JumpBackInCard(
                 }
             }
         }
+
+        MoreOptionsButton(onClick = { menu.openSong(session.song) })
     }
 }
 
@@ -1758,6 +1756,8 @@ fun SpotifyPlaylistPill(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = rememberDreaminHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -1776,9 +1776,14 @@ fun SpotifyPlaylistPill(
             .clip(DreaminShapes.small)
             .background(colors.surfaceContainer)
             .border(0.6.dp, Color.White.copy(alpha = 0.08f), DreaminShapes.small)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = colors.primary),
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openPlaylist(playlist)
+                },
                 onClick = onClick
             ),
         verticalAlignment = Alignment.CenterVertically
@@ -1822,11 +1827,7 @@ fun SpotifyPlaylistPill(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 8.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = playlist.name,
                 style = MaterialTheme.typography.bodySmall,
@@ -1843,6 +1844,13 @@ fun SpotifyPlaylistPill(
                 maxLines = 1
             )
         }
+
+        MoreOptionsButton(
+            onClick = { menu.openPlaylist(playlist) },
+            modifier = Modifier.width(28.dp).fillMaxHeight(),
+            size = 28.dp,
+            iconSize = 18.dp
+        )
     }
 }
 
@@ -1857,27 +1865,18 @@ fun HomeFeedOnlyContent(
     currentSong: Song?,
     onSongClick: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit,
-    onPlayNext: (Song) -> Unit = {},
     onRefresh: () -> Unit,
     listState: LazyListState,
     isLoading: Boolean = false,
     playlists: List<com.shyan.dreamin.data.local.Playlist> = emptyList(),
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
     onOpenPlaylist: (Long) -> Unit = {},
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
     onResumeLastSession: () -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
-    val allSongsById = remember(trending, recommendations) {
-        (trending + recommendations).associateBy { it.id }
-    }
-    val onClickById    = remember(onSongClick, allSongsById)     { { id: String -> allSongsById[id]?.let(onSongClick) } }
-    val onQueueById    = remember(onAddToQueue, allSongsById)    { { id: String -> allSongsById[id]?.let(onAddToQueue) } }
-    val onPlayNextById = remember(onPlayNext, allSongsById)      { { id: String -> allSongsById[id]?.let(onPlayNext) } }
-    val onPlaylistById = remember(onAddToPlaylist, allSongsById) { { id: String, pid: Long -> allSongsById[id]?.let { onAddToPlaylist(it, pid) } } }
-    val trendingTop    = remember(trending)       { trending.take(10) }
-    val recsTop        = remember(recommendations) { recommendations.take(8) }
+    val trendingTop = remember(trending) { trending.take(10) }
+    val recsTop = remember(recommendations) { recommendations.take(8) }
 
     LazyColumn(
         state = listState,
@@ -1948,9 +1947,7 @@ fun HomeFeedOnlyContent(
                         rank = null,
                         isPlaying = currentSong?.id == song.id,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onQueueById(song.id) },
-                        onPlayNext = { onPlayNextById(song.id) },
-                        onAddToPlaylist = { playlistId -> onPlaylistById(song.id, playlistId) }
+                        onAddToQueue = { onAddToQueue(song) }
                     )
                 }
             }
@@ -1971,9 +1968,7 @@ fun HomeFeedOnlyContent(
                         rank = index + 1,
                         isPlaying = currentSong?.id == song.id,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onQueueById(song.id) },
-                        onPlayNext = { onPlayNextById(song.id) },
-                        onAddToPlaylist = { playlistId -> onPlaylistById(song.id, playlistId) }
+                        onAddToQueue = { onAddToQueue(song) }
                     )
                 }
             }

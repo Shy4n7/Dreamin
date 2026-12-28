@@ -118,9 +118,7 @@ fun LibraryScreen(
     state: PlayerUiState,
     onSongClick: (Song) -> Unit,
     onCreatePlaylist: (String, android.net.Uri?) -> Unit = { _, _ -> },
-    onDeletePlaylist: (Long) -> Unit = {},
     onPlayPlaylist: (Long) -> Unit = {},
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
     onOpenPlaylist: (Long) -> Unit = {},
     onClosePlaylist: () -> Unit = {},
     onRemoveSongFromPlaylist: (Long, String) -> Unit = { _, _ -> },
@@ -130,8 +128,6 @@ fun LibraryScreen(
     onSongClickInList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     onShufflePlaylist: (List<Song>) -> Unit = {},
     onDownloadPlaylist: (List<Song>) -> Unit = {},
-    onDownloadSong: (Song) -> Unit = {},
-    onDeleteDownload: (String) -> Unit = {},
     onImportSpotifyPlaylist: (String) -> Unit = {},
     onResetSpotifyImportState: () -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
@@ -141,7 +137,6 @@ fun LibraryScreen(
     onSyncSpotifyPlaylist: (Long) -> Unit = {},
     onDismissSpotifySyncAlert: (Long) -> Unit = {},
     onUnlinkSpotifyPlaylist: (Long) -> Unit = {},
-    onPlayNext: (Song) -> Unit = {},
     onAddToQueue: (Song) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
@@ -168,8 +163,6 @@ fun LibraryScreen(
         animationSpec = DreaminMotion.standard(),
         label = "library_playlist_alpha"
     )
-
-    CompositionLocalProvider(LocalPlaylists provides state.playlists) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -234,7 +227,6 @@ fun LibraryScreen(
                             playlists = state.playlists,
                             playlistArtworks = state.playlistArtworks,
                             onCreatePlaylist = onCreatePlaylist,
-                            onDeletePlaylist = onDeletePlaylist,
                             onPlayPlaylist = onPlayPlaylist,
                             onOpenPlaylist = onOpenPlaylist,
                             spotifyImportState = state.spotifyImportState,
@@ -257,8 +249,6 @@ fun LibraryScreen(
                             currentSong = state.currentSong,
                             onSongClick = { song -> onSongClickInList(song, state.favorites) },
                             onAddToQueue = onAddToQueue,
-                            onPlayNext = onPlayNext,
-                            onAddToPlaylist = onAddToPlaylist,
                             triggerKey = returnSpringKey
                         )
                         else -> DownloadsTab(
@@ -267,9 +257,6 @@ fun LibraryScreen(
                             currentSong = state.currentSong,
                             onSongClick = { song -> onSongClickInList(song, state.downloadedSongs) },
                             onAddToQueue = onAddToQueue,
-                            onPlayNext = onPlayNext,
-                            onDeleteDownload = onDeleteDownload,
-                            onAddToPlaylist = onAddToPlaylist,
                             triggerKey = returnSpringKey
                         )
                     }
@@ -327,7 +314,6 @@ fun LibraryScreen(
             }
         }
     }
-    } // end CompositionLocalProvider(LocalPlaylists)
 }
 
 @Composable
@@ -337,9 +323,6 @@ fun DownloadsTab(
     currentSong: Song?,
     onSongClick: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit = {},
-    onPlayNext: (Song) -> Unit = {},
-    onDeleteDownload: (String) -> Unit,
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
     triggerKey: Any? = Unit
 ) {
     val colors = LocalDreaminColors.current
@@ -410,9 +393,7 @@ fun DownloadsTab(
                         song = song,
                         isPlaying = currentSong?.id == song.id,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) },
-                        onPlayNext = { onPlayNext(song) },
-                        onAddToPlaylist = { playlistId -> onAddToPlaylist(song, playlistId) }
+                        onAddToQueue = { onAddToQueue(song) }
                     )
                 }
             }
@@ -428,8 +409,6 @@ fun FavoritesTab(
     currentSong: Song?,
     onSongClick: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit = {},
-    onPlayNext: (Song) -> Unit = {},
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
     triggerKey: Any? = Unit
 ) {
     val colors = LocalDreaminColors.current
@@ -468,9 +447,7 @@ fun FavoritesTab(
                         song = song,
                         isPlaying = currentSong?.id == song.id,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) },
-                        onPlayNext = { onPlayNext(song) },
-                        onAddToPlaylist = { playlistId -> onAddToPlaylist(song, playlistId) }
+                        onAddToQueue = { onAddToQueue(song) }
                     )
                 }
             }
@@ -485,7 +462,6 @@ fun PlaylistsTab(
     playlists: List<com.shyan.dreamin.data.local.Playlist>,
     playlistArtworks: Map<Long, List<String>> = emptyMap(),
     onCreatePlaylist: (String, android.net.Uri?) -> Unit,
-    onDeletePlaylist: (Long) -> Unit,
     onPlayPlaylist: (Long) -> Unit,
     onOpenPlaylist: (Long) -> Unit = {},
     spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
@@ -574,8 +550,7 @@ fun PlaylistsTab(
                         playlist = playlist,
                         artworkUrls = playlistArtworks[playlist.id] ?: emptyList(),
                         onOpen = { onOpenPlaylist(playlist.id) },
-                        onPlay = { onPlayPlaylist(playlist.id) },
-                        onDelete = { onDeletePlaylist(playlist.id) }
+                        onPlay = { onPlayPlaylist(playlist.id) }
                     )
                 }
             }
@@ -784,21 +759,27 @@ fun PlaylistGridCard(
     playlist: com.shyan.dreamin.data.local.Playlist,
     artworkUrls: List<String> = emptyList(),
     onOpen: () -> Unit,
-    onPlay: () -> Unit,
-    onDelete: () -> Unit
+    onPlay: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
-    var showMenu by remember { mutableStateOf(false) }
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(DreaminShapes.large)
             .background(colors.surfaceHigh.copy(alpha = 0.65f))
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = colors.primary)
-            ) { onOpen() }
+                indication = ripple(bounded = true, color = colors.primary),
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openPlaylist(playlist)
+                },
+                onClick = onOpen
+            )
             .padding(10.dp)
     ) {
         Box(
@@ -866,42 +847,7 @@ fun PlaylistGridCard(
                 )
             }
 
-            Box {
-                IconButton(
-                    onClick = { showMenu = true },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = "Options",
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                DropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false },
-                    modifier = Modifier.background(colors.surfaceHighest, DreaminShapes.medium)
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Play", color = colors.onSurface) },
-                        leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.primary) },
-                        onClick = {
-                            showMenu = false
-                            onPlay()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete", color = colors.error) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = colors.error) },
-                        onClick = {
-                            showMenu = false
-                            onDelete()
-                        }
-                    )
-                }
-            }
+            MoreOptionsButton(onClick = { menu.openPlaylist(playlist) }, size = 28.dp, iconSize = 18.dp)
         }
     }
 }

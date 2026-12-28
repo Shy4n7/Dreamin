@@ -178,7 +178,6 @@ fun PlaylistDetailScreen(
     onShuffle: () -> Unit,
     onDownloadAll: () -> Unit = {},
     onDownloadSong: (Song) -> Unit = {},
-    onDeleteDownload: (String) -> Unit = {},
     onRemoveSong: (String) -> Unit,
     onRemoveSongs: (Set<String>) -> Unit = {},
     onReorderSong: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
@@ -187,7 +186,6 @@ fun PlaylistDetailScreen(
     onUpdateCover: (android.net.Uri?) -> Unit = {},
     onAddSong: (Song) -> Unit = {},
     onSearchOnline: suspend (String) -> List<Song> = { emptyList() },
-    onPlayNext: (Song) -> Unit = {},
     onAddToQueue: (Song) -> Unit = {},
     onUpdateSongArtwork: ((Song, String) -> Unit)? = null,
     onSyncSpotify: () -> Unit = {},
@@ -201,6 +199,7 @@ fun PlaylistDetailScreen(
     val colors = LocalDreaminColors.current
     val context = LocalContext.current
     val haptic = rememberDreaminHaptics()
+    val menu = LocalItemMenu.current
     var showRenameDialog by remember { mutableStateOf(false) }
     var showAddSongsSheet by remember { mutableStateOf(false) }
     var selectedSongForPosterPicker by remember { mutableStateOf<Song?>(null) }
@@ -227,6 +226,18 @@ fun PlaylistDetailScreen(
             scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
         }
     )
+    val removeWithUndo: (Song) -> Unit = { song ->
+        onRemoveSong(song.id)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "\"${song.displayTitle}\" removed from playlist",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) onAddSong(song)
+        }
+    }
     val durationLabel = remember(songs) { formatTotalPlaylistDuration(songs) }
 
     var sortOrder by remember { mutableStateOf(PlaylistSortOrder.Custom) }
@@ -1241,44 +1252,17 @@ fun PlaylistDetailScreen(
                                     }
                                 },
                                 onSwipeRemove = {
-                                    val removedSong = song
-                                    val title = removedSong.displayTitle
-                                    onRemoveSong(removedSong.id)
                                     haptic.confirm()
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "\"$title\" removed from playlist",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            onAddSong(removedSong)
-                                        }
-                                    }
+                                    removeWithUndo(song)
                                 },
-                                onPlayNext = { onPlayNext(song) },
-                                onAddToQueue = { onAddToQueue(song) },
-                                onChangePoster = { selectedSongForPosterPicker = song },
-                                onDownload = {
-                                    if (isDownloaded) onDeleteDownload(song.id)
-                                    else onDownloadSong(song)
-                                },
-                                onRemove = {
-                                    val removedSong = song
-                                    val title = removedSong.displayTitle
-                                    onRemoveSong(removedSong.id)
-                                    scope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "\"$title\" removed from playlist",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short
+                                onOpenMenu = {
+                                    menu.openSong(
+                                        song,
+                                        extras = listOf(
+                                            SongMenuActions.changePoster { selectedSongForPosterPicker = song },
+                                            SongMenuActions.removeFromPlaylist { removeWithUndo(song) }
                                         )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            onAddSong(removedSong)
-                                        }
-                                    }
+                                    )
                                 }
                             )
                         }
@@ -1439,6 +1423,31 @@ fun PlaylistDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        // Add Selected to another playlist
+                        IconButton(
+                            onClick = {
+                                val chosen = filteredSongs.filter { selectedSongIds.contains(it.id) }
+                                menu.addToPlaylist(
+                                    com.shyan.dreamin.viewmodel.songsLabel(chosen.size),
+                                    com.shyan.dreamin.data.model.SongSource.Many(chosen)
+                                )
+                                isMultiSelectMode = false
+                                selectedSongIds.clear()
+                            },
+                            enabled = selectedSongIds.isNotEmpty(),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceHigh)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                contentDescription = "Add selected to playlist",
+                                tint = if (selectedSongIds.isNotEmpty()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
                         // Queue Selected
                         IconButton(
                             onClick = {
@@ -1458,7 +1467,7 @@ fun PlaylistDetailScreen(
                                 .background(colors.surfaceHigh)
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                Icons.AutoMirrored.Outlined.QueueMusic,
                                 contentDescription = "Queue selected",
                                 tint = if (selectedSongIds.isNotEmpty()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.4f),
                                 modifier = Modifier.size(20.dp)
@@ -1973,11 +1982,7 @@ fun PlaylistSongRow(
     onHeightMeasured: (Float) -> Unit = {},
     onSwipeAddToQueue: () -> Unit = {},
     onSwipeRemove: () -> Unit = {},
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
-    onChangePoster: () -> Unit = {},
-    onDownload: () -> Unit = {},
-    onRemove: () -> Unit
+    onOpenMenu: () -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     val haptic = rememberDreaminHaptics()
@@ -2010,7 +2015,6 @@ fun PlaylistSongRow(
     val bgColor = if (animatedBgAlpha > 0f) colors.primary.copy(alpha = animatedBgAlpha) else Color.Transparent
     val textColor = if (isPlaying) colors.primary else colors.onSurface
     val textWeight = if (isPlaying) FontWeight.Bold else FontWeight.SemiBold
-    var showOptionsSheet by remember { mutableStateOf(false) }
 
     val swipeOffsetX = remember { Animatable(0f) }
     val swipeRevealPx = with(LocalDensity.current) { ROW_SWIPE_REVEAL.toPx() }
@@ -2261,34 +2265,17 @@ fun PlaylistSongRow(
             Spacer(modifier = Modifier.width(4.dp))
 
             // 3 Dots
-            Box {
-                IconButton(
-                    onClick = { showOptionsSheet = true },
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    if (isDownloading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.secondary, strokeWidth = 2.dp)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = "Song options",
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                SongOptionsMenu(
-                    expanded = showOptionsSheet,
-                    onDismiss = { showOptionsSheet = false },
-                    actions = listOf(
-                        SongMenuActions.playNext(onPlayNext),
-                        SongMenuActions.addToQueue(onAddToQueue),
-                        SongMenuActions.download(isDownloaded, isDownloading, onDownload),
-                        SongMenuActions.changePoster(onChangePoster),
-                        SongMenuActions.removeFromPlaylist(onRemove)
+            IconButton(onClick = onOpenMenu, modifier = Modifier.size(40.dp)) {
+                if (isDownloading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.secondary, strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "More options",
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
-                )
+                }
             }
         }
     }

@@ -632,6 +632,13 @@ class GlassLightDeviceTest {
         ins.runOnMainSync { vm.playSongFromList(queue[7], queue) }; Thread.sleep(8000); log("offline tap on a song that isn't downloaded: ${state()} ${(vm.uiState.value.playbackState as? PlaybackState.Error)?.message}")
         go(false, true); play(5); Thread.sleep(6_000)
         end("back on mobile data"); next("back on mobile data")
+        play(0); Thread.sleep(4000)
+        ins.runOnMainSync { vm.playNext(songs[8]) }; Thread.sleep(9_000); log("menu, play next: queue ${vm.uiState.value.queue.take(4).map { it.title }}, that song ${held(songs[8])}")
+        ins.runOnMainSync { vm.playNext(twin) }; Thread.sleep(3_000); next("menu, play next on a downloaded song")
+        ins.runOnMainSync { vm.addToQueue(songs[9]) }; Thread.sleep(9_000); log("menu, add to queue: that song ${held(songs[9])}")
+        ins.runOnMainSync { vm.download(com.shyan.dreamin.data.model.SongSource.One(twin)) }; Thread.sleep(5_000); log("menu, download the twin again: ${vm.uiState.value.downloadedSongs.size} downloads, downloading ${vm.uiState.value.downloadingSongIds}")
+        ins.runOnMainSync { vm.download(com.shyan.dreamin.data.model.SongSource.One(songs[1])) }; for (i in 0 until 60) { if (vm.uiState.value.downloads.contains(songs[1])) break; Thread.sleep(1000) }; log("menu, download: ${vm.uiState.value.downloadedSongs.map { it.title }}")
+        ins.runOnMainSync { vm.deleteDownload(twin.id) }; Thread.sleep(2_000); log("menu, delete the twin's download: ${vm.uiState.value.downloadedSongs.map { it.title }}, twin downloaded ${vm.uiState.value.downloads.contains(twin)}")
         val file = ctx.filesDir.resolve("downloads").listFiles()?.firstOrNull { it.name.startsWith(songs[6].id) }
         log("removed the file of song 6: ${file?.delete()}")
         play(5); Thread.sleep(5_000); next("file missing"); log("downloads left ${vm.uiState.value.downloadedSongs.size}")

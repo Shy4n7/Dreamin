@@ -158,6 +158,10 @@ private fun MainAppScaffold(
     val hazeState = remember { HazeState() }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     com.shyan.dreamin.ui.components.CollectUiMessages(vm.messages, snackbarHostState)
+    // One menu for every row and card, drawn above whatever is open.
+    val itemMenu = remember(vm) { ItemMenu(loadPicks = vm::playlistPicks) }
+    // These pages cover the bottom bar with its messages, so the messages move on top of them.
+    val messagesOnTop = isNowPlayingOpen || state.selectedAlbum != null || state.selectedArtistProfile != null
     val navScreens = Screen.entries
     val trendingCharts = state.trendingCharts
     val onHomeSongClick = remember(onOpenNowPlaying) {
@@ -203,14 +207,15 @@ private fun MainAppScaffold(
     androidx.compose.animation.SharedTransitionLayout {
     CompositionLocalProvider(
         com.shyan.dreamin.ui.components.LocalSharedTransitionScope provides this,
-        LocalCreatePlaylistWithSong provides vm::createPlaylistWithSong
+        LocalCreatePlaylistWithSong provides vm::createPlaylistWithSong,
+        LocalItemMenu provides itemMenu
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = unlessCovered,
             containerColor = colors.background,
             snackbarHost = {
-                if (!isNowPlayingOpen) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
+                if (!messagesOnTop) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
             },
             bottomBar = {
                 val footerAura by animateColorAsState(
@@ -378,17 +383,11 @@ private fun MainAppScaffold(
                             onAlbumClick             = vm::openAlbum,
                             onShuffleFab             = onHomeShuffleFab,
                             onAddToQueue             = vm::addToQueue,
-                            onPlayNext               = vm::playNext,
                             onSearchChange           = vm::setSearchQuery,
                             onClearSearch            = vm::clearSearch,
                             onActivateSearch         = vm::activateSearch,
                             onRefresh                = vm::refreshData,
                             onLoadMoreSearch         = vm::loadMoreSearchResults,
-                            onAddToPlaylist          = { song, playlistId -> vm.addSongToPlaylist(playlistId, song) },
-                            onGoToAlbum              = vm::openAlbumForSong,
-                            onDownloadSong           = vm::downloadSong,
-                            downloadedSongIds        = remember(state.downloadedSongs) { state.downloadedSongs.map { it.id }.toSet() },
-                            downloadingSongIds       = state.downloadingSongIds,
                             onOpenPlaylist           = vm::openPlaylist,
                             onEditName               = vm::saveUserName,
                             onClearRecentSearches    = vm::clearRecentSearches,
@@ -428,9 +427,7 @@ private fun MainAppScaffold(
                             state                    = state,
                             onSongClick              = onLibrarySongClick,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },
-                            onDeletePlaylist         = vm::deletePlaylist,
                             onPlayPlaylist           = onLibraryPlayPlaylist,
-                            onAddToPlaylist          = { song, playlistId -> vm.addSongToPlaylist(playlistId, song) },
                             onOpenPlaylist           = vm::openPlaylist,
                             onClosePlaylist          = vm::closePlaylist,
                             onRemoveSongFromPlaylist = vm::removeSongFromPlaylist,
@@ -440,8 +437,6 @@ private fun MainAppScaffold(
                             onSongClickInList        = { song, songs -> vm.playSongFromList(song, songs); onOpenNowPlaying() },
                             onShufflePlaylist        = { songs -> vm.shuffleAndPlayPlaylist(songs); onOpenNowPlaying() },
                             onDownloadPlaylist       = vm::downloadAllSongsInPlaylist,
-                            onDownloadSong           = vm::downloadSong,
-                            onDeleteDownload         = vm::deleteDownload,
                             onImportSpotifyPlaylist  = vm::importSpotifyPlaylist,
                             onResetSpotifyImportState = vm::resetSpotifyImportState,
                             onSearchOnline           = { query ->
@@ -455,7 +450,6 @@ private fun MainAppScaffold(
                             onSyncSpotifyPlaylist    = vm::syncSpotifyPlaylist,
                             onDismissSpotifySyncAlert = vm::dismissSpotifySyncAlert,
                             onUnlinkSpotifyPlaylist  = vm::unlinkSpotifyPlaylist,
-                            onPlayNext               = vm::playNext,
                             onAddToQueue             = vm::addToQueue
                         )
                         }
@@ -501,7 +495,6 @@ private fun MainAppScaffold(
                             onShuffle = { vm.shuffleAndPlayPlaylist(state.openPlaylistSongs); onOpenNowPlaying() },
                             onDownloadAll = { vm.downloadAllSongsInPlaylist(state.openPlaylistSongs) },
                             onDownloadSong = vm::downloadSong,
-                            onDeleteDownload = vm::deleteDownload,
                             onRemoveSong = { songId -> vm.removeSongFromPlaylist(openPlaylist.id, songId) },
                             onRemoveSongs = { songIds -> vm.removeSongsFromPlaylist(openPlaylist.id, songIds) },
                             onReorderSong = { from, to -> vm.reorderPlaylistSongs(openPlaylist.id, from, to) },
@@ -510,7 +503,6 @@ private fun MainAppScaffold(
                             onUpdateCover = { uri -> vm.updatePlaylistCover(openPlaylist.id, uri) },
                             onAddSong = { song -> vm.addSongToPlaylist(openPlaylist.id, song) },
                             onSearchOnline = vm::searchSongsDirect,
-                            onPlayNext = vm::playNext,
                             onAddToQueue = vm::addToQueue,
                             onUpdateSongArtwork = { song, poster -> vm.updateSongArtworkAcrossApp(song.id, poster) },
                             onSyncSpotify = { vm.syncSpotifyPlaylist(openPlaylist.id) },
@@ -545,9 +537,6 @@ private fun MainAppScaffold(
                         onPlaySong = { song ->
                             vm.playSong(song)
                             onOpenNowPlaying()
-                        },
-                        onAddToPlaylist = { song, playlistId ->
-                            vm.addSongToPlaylist(playlistId, song)
                         },
                         onOpenNowPlaying = onOpenNowPlaying,
                         onBack = { isRecognizeMusicOpen = false }
@@ -600,9 +589,7 @@ private fun MainAppScaffold(
                             vm.shuffleAndPlayList(album.songs)
                             onOpenNowPlaying()
                         }
-                    },
-                    onAddToQueue      = vm::addToQueue,
-                    onPlayNext        = vm::playNext
+                    }
                 )
             }
         }
@@ -692,16 +679,18 @@ private fun MainAppScaffold(
             }
         }
 
-        if (isNowPlayingOpen) {
+        if (messagesOnTop) {
             com.shyan.dreamin.ui.components.DreaminSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.BottomCenter)
                     .zIndex(5f)
                     .navigationBarsPadding()
-                    .padding(bottom = 120.dp)
+                    .padding(bottom = if (isNowPlayingOpen) 120.dp else 16.dp)
             )
         }
+
+        ItemMenuHost(itemMenu, state, vm, onOpenNowPlaying, onCloseNowPlaying)
     }
     }
     }

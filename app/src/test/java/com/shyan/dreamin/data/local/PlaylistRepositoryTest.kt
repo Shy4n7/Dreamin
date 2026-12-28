@@ -83,4 +83,39 @@ class PlaylistRepositoryTest {
         assertEquals(1, lists.size)
         assertEquals(28, lists[0].songCount)
     }
+
+    private fun entity(songId: String, position: Int) =
+        PlaylistSongEntity(playlistId = 7L, songId = songId, title = songId, artist = "", artworkUrl = "", position = position)
+
+    @Test
+    fun `addMissingSongs skips songs the playlist has and repeats, and adds the rest at the end`() = runTest {
+        coEvery { dao.getSongs(7L) } returns listOf(entity("a", 0), entity("b", 4))
+        coEvery { dao.nextPosition(7L) } returns 5
+        coEvery { dao.insertSongs(any()) } just Runs
+
+        val added = repo.addMissingSongs(7L, listOf("b", "c", "c", "d").map { Song(id = it, title = it) })
+
+        assertEquals(2, added)
+        coVerify { dao.insertSongs(match { rows -> rows.map { it.songId to it.position } == listOf("c" to 5, "d" to 6) }) }
+    }
+
+    @Test
+    fun `addMissingSongs writes nothing when every song is already there`() = runTest {
+        coEvery { dao.getSongs(7L) } returns listOf(entity("a", 0))
+
+        assertEquals(0, repo.addMissingSongs(7L, listOf(Song(id = "a", title = "a"))))
+        coVerify(exactly = 0) { dao.insertSongs(any()) }
+    }
+
+    @Test
+    fun `playlist picks put the last used first and keep the order of the others`() = runTest {
+        coEvery { dao.playlistsByLastAddition() } returns listOf(3L, 1L)
+        coEvery { dao.playlistsContaining("a") } returns listOf(1L)
+
+        val picks = repo.playlistPicks("a")
+        val playlists = listOf(4L, 1L, 2L, 3L).map { Playlist(id = it, name = "P$it", createdAt = 0L) }
+
+        assertEquals(listOf(3L, 1L, 4L, 2L), picks.sort(playlists).map { it.id })
+        assertEquals(setOf(1L), picks.containing)
+    }
 }

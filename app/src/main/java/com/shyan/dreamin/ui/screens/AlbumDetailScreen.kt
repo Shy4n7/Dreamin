@@ -55,13 +55,11 @@ fun AlbumDetailScreen(
     onSongClick: (Song) -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
-    onAddToQueue: (Song) -> Unit = {},
-    onPlayNext: (Song) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = true) { onBack() }
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
     val listState = rememberLazyListState()
 
     Box(
@@ -142,6 +140,32 @@ fun AlbumDetailScreen(
                                 contentDescription = "Back",
                                 tint = Color.White
                             )
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        // Without an id the album is still being looked up.
+                        if (album.id.isNotBlank()) {
+                            IconButton(
+                                onClick = {
+                                    menu.openAlbum(
+                                        AlbumItem(
+                                            id = album.id,
+                                            title = album.title,
+                                            artworkUrl = album.artworkUrl,
+                                            year = album.year,
+                                            songCount = album.songs.size.takeIf { it > 0 } ?: album.songCount,
+                                            artist = album.artist,
+                                            language = album.language
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.50f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                            ) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Album options", tint = Color.White)
+                            }
                         }
                     }
 
@@ -338,8 +362,6 @@ fun AlbumDetailScreen(
                         index = index + 1,
                         isPlaying = isPlaying,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) },
-                        onPlayNext = { onPlayNext(song) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -353,18 +375,18 @@ fun AlbumDetailScreen(
  * Styled with rounded glassmorphic background bars, specular top border,
  * and highlighted cyan index numbers matching PlaylistDetailScreen.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumSongRow(
     song: Song,
     index: Int,
     isPlaying: Boolean,
     onClick: () -> Unit,
-    onAddToQueue: () -> Unit,
-    onPlayNext: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
-    var showMenu by remember { mutableStateOf(false) }
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
 
     Row(
         modifier = modifier
@@ -408,7 +430,14 @@ private fun AlbumSongRow(
                     )
                 }
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openSong(song)
+                },
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -473,29 +502,7 @@ private fun AlbumSongRow(
             )
         }
 
-        // More Options Button
-        Box {
-            IconButton(
-                onClick = { showMenu = true },
-                modifier = Modifier.size(44.dp)
-            ) {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    contentDescription = "Options",
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            SongOptionsMenu(
-                expanded = showMenu,
-                onDismiss = { showMenu = false },
-                actions = listOf(
-                    SongMenuActions.playNext(onPlayNext),
-                    SongMenuActions.addToQueue(onAddToQueue)
-                )
-            )
-        }
+        MoreOptionsButton(onClick = { menu.openSong(song) }, size = 44.dp)
     }
 }
 
