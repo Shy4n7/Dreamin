@@ -21,3 +21,39 @@ jobs:
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
           for n in 1 2 3 4 5; do bash ./gradlew testDebugUnitTest --continue > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
           cut -c1-4000 out.txt; grep -q 'BUILD SUCCESSFUL' out.txt
+  device:
+    if: "contains(github.event.head_commit.message, '[device]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [typing, pages]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - if: matrix.what == 'typing'
+        run: |
+          git worktree add base bbb1ebb1bd457d108c8da688f41cc208deea4400
+          mkdir -p base/app/src/androidTest/java/com/shyan/dreamin; sed '/fun pages()/,$d' app/src/androidTest/java/com/shyan/dreamin/SearchReal.kt | sed '$d' > base/app/src/androidTest/java/com/shyan/dreamin/SearchReal.kt; echo '}' >> base/app/src/androidTest/java/com/shyan/dreamin/SearchReal.kt
+          cd base; bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 >/dev/null
+          (Xvfb :99 -screen 0 1280x1024x24 +extension GLX >/dev/null 2>&1 &); sleep 2; echo "DISPLAY=:99" >> $GITHUB_ENV; echo "LIBGL_ALWAYS_SOFTWARE=1" >> $GITHUB_ENV
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          emulator-options: -gpu host -noaudio -no-boot-anim -camera-back none
+          script: bash ./device.sh ${{ matrix.what }}
