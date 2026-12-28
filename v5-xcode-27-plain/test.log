@@ -1,0 +1,7 @@
+Command line invocation:
+    /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project ui/Check.xcodeproj -scheme Check -destination id=F852F897-E237-4900-A00E-504F5C61EED1 -derivedDataPath dd -retry-tests-on-failure -test-iterations 3
+
+Retrying tests on failure. Running tests repeatedly up to 3 times.
+
+2026-12-28 23:32:06.527 xcodebuild[6325:23788] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:32:32.389623+0000 Tests-Runner[7134:26243] [Default] Running tests...
