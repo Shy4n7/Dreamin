@@ -514,3 +514,191 @@ MISSING Next Track
     t =   251.77s Collecting debug information to assist test failure triage
     t =   251.77s     Requesting snapshot of accessibility hierarchy for app with pid 1571
 MISSING next track
+MARK shot-plain-after-next
+    t =   259.24s Requesting snapshot of accessibility hierarchy for app with pid 1571
+    t =   260.20s Requesting snapshot of accessibility hierarchy for app with pid 1571
+LOCKSCREEN TREE
+Attributes: Application, 0x1126152c0, pid: 1571, label: ' '
+Element subtree:
+ →Application, 0x1126152c0, pid: 1571, label: ' '
+    Window, 0x112615900, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1126170c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x1126161c0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1126157c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x112615180, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x112615400, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x112615a40, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x112616080, {{153.7, 14.0}, {94.7, 36.7}}
+            Other, 0x112614a00, {{153.7, 14.0}, {94.7, 36.7}}
+    Window, 0x111e1b980, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e1b340, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e1bc00, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x111e1b200, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x111e1bd40, {{153.7, 14.0}, {94.7, 36.7}}
+              Other, 0x111e188c0, {{153.7, 14.0}, {94.7, 36.7}}
+              Other, 0x111e183c0, {{153.7, 14.0}, {94.7, 36.7}}
+                Other, 0x111e1b0c0, {{153.7, 14.0}, {94.7, 36.7}}
+              Other, 0x111e1b480, {{154.7, 15.0}, {92.7, 34.7}}
+          Other, 0x111e1b840, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x111e1b700, {{153.7, 14.0}, {94.7, 36.7}}
+              Other, 0x111e1bac0, {{153.7, 14.0}, {94.7, 36.7}}
+            Other, 0x111e1b5c0, {{153.7, 14.0}, {94.7, 36.7}}
+              Other, 0x111e19a40, {{154.3, 14.7}, {93.3, 35.3}}
+          Other, 0x111e18a00, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x111e1af80, {{153.7, 14.0}, {94.7, 36.7}}, identifier: 'jindo-container-view:1'
+              Other, 0x111e18640, {{143.7, 10.0}, {114.7, 52.0}}
+              Other, 0x111e1aa80, {{153.7, 14.0}, {94.7, 36.7}}
+                Other, 0x111e1a440, {{153.7, 14.0}, {94.7, 36.7}}
+                  Other, 0x111e1a1c0, {{153.7, 14.0}, {94.7, 36.7}}
+                Other, 0x111e19cc0, {{153.7, 14.0}, {94.7, 36.7}}
+          Other, 0x111e1a6c0, {{202.7, 28.0}, {9.0, 9.0}}
+    Window, 0x111e19e00, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e1a580, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e1a800, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e1a940, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e19b80, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x111e19f40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e1a080, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x111e1a300, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e18780, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e19680, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x111e197c0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e18000, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e18500, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x111e1ad00, {{0.0, 0.0}, {134.0, 291.3}}
+      Other, 0x111e1ae40, {{0.0, 0.0}, {134.0, 291.3}}
+        Other, 0x111e18140, {{0.0, 0.0}, {134.0, 291.3}}
+    Window, 0x111e18280, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e1abc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e19400, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x111e19540, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e19180, {{1489.0, -300.0}, {17.0, 17.0}}
+      Other, 0x111e192c0, {{1489.0, -300.0}, {17.0, 17.0}}
+      Other, 0x111e19040, {{153.7, 14.0}, {94.7, 36.7}}
+    Window, 0x111e18dc0, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x111e18f00, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e18c80, {{0.0, 0.0}, {0.0, 0.0}}
+    Window (Main), 0x111da4b40, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'SBCoverSheetWindow'
+      Other, 0x111de8dc0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111deb980, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x111deb840, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x111deb700, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111de8c80, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x111de9680, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x111de9900, {{0.0, 0.0}, {402.0, 1748.0}}
+              Other, 0x111debe80, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x111deb340, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111de8280, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111dea300, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111de8500, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111de9b80, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x111de88c0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x111de8780, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111de8640, {{0.0, 0.0}, {402.0, 100.0}}
+                Other, 0x111de8a00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111dea080, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111de9a40, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111de9e00, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x111debd40, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111de8000, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111dea580, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111dea440, {{0.0, 0.0}, {402.0, 874.0}}
+                  ScrollView, 0x111deb0c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111debac0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x111deb200, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'combined-list-view'
+                        Other, 0x111dea800, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x111dea1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                            ScrollView, 0x111deaf80, {{0.0, 0.0}, {402.0, 874.0}}
+                              ScrollView, 0x111de9400, {{14.0, 0.0}, {374.0, 219.3}}
+                                ScrollView, 0x111deabc0, {{14.0, 0.0}, {374.0, 219.3}}
+                                  Button, 0x111deb5c0, {{14.0, 0.0}, {374.0, 219.0}}, identifier: 'ListCell'
+                                    Other, 0x111deaa80, {{14.0, 0.0}, {374.0, 219.0}}, identifier: 'ListCell.ContentView'
+                                      Other, 0x111de8b40, {{14.0, 0.0}, {374.0, 219.0}}
+                                        Other, 0x111deae40, {{14.0, 0.0}, {374.0, 219.0}}
+                                          Other, 0x111e74640, {{14.0, 0.0}, {374.0, 219.0}}
+                                          Other, 0x111e77840, {{14.0, 0.0}, {374.0, 219.0}}
+                                          Other, 0x111e77980, {{14.0, 0.0}, {374.0, 219.0}}
+                                            Other, 0x111e757c0, {{14.0, 0.0}, {374.0, 219.0}}
+                                  Other, 0x111e75a40, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                    Other, 0x111e74140, {{382.0, 51.3}, {3.0, 165.0}}
+                                  Other, 0x111e75040, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                    Other, 0x111e77e80, {{382.0, 51.3}, {3.0, 165.0}}
+                                Other, 0x111e77d40, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x111e77480, {{382.0, 51.0}, {3.0, 165.3}}
+                                Other, 0x111e76e40, {{355.0, 48.0}, {30.0, 171.3}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                  Other, 0x111e76940, {{382.0, 51.0}, {3.0, 165.3}}
+                            Other, 0x111e75540, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111e75680, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                      Other, 0x111e752c0, {{396.0, 65.0}, {3.0, 744.0}}
+                    Other, 0x111e76080, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                      Other, 0x111e77340, {{396.0, 65.0}, {3.0, 744.0}}
+                  Other, 0x111e75b80, {{0.0, 0.0}, {402.0, 1748.0}}
+                    Other, 0x111e76a80, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'lockscreen-date-view'
+                      StaticText, 0x111e77700, {{30.0, 77.0}, {342.0, 36.0}}, label: 'Mon Dec 28'
+                      StaticText, 0x111e75400, {{24.7, 89.3}, {341.7, 138.0}}, label: '11:37 PM'
+                      Other, 0x111e77ac0, {{30.0, 214.0}, {342.0, 72.0}}
+                        Other, 0x111e76300, {{30.0, 214.0}, {342.0, 72.0}}
+                          Other, 0x111e75180, {{30.0, 214.0}, {342.0, 72.0}}
+                            Other, 0x111e75900, {{10.0, 194.0}, {382.0, 112.0}}
+                              Other, 0x111e770c0, {{10.0, 194.0}, {382.0, 112.0}}
+                Other, 0x111e76f80, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x111e743c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x111e76800, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x111e74280, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x111e775c0, {{295.8, 47.0}, {47.7, 2.3}}
+                        Other, 0x111e74f00, {{295.8, 47.0}, {47.7, 2.3}}
+                      Other, 0x111e76580, {{295.8, 75.5}, {47.7, 2.3}}
+                    Other, 0x111e76440, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x111e77200, {{0.0, 0.0}, {402.0, 874.0}}
+                        Other, 0x111e76d00, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x111e748c0, {{129.0, 861.0}, {144.0, 5.0}}, label: 'Home indicator', Disabled
+                            Other, 0x111e74b40, {{129.0, 861.0}, {144.0, 5.0}}
+                              Other, 0x111e74780, {{129.0, 861.0}, {144.0, 5.0}}
+                                Other, 0x111e766c0, {{129.0, 861.0}, {144.0, 5.0}}
+                                  Other, 0x111e74500, {{129.0, 861.0}, {144.0, 5.0}}
+                    Other, 0x111e74a00, {{141.0, 812.7}, {120.0, 17.3}}
+                Other, 0x111e761c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x111e76bc0, {{0.0, 0.0}, {402.0, 1748.0}}
+    Window, 0x111e75f40, {{0.0, 0.0}, {402.0, 874.0}}
+      StatusBar, 0x111e75e00, {{0.0, 0.0}, {402.0, 54.0}}
+        Other, 0x111e74dc0, {{0.0, 0.0}, {402.0, 54.0}}
+          Other, 0x111e77c00, {{0.0, 0.0}, {402.0, 54.0}}
+            Other, 0x105255400, {{277.0, 25.0}, {20.7, 13.7}}, label: 'Cellular', value: No signal
+            Other, 0x105257c00, {{306.7, 26.0}, {17.3, 12.7}}, identifier: '3 of 3 Wi-Fi bars', value: SSID, 3 of 3 Wi-Fi...
+              Image, 0x105257840, {{304.0, 23.7}, {23.0, 17.3}}, identifier: 'wifi', label: 'Wi-Fi'
+            Other, 0x105257ac0, {{333.0, 25.3}, {29.3, 13.7}}, label: '100% battery power', value: Not charging
+    Window, 0x105257d40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1052552c0, {{0.0, 0.0}, {402.0, 874.0}}
+    Window, 0x113999400, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x11399b700, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x1126152c0, pid: 1571, label: ' '
+Query chain:
+ →Find: Application 'com.apple.springboard'
+  Output: {
+    Application, 0x113998f00, pid: 1571, label: ' '
+  }
+
+MARK unlock-plain
+    t =   261.21s Pressing Home button
+    t =   263.76s Open com.apple.webapp
+    t =   263.76s     Activate com.apple.webapp
+    t =   263.79s         Wait for com.apple.webapp to idle
+MARK unlocked-plain
+MARK away-plain
+    t =   268.45s Pressing Home button
+    t =   314.05s Open com.apple.webapp
+    t =   314.06s     Activate com.apple.webapp
+    t =   314.21s         Wait for com.apple.webapp to idle
+MARK back-plain
+    t =   317.60s Waiting 8.0s for Any (First Match) to exist
+    t =   318.68s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   318.68s         Checking existence of `Any (First Match)`
+    t =   319.25s Find the Any (First Match)
+    t =   320.06s Tap "Stop all" Button
+    t =   320.06s     Wait for com.apple.webapp to idle
+    t =   320.06s     Find the "Stop all" Button
+    t =   320.17s     Check for interrupting elements affecting "Stop all" Button
+    t =   320.61s     Synthesize event
+    t =   321.37s     Wait for com.apple.webapp to idle
+MARK done
