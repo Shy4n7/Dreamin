@@ -124,8 +124,8 @@ private fun MainAppScaffold(
 ) {
     var isRecognizeMusicOpen by remember { mutableStateOf(false) }
     val isOnline by com.shyan.dreamin.ui.components.rememberIsOnline()
-    // Bumped each time the offline bar is tapped, so Library jumps to its Downloads tab.
-    var openDownloadsRequest by remember { mutableStateOf(0) }
+    var openLibraryList by remember { mutableStateOf<LibraryList?>(null) }
+    val litHeader = remember { LitHeader() }
     val colors = LocalDreaminColors.current
 
     // Visibility of each full-screen overlay. A screen underneath an overlay that has finished
@@ -143,12 +143,12 @@ private fun MainAppScaffold(
     val ambientAllowed = com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled.current
     val playlistAmbient = ambientAllowed && !nowPlayingCovers && !detailCovers
     val tabAmbient = playlistAmbient && !playlistVisibility.fullyShown()
-    // One light for Home and Now Playing. It belongs to Now Playing from the tap that opens it until it
-    // has left the screen again, and rests when neither of them can be seen.
+    // One light for Home, Library and Now Playing. It belongs to Now Playing from the tap that opens it
+    // until it has left the screen again, and rests when none of them can be seen.
     val isNowPlayingGone = nowPlayingVisibility.isIdle && !nowPlayingVisibility.currentState
     val lightPlace = when {
         isNowPlayingOpen || !isNowPlayingGone -> LightPlace.NowPlaying
-        currentScreen == Screen.Home && !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
+        !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
         else -> null
     }
     val light = rememberAppLight(
@@ -200,9 +200,6 @@ private fun MainAppScaffold(
             }
         }
     }
-    val onLibrarySongClick = remember(onOpenNowPlaying) {
-        { song: Song -> vm.playSong(song); onOpenNowPlaying() }
-    }
     val onLibraryPlayPlaylist = remember(onOpenNowPlaying) {
         { id: Long -> vm.playSongsFromPlaylist(id); onOpenNowPlaying() }
     }
@@ -217,6 +214,9 @@ private fun MainAppScaffold(
             val idx = navScreens.indexOf(currentScreen)
             if (idx > 0) onScreenChange(navScreens[idx - 1])
         }
+    }
+    BackHandler(enabled = openLibraryList != null && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+        openLibraryList = null
     }
     BackHandler(enabled = state.selectedAlbum != null && !isNowPlayingOpen && !isRecognizeMusicOpen) {
         vm.closeAlbum()
@@ -257,7 +257,7 @@ private fun MainAppScaffold(
                                 if (state.openPlaylistId != null) vm.closePlaylist()
                                 if (state.selectedAlbum != null) vm.closeAlbum()
                                 onScreenChange(Screen.Library)
-                                openDownloadsRequest++
+                                openLibraryList = LibraryList.Downloads
                             }
                         )
                     }
@@ -272,6 +272,7 @@ private fun MainAppScaffold(
                                 keyboard?.hide()
                                 vm.clearSearch()
                             }
+                            openLibraryList = null
                             onScreenChange(screen)
                         },
                         playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
@@ -329,13 +330,19 @@ private fun MainAppScaffold(
                     .fillMaxSize()
                     .hazeSource(state = hazeState)
             ) {
+                // The light behind the header, which stays where it is when Home and Library change places.
+                val headerLight = light?.takeIf { it.isAvailable }
+                if (headerLight != null) {
+                    HeaderLight(headerLight, Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
+                }
+
                 // 1. Home Screen (Rendered & Interactive when active)
                 if (homeAlpha > 0f || isHome) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = homeAlpha
+                                alpha = tabAlpha(homeAlpha)
                                 translationX = homeParallaxX * size.width
                             }
                             .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
@@ -352,7 +359,9 @@ private fun MainAppScaffold(
                             dominantColor            = Color(state.dominantColor),
                             secondaryColor           = Color(state.secondaryColor),
                             accentColor              = Color(state.accentColor),
-                            light                    = light?.takeIf { it.isAvailable },
+                            light                    = headerLight,
+                            litHeader                = litHeader,
+                            isShown                  = isHome,
                             isSearchActive           = state.isSearchActive,
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
@@ -401,7 +410,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = libraryAlpha
+                                alpha = tabAlpha(libraryAlpha)
                                 translationX = libraryParallaxX * size.width
                             }
                             .zIndex(if (isLibrary && !isPlaylistOpen) 1f else 0f)
@@ -411,19 +420,16 @@ private fun MainAppScaffold(
                         ) {
                         LibraryScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
-                            openDownloadsRequest     = openDownloadsRequest,
+                            openList                 = openLibraryList,
+                            onOpenList               = { openLibraryList = it },
+                            litHeader                = litHeader,
+                            isShown                  = isLibrary,
+                            hasLight                 = headerLight != null,
                             state                    = state,
-                            onSongClick              = onLibrarySongClick,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },
                             onPlayPlaylist           = onLibraryPlayPlaylist,
                             onOpenPlaylist           = vm::openPlaylist,
-                            onClosePlaylist          = vm::closePlaylist,
-                            onRemoveSongFromPlaylist = vm::removeSongFromPlaylist,
-                            onRenamePlaylist         = vm::renamePlaylist,
-                            onUpdatePlaylistCover    = vm::updatePlaylistCover,
-                            onSongClickFromPlaylist  = { song, songs -> vm.playSongFromPlaylist(song, songs); onOpenNowPlaying() },
                             onSongClickInList        = { song, songs -> vm.playSongFromList(song, songs); onOpenNowPlaying() },
-                            onShufflePlaylist        = { songs -> vm.shuffleAndPlayPlaylist(songs); onOpenNowPlaying() },
                             onDownloadPlaylist       = vm::downloadAllSongsInPlaylist,
                             onImportSpotifyPlaylist  = vm::importSpotifyPlaylist,
                             onResetSpotifyImportState = vm::resetSpotifyImportState,
@@ -686,3 +692,6 @@ private fun MainAppScaffold(
 private fun MutableTransitionState<Boolean>.fullyShown(): Boolean = isIdle && currentState
 
 private const val ARTIST_SLIDE_DESIGN_PX = 70f
+
+/** Home and Library have the light behind them and no background, so one is gone before the other turns up. */
+private fun tabAlpha(shown: Float): Float = (shown * 2f - 1f).coerceIn(0f, 1f)

@@ -115,6 +115,12 @@ fun SectionTitle(title: String) {
     )
 }
 
+/** Black or white, whichever can be read on a button in a song's colour. */
+internal fun readableOn(button: Color): Color {
+    val luminance = 0.2126f * button.red + 0.7152f * button.green + 0.0722f * button.blue
+    return if (luminance > 0.45f) Color.Black else Color.White
+}
+
 /**
  * Renders an individual song item with album art, title, artist, playback indicator,
  * queue action, and an overflow menu (Add to playlist, Add to queue, Go to album, Download).
