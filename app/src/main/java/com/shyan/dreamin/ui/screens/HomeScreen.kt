@@ -307,7 +307,7 @@ fun HomeScreen(
                     }
 
                     // Greeting
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.weight(1f)) {
                             Text(
                                 "$timeOfDay, $userName",
@@ -319,7 +319,8 @@ fun HomeScreen(
                                     .combinedClickable(onClick = {}, onLongClick = { showEditNameDialog = true })
                             )
                         }
-                        UpdatePill(updateVersion)
+                        // Higher than the greeting, which must not move when this turns up.
+                        UpdatePill(updateVersion, Modifier.offset(y = (-4).dp))
                     }
                 }
             }

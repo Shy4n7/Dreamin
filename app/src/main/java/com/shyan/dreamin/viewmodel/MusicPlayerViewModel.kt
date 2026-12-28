@@ -1315,15 +1315,17 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private fun lookForUpdate() {
         if (updateJob?.isActive == true) return
         updateJob = viewModelScope.launch(Dispatchers.IO) {
-            val last = userPrefs.lastUpdateCheck()
-            showUpdate(last.newestVersion)
-            val now = System.currentTimeMillis()
-            if (!UpdateCheck.isDue(last.checkedAt, now)) return@launch
-            delay(UPDATE_CHECK_DELAY_MS)
-            if (getApplication<Application>().isOffline()) return@launch
-            val newest = UpdateCheck.newestVersion() ?: return@launch
-            userPrefs.saveUpdateCheck(com.shyan.dreamin.data.local.UserPreferencesDataStore.LastUpdateCheck(newest, now))
-            showUpdate(newest)
+            try {
+                val last = userPrefs.lastUpdateCheck()
+                showUpdate(last.newestVersion)
+                val now = System.currentTimeMillis()
+                if (!UpdateCheck.isDue(last.checkedAt, now)) return@launch
+                delay(UPDATE_CHECK_DELAY_MS)
+                if (getApplication<Application>().isOffline()) return@launch
+                val newest = UpdateCheck.newestVersion() ?: return@launch
+                showUpdate(newest)
+                userPrefs.saveUpdateCheck(com.shyan.dreamin.data.local.UserPreferencesDataStore.LastUpdateCheck(newest, now))
+            } catch (e: Exception) { e.logIgnored("UpdateCheck") }
         }
     }
 
