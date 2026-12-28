@@ -2,6 +2,7 @@ package com.shyan.dreamin.viewmodel
 
 import com.shyan.dreamin.data.model.primaryArtistOf
 import com.shyan.dreamin.util.isOffline
+import com.shyan.dreamin.util.isOnMeteredNetwork
 import com.shyan.dreamin.util.logIgnored
 import android.app.Application
 import android.content.ComponentName
@@ -85,6 +86,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val NIGHTS_KEPT_MS = 5_000L
+        const val REMOVED_SETTLE_MS = 600L
+        const val OWN_SONGS_LISTED = 100
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -118,6 +121,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val playlistRepo = com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao())
     val downloadRepo = DownloadRepository(getApplication(), db.downloadDao())
     private val streamResolver = com.shyan.dreamin.service.StreamResolver(downloadRepo, api)
+    private val songDownloader = com.shyan.dreamin.data.local.SongDownloader(downloadRepo, streamResolver)
+    private val downloadQueue = com.shyan.dreamin.service.DownloadQueue.get(getApplication())
+
+    /** Many downloads at once, which go on without the app. Null while there are none. */
+    val downloadPlan: StateFlow<DownloadPlan?> = downloadQueue.plan
+    val isDownloadingPlan: StateFlow<Boolean> = downloadQueue.isDownloading
+    val downloadSizes: StateFlow<Map<String, Long>> =
+        downloadRepo.observeSizes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), emptyMap())
+    /** Downloads that were just removed. Their files stay until it is too late for Undo. */
+    private val removedDownloads = MutableStateFlow<Set<String>>(emptySet())
     private val importMatchDao = db.importMatchDao()
 
     private var isListenerAttached = false
@@ -438,6 +451,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { playlistRepo.renamePlaylist(playlistId, name.trim()) }
     }
 
+    /** The song ids of the open playlist as the person dragged them, until that order is saved. */
+    private var unsavedOrder: List<String>? = null
+
     fun openPlaylist(playlistId: Long) {
         val coverArt = _uiState.value.playlists.find { it.id == playlistId }?.coverUrl
             ?: _uiState.value.playlistArtworks[playlistId]?.firstOrNull()
@@ -449,8 +465,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
         _uiState.update { it.copy(openPlaylistId = playlistId) }
         openPlaylistJob?.cancel()
+        unsavedOrder = null
         openPlaylistJob = viewModelScope.launch {
-            playlistRepo.observeSongs(playlistId).collect { songs ->
+            playlistRepo.observeSongs(playlistId).collect { saved ->
+                // A cover that arrives during a drag sends the list again, still in the old order.
+                val songs = unsavedOrder?.let(saved::inOrderOf) ?: saved
                 _uiState.update { it.copy(openPlaylistSongs = songs) }
                 com.shyan.dreamin.data.service.OfficialArtworkService.prefetchSongListArtworks(songs, viewModelScope) { id, poster ->
                     updateSongArtworkAcrossApp(id, poster)
@@ -1016,10 +1035,95 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
 
     fun downloadAllSongsInPlaylist(songs: List<Song>) {
+        downloadMany(songs, onlyOnWifi = false)
+    }
+
+    /** Downloads the [songs] that are not on the phone yet. With [onlyOnWifi] they wait for a free connection. */
+    fun downloadMany(songs: List<Song>, onlyOnWifi: Boolean) {
         // A playlist can list the same song more than once; download each song once.
-        songs.distinctBy { it.id }.filterNot(_uiState.value.downloads::contains).forEach { song ->
-            downloadSong(song)
+        val missing = songs.distinctBy { it.id }.filterNot(_uiState.value.downloads::contains)
+        viewModelScope.launch { downloadQueue.add(missing, onlyOnWifi) }
+    }
+
+    fun downloadPlanNow() {
+        viewModelScope.launch { downloadQueue.useAnyConnection() }
+    }
+
+    fun cancelDownloadPlan() {
+        viewModelScope.launch { downloadQueue.cancel() }
+    }
+
+    /** What it takes to download a playlist, and which of its songs were played most. */
+    suspend fun downloadOffer(playlistId: Long): DownloadOffer = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val songs = playlistRepo.getSongs(playlistId).distinctBy { it.id }.filterNot(_uiState.value.downloads::contains)
+        val plays = historyRepo.countPlays()
+        DownloadOffer(
+            songs = songs,
+            mostPlayed = DownloadOffer.mostPlayed(songs, plays),
+            hasPlays = songs.any { it.id in plays },
+            bytesPerSong = DownloadOffer.bytesPerSong(downloadRepo.observeSizes().first().values.filter { it > 0L }),
+            connection = when {
+                app.isOffline() -> DownloadOffer.Connection.Offline
+                app.isOnMeteredNetwork() -> DownloadOffer.Connection.Mobile
+                else -> DownloadOffer.Connection.Wifi
+            },
+            freeBytes = downloadRepo.freeBytes()
+        )
+    }
+
+    /** Takes [songs] out of Downloads. Their files are deleted once the message with Undo has gone. */
+    fun removeDownloads(songs: List<Song>) {
+        val ids = songs.mapTo(HashSet()) { it.id }
+        if (ids.isEmpty()) return
+        removedDownloads.update { it + ids }
+        showMessage(
+            UiMessage(
+                text = if (ids.size == 1) "Removed 1 download" else "Removed ${ids.size} downloads",
+                actionLabel = "Undo",
+                onAction = { removedDownloads.update { it - ids } },
+                onGone = {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        ids.forEach { downloadRepo.removeFromPhone(it) }
+                        // Hidden until the list has noticed, so that they do not turn up again for a moment.
+                        delay(REMOVED_SETTLE_MS)
+                        removedDownloads.update { it - ids }
+                    }
+                }
+            )
+        )
+    }
+
+    /** Everything the person saved or played, to pick favourites from. */
+    suspend fun ownSongs(): OwnSongs = withContext(Dispatchers.IO) {
+        val songs = playlistRepo.getAllSongs()
+        val state = _uiState.value
+        OwnSongs(
+            mostPlayed = historyRepo.getTopSongs(OWN_SONGS_LISTED).first(),
+            playlists = state.playlists.mapNotNull { playlist -> songs[playlist.id]?.let { playlist.name to eachSongOnce(it) } },
+            recentlyPlayed = historyRepo.getRecentlyPlayed(OWN_SONGS_LISTED).first(),
+            downloads = state.downloadedSongs
+        )
+    }
+
+    /** Plays favourites, playlists and downloads as one shuffled queue. Without any, one of the charts' songs. */
+    fun shuffleMySongs(onStarted: () -> Unit) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            val isOffline = getApplication<Application>().isOffline()
+            val songs = withContext(Dispatchers.Default) {
+                shuffleOwnSongs(state.downloadedSongs, state.favorites + playlistRepo.getAllSongs().values.flatten(), isOffline)
+            }
+            if (songs.isEmpty()) return@launch playRandomChartSong(onStarted)
+            playWithQueue(songs.first(), songs, playlistActive = false)
+            onStarted()
         }
+    }
+
+    fun playRandomChartSong(onStarted: () -> Unit) {
+        val song = _uiState.value.trendingCharts.randomOrNull() ?: return
+        playSong(song)
+        onStarted()
     }
 
     fun addSongToPlaylist(playlistId: Long, song: Song) = addToPlaylist(playlistId, SongSource.One(song))
@@ -1079,7 +1183,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 source is SongSource.One -> notify("Downloading ${source.song.displayTitle}")
                 else -> notify("Downloading ${songsLabel(songs.size)}")
             }
-            songs.forEach(::downloadSong)
+            if (songs.size == 1) downloadSong(songs.first()) else downloadQueue.add(songs, onlyOnWifi = false)
         }
     }
 
@@ -1120,6 +1224,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         val movedSong = currentSongs.removeAt(fromIndex)
         currentSongs.add(toIndex, movedSong)
+        unsavedOrder = currentSongs.map { it.id }
         _uiState.update { it.copy(openPlaylistSongs = currentSongs) }
     }
 
@@ -1130,6 +1235,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val songIds = state.openPlaylistSongs.map { it.id }
         viewModelScope.launch {
             playlistRepo.updateSongPositions(playlistId, songIds)
+            // A new drag may have started while this one was saved.
+            if (unsavedOrder == songIds) unsavedOrder = null
         }
     }
 
@@ -1790,10 +1897,31 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun loadDownloads() {
         viewModelScope.launch {
-            downloadRepo.observeAllDownloads().collect { list ->
+            combine(downloadRepo.observeAllDownloads(), removedDownloads) { songs, removed ->
+                if (removed.isEmpty()) songs else songs.filterNot { it.id in removed }
+            }.collect { list ->
                 _uiState.update { it.copy(downloadedSongs = list) }
             }
         }
+        viewModelScope.launch {
+            var before = emptySet<String>()
+            downloadQueue.plan.collect { plan ->
+                // Songs that wait for Wi-Fi are not on their way yet.
+                val now = plan?.takeUnless { it.onlyOnWifi }?.songs?.mapTo(HashSet()) { it.id }.orEmpty()
+                _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds - before + now) }
+                before = now
+            }
+        }
+        viewModelScope.launch {
+            downloadQueue.outcomes.collect { (saved, failed) ->
+                when {
+                    failed == 0 -> notify("Downloaded ${songsLabel(saved)}")
+                    saved == 0 -> notify("Couldn't download ${songsLabel(failed)}")
+                    else -> notify("Downloaded ${songsLabel(saved)}. $failed didn't work")
+                }
+            }
+        }
+        viewModelScope.launch { downloadQueue.resume() }
         viewModelScope.launch {
             downloadRepo.index.filterNotNull().collect { index -> _uiState.update { it.copy(downloads = index) } }
         }
@@ -1853,20 +1981,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
         if (!claimed) return
         viewModelScope.launch(Dispatchers.IO) {
-            val (cleanTitle, cleanArtist) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.cleanTrackMetadata(song.title, song.artist)
-            val cleanSong = song.copy(title = cleanTitle, artist = cleanArtist)
             try {
-                // Looked up under the original title, which still says which version it is.
-                val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url, original = song) }
-                if (result.isFailure) {
-                    android.util.Log.e("MusicVM", "Download failed for ${song.title}")
-                    notify("Couldn't download ${song.displayTitle}")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.e("MusicVM", "Download failed: ${e.message}")
-                notify("Couldn't download ${song.displayTitle}")
+                if (!songDownloader.download(song)) notify("Couldn't download ${song.displayTitle}")
             } finally {
                 _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds - song.id) }
             }

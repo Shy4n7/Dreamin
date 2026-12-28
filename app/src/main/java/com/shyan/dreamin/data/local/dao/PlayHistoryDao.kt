@@ -15,6 +15,9 @@ data class SongSummary(
     @ColumnInfo(name = "artworkUrl") val artworkUrl: String
 )
 
+/** How often a song was played. */
+data class PlayCount(val songId: String, val plays: Int)
+
 @Dao
 interface PlayHistoryDao {
 
@@ -38,6 +41,9 @@ interface PlayHistoryDao {
         LIMIT :limit
     """)
     fun getMostPlayed(limit: Int = 20): Flow<List<SongSummary>>
+
+    @Query("SELECT songId, COUNT(*) AS plays FROM play_history GROUP BY songId")
+    suspend fun countPlays(): List<PlayCount>
 
     @Query("SELECT COUNT(*) FROM play_history WHERE playedAt >= :since")
     fun countSinceFlow(since: Long): Flow<Int>
