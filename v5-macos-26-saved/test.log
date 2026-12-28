@@ -56,3 +56,74 @@ MARK open-page
 MARK shot-safari
     t =    45.17s Checking existence of `Any (First Match)`
     t =    51.90s Checking existence of `"MoreMenuButton" Button`
+    t =    82.94s Checking existence of `"MoreMenuButton" Button` (retry 1)
+    t =   113.98s Checking existence of `"MoreMenuButton" Button` (retry 2)
+    t =   121.59s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =   121.60s     Wait for com.apple.mobilesafari to idle
+    t =   121.68s     Find the "MoreMenuButton" Button
+    t =   121.76s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =   122.88s     Synthesize event
+    t =   123.27s         Find the "MoreMenuButton" Button
+    t =   124.38s         Find the "MoreMenuButton" Button
+    t =   124.59s         Find the "MoreMenuButton" Button
+    t =   125.37s     Wait for com.apple.mobilesafari to idle
+    t =   129.25s Waiting 5.0s for Any (First Match) to exist
+    t =   130.30s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   130.30s         Checking existence of `Any (First Match)`
+    t =   130.58s         Capturing element debug description
+    t =   131.32s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   131.32s         Checking existence of `Any (First Match)`
+    t =   131.61s         Capturing element debug description
+    t =   132.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   132.34s         Checking existence of `Any (First Match)`
+    t =   132.59s         Capturing element debug description
+    t =   133.34s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   133.34s         Checking existence of `Any (First Match)`
+    t =   133.58s         Capturing element debug description
+    t =   134.27s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   134.28s         Checking existence of `Any (First Match)`
+    t =   134.43s         Capturing element debug description
+    t =   134.43s     Checking existence of `Any (First Match)`
+    t =   134.59s Collecting debug information to assist test failure triage
+    t =   134.59s     Requesting snapshot of accessibility hierarchy for app with pid 8834
+MARK shot-menu0
+    t =   137.18s Checking existence of `Any (First Match)`
+    t =   137.45s Checking existence of `Any (First Match)`
+    t =   137.57s Checking existence of `Any (First Match)`
+    t =   137.70s Checking existence of `Any (First Match)`
+    t =   137.84s Tap Any (First Match)
+    t =   137.84s     Wait for com.apple.mobilesafari to idle
+    t =   137.85s     Find the Any (First Match)
+    t =   138.01s     Check for interrupting elements affecting "ShareButton" Button
+    t =   139.22s     Synthesize event
+    t =   139.79s     Wait for com.apple.mobilesafari to idle
+MARK shot-share
+    t =   147.77s Checking existence of `Any (First Match)`
+    t =   148.67s Checking existence of `Any (First Match)`
+    t =   149.04s Find the Any (First Match)
+    t =   149.29s Swipe up Application 'com.apple.mobilesafari'
+    t =   149.29s     Wait for com.apple.mobilesafari to idle
+    t =   149.31s     Find the Application 'com.apple.mobilesafari'
+    t =   149.53s     Check for interrupting elements affecting "Safari" Application
+    t =   149.64s     Synthesize event
+    t =   150.08s     Wait for com.apple.mobilesafari to idle
+    t =   151.66s Checking existence of `Any (First Match)`
+    t =   151.96s Find the Any (First Match)
+    t =   152.28s Checking existence of `"activityImageView" Image`
+    t =   152.62s Find the "activityImageView" Image
+    t =   152.97s Checking existence of `"activityImageView" Image`
+    t =   153.17s Find the "activityImageView" Image
+    t =   153.35s Checking existence of `"actionGroupCell" Cell`
+    t =   153.54s Find the "actionGroupCell" Cell
+    t =   153.70s Checking existence of `"actionGroupCell" Cell`
+    t =   153.94s Find the "actionGroupCell" Cell
+    t =   154.15s Checking existence of `"actionGroupCell" Cell`
+    t =   154.30s Tap "actionGroupCell" Cell
+    t =   154.30s     Wait for com.apple.mobilesafari to idle
+    t =   154.31s     Find the "actionGroupCell" Cell
+    t =   154.47s     Check for interrupting elements affecting "actionGroupCell" Cell
+    t =   154.62s     Synthesize event
+    t =   155.43s     Wait for com.apple.mobilesafari to idle
+MARK shot-add
+    t =   160.72s Requesting snapshot of accessibility hierarchy for app with pid 8834
+    t =   165.09s Requesting snapshot of accessibility hierarchy for app with pid 8834
