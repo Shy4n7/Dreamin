@@ -26,6 +26,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** The link answered, but not with a song: the file isn't there, or it isn't audio. */
@@ -82,7 +83,8 @@ class DownloadRepository(
         if (!isIndexing.compareAndSet(false, true)) return
         indexScope.launch {
             combine(observeAllDownloads(), versions.changes) { songs, _ ->
-                DownloadIndex(songs.map(versions::complete), songs.filterNot(versions::knows).mapTo(HashSet()) { it.id })
+                val unsure = songs.filterNot(versions::knows).mapTo(HashSet()) { it.id }
+                DownloadIndex(songs.map(versions::complete), unsure, sharedIndex.value?.asked ?: ConcurrentHashMap())
             }.collect { sharedIndex.value = it }
         }
     }
