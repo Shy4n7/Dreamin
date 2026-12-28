@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         TestReadout.attach(this)
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        TestReadout.touchedAt = android.os.SystemClock.uptimeMillis()
+        return super.dispatchTouchEvent(event)
+    }
+
     private companion object {
         const val SPLASH_MAX_MS = 700L
     }

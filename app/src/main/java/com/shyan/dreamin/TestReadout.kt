@@ -34,6 +34,8 @@ object TestReadout {
     private var gpu = ArrayList<Float>()
     private var late = 0
     private var light = ArrayList<Float>()
+    @Volatile var touchedAt = 0L
+    private val speed = java.util.Collections.synchronizedList(ArrayList<String>())
     @Volatile var gpuName = "light not started"
     @Volatile var lightError = ""
     @Volatile var lightOn = false
@@ -228,6 +230,11 @@ object TestReadout {
                     "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
                     "$memoryLine\n${screen(activity)}\n" +
                     "Last crash: ${exits(activity, false)}"
+                if (t.isNotEmpty()) {
+                    val music = activity.getSystemService(android.media.AudioManager::class.java).isMusicActive
+                    speed.add("${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())} app ${t.size / every}, light ${l.size / every}, given %.0f, touched ${(android.os.SystemClock.uptimeMillis() - touchedAt) / 1000} s ago, music ${if (music) "on" else "off"}".format(Locale.US, activity.window.decorView.display?.refreshRate ?: 0f))
+                    if (speed.size > 40) speed.removeAt(0)
+                }
                 worker.post { memoryLine = memory() }
                 text.text = "$numbers\n(tap to copy everything)"
                 Log.i("READOUT", numbers)
@@ -236,7 +243,7 @@ object TestReadout {
         }
         text.setOnClickListener {
             val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
-            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Memory\n${synchronized(history) { history.joinToString("\n") }}\n\n== Memory last time\n$before\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Speed every 3 s\n${synchronized(speed) { speed.joinToString("\n") }}\n\n== Memory\n${synchronized(history) { history.joinToString("\n") }}\n\n== Memory last time\n$before\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }
