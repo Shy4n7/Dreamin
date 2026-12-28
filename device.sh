@@ -25,4 +25,4 @@ case $W in
 esac
 sleep 3; grep -v SHOT /tmp/live.log | sed 's/^/## /'; grep SHOT /tmp/live.log
 echo "## crash lines $(timeout 20 adb logcat -b crash -d | wc -l)"; timeout 20 adb logcat -b crash -d | head -40 | sed 's/^/## /'
-pkill -9 -f 'adb logcat' ; true
+kill $(jobs -p); pkill -9 -f 'adb logcat' ; true
