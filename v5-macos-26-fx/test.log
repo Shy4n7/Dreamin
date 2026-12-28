@@ -921,3 +921,38 @@ Query chain:
     t =    84.10s     Synthesize event
     t =    84.67s     Wait for com.apple.mobilesafari to idle
 MARK shot-added
+    t =    95.07s Pressing Home button
+    t =    98.58s Pressing Home button
+    t =   101.06s Waiting 3.0s for Icon (First Match) to exist
+    t =   102.10s     Checking `Expect predicate `existsNoRetry == 1` for object Icon (First Match)`
+    t =   102.10s         Checking existence of `Icon (First Match)`
+    t =   102.65s Find the Icon (First Match)
+MARK shot-page0
+    t =   105.03s Swipe left Application 'com.apple.springboard'
+    t =   105.03s     Wait for com.apple.springboard to idle
+    t =   105.04s     Find the Application 'com.apple.springboard'
+    t =   105.40s     Check for interrupting elements affecting " " Application
+    t =   105.62s     Synthesize event
+    t =   106.07s     Wait for com.apple.springboard to idle
+    t =   107.60s Waiting 3.0s for "DreaminTest" Icon to exist
+    t =   108.62s     Checking `Expect predicate `existsNoRetry == 1` for object "DreaminTest" Icon`
+    t =   108.62s         Checking existence of `"DreaminTest" Icon`
+    t =   108.69s Find the "DreaminTest" Icon
+    t =   108.79s Checking existence of `"DreaminTest" Icon`
+    t =   108.85s Tap "DreaminTest" Icon
+    t =   108.85s     Wait for com.apple.springboard to idle
+    t =   108.96s     Find the "DreaminTest" Icon
+    t =   109.04s     Check for interrupting elements affecting "DreaminTest" Icon
+    t =   109.12s     Synthesize event
+    t =   110.31s     Wait for com.apple.springboard to idle
+MARK shot-home-app
+MARK installed
+MARK shot-app
+    t =   124.49s Waiting 15.0s for Any (First Match) to exist
+    t =   125.54s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   125.55s         Checking existence of `Any (First Match)`
+    t =   136.44s Find the Any (First Match)
+    t =   137.86s Tap "Play effects" Button
+    t =   137.86s     Wait for com.apple.webapp to idle
+    t =   137.87s     Find the "Play effects" Button
+    t =   137.92s     Check for interrupting elements affecting "Play effects" Button
