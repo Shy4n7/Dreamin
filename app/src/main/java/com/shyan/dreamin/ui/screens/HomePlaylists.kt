@@ -1,6 +1,7 @@
 package com.shyan.dreamin.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -80,6 +81,7 @@ internal fun HomePlaylists(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WidePlaylist(playlist: Playlist, onOpen: () -> Unit, onPlay: () -> Unit) {
     val colors = LocalDreaminColors.current
