@@ -203,7 +203,7 @@ class FinderReal {
     @org.junit.Test
     fun bar() {
         val s = seed(); ins.runOnMainSync { vm.playSongFromList(s[2], s) }; Thread.sleep(7000)
-        ins.runOnMainSync { vm.toggleFavoriteFor(s[0]); vm.toggleFavoriteFor(s[1]); vm.downloadMany(s.take(2)) }; Thread.sleep(9000)
+        ins.runOnMainSync { vm.toggleFavoriteFor(s[0]); vm.toggleFavoriteFor(s[1]); vm.downloadMany(s.take(2), false) }; Thread.sleep(9000)
         tap("Library", 3000); val pill = vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id
         ins.runOnMainSync { vm.openPlaylist(pill) }; Thread.sleep(3000); repeat(2) { drag(.8f, .3f) }; thereAndBack("the playlist", "p1_playlist")
         tap("Edit playlist", 1800); shot("p3_edit", 540); log("edit: ${words().takeLast(3)}"); tap("Done", 1500)
@@ -220,7 +220,7 @@ class FinderReal {
     fun again() {
         start(); Thread.sleep(3000); val last = vm.uiState.value.lastSession; log("AGAIN current ${vm.uiState.value.currentSong?.title}, last ${last?.song?.title} at ${last?.positionMs}")
         shot("u1_home", 540); tap("Library", 2500); ins.runOnMainSync { vm.openPlaylist(vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id) }; Thread.sleep(3000); shot("u2_playlist"); bar("the playlist after a restart")
-        val b = allAt("Play").filter { it.top > h * .88f }.firstOrNull(); log("play button $b"); if (b != null) tapAt(b.exactCenterX(), b.exactCenterY(), 9000); log("after Play in the bar: ${now()}, at ${vm.progressFlow.value.positionMs}, now playing open ${bar("the playlist, playing")}"); shot("u3_playing", 540)
+        val b = allAt("Play").filter { it.top > h * .88f }.firstOrNull(); log("play button $b"); if (b != null) tapAt(b.exactCenterX(), b.exactCenterY(), 9000); log("after Play in the bar: ${now()}, at ${vm.progressFlow.value.currentPositionMs}, now playing open ${bar("the playlist, playing")}"); shot("u3_playing", 540)
         activity.finish()
     }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
