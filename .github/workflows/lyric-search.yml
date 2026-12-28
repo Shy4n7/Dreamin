@@ -1,0 +1,21 @@
+name: Dreamin lyric search check (temporary)
+on:
+  push:
+    branches: [tmp/lyric-search-check]
+permissions:
+  contents: read
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          bash ./gradlew testDebugUnitTest --continue --tests '*LyricRowRoboTest*' > out.txt 2>&1 || true
+          cut -c1-4000 out.txt; grep -q 'BUILD SUCCESSFUL' out.txt
