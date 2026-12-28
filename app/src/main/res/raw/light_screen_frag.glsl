@@ -17,9 +17,9 @@ uniform float uHeaderY;   // bottom of the header
 uniform float uTextY;     // top of the song title
 out vec4 fragColor;
 
-// Behind the songs on Home the light never gets brighter than this, so the small grey text on top of it
-// keeps a contrast of at least 4 to 1. Around the mini player there is no such text.
-const float BEHIND_SONGS = 0.27;
+// Behind the songs on Home the light never gets brighter than this, so the small grey text stays easy to
+// read even on the brightest line. Around the mini player there is no such text.
+const float BEHIND_SONGS = 0.38;
 const float AT_MINI_PLAYER = 0.90;
 
 float noise(vec2 p) {
@@ -43,7 +43,7 @@ void main() {
     float quiet = mix(1.0, 0.36, smoothstep(uTextY - 0.16, uTextY + 0.02, p.y))
         * mix(0.34, 1.0, smoothstep(uHeaderY - 0.05, uHeaderY + 0.06, p.y));
     // On Home the light rises from the bottom and is gone before it reaches the header.
-    float rise = smoothstep(uRise.x, uRise.y, p.y);
+    float rise = pow(smoothstep(uRise.x, uRise.y, p.y), 0.7);
     float presence = mix(rise * uRiseLight, 1.0, uGrown);
     float limit = mix(BEHIND_SONGS, AT_MINI_PLAYER, smoothstep(uRise.y - 0.14, uRise.y + 0.09, p.y));
     float peak = max(light.r, max(light.g, light.b)) + 0.001;
