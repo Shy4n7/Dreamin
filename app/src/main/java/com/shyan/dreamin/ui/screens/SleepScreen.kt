@@ -452,8 +452,12 @@ private fun StepButton(icon: ImageVector, label: String, isEnabled: Boolean, onS
                     awaitFirstDown()
                     step()
                     val repeating = scope.launch { delay(HOLD_MS); while (true) { step(); delay(REPEAT_MS) } }
-                    waitForUpOrCancellation()
-                    repeating.cancel()
+                    // The gesture also ends when the last step switches the button off under the finger.
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        repeating.cancel()
+                    }
                 }
             },
         contentAlignment = Alignment.Center
