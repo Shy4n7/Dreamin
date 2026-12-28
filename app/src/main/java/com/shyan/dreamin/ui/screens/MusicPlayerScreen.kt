@@ -99,6 +99,7 @@ fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
         DreaminRippleTheme {
             when {
                 state.userName == null -> Box(Modifier.fillMaxSize().background(colors.background))
+                state.isFirstOpening -> FirstOpeningScreen(state, vm)
                 else -> MainAppScaffold(
                     state            = state,
                     vm               = vm,

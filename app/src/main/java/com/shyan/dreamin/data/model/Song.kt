@@ -212,6 +212,12 @@ data class PlayerUiState(
     val isLoadingChart: Boolean = true,
     val userName: String? = null,  // null = DataStore not yet loaded; "" = no name given
     val homeLayout: HomeLayout = HomeLayout(),
+    /** True on a new install until someone brings their music or starts without it. */
+    val isFirstOpening: Boolean = false,
+    /** The playlist that comes in from the first opening. The import in Library has its own state. */
+    val bringing: SpotifyImportState = SpotifyImportState.Idle,
+    val bringProblem: String? = null,
+    val backupProblem: String? = null,
     val isShuffle: Boolean = false,
     val repeatMode: TrackRepeatMode = TrackRepeatMode.OFF,
     val recentlyPlayed: List<Song> = emptyList(),

@@ -112,6 +112,13 @@ object SpotifyImportService {
 
     private val PLAYLIST_LINK = Regex("""(?:open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?playlist/|spotify:playlist:)[a-zA-Z0-9]{22}""")
 
+    private val WEB_LINK = Regex("""https?://\S+""")
+
+    /** The Spotify link in a copied text, which can have words around it. The text itself when it has none. */
+    fun linkIn(text: String): String =
+        WEB_LINK.findAll(text).map { it.value }.firstOrNull { it.contains("spotify", ignoreCase = true) || it.contains("spoti.fi", ignoreCase = true) }
+            ?: text.trim()
+
     /** True for spotify.link and spoti.fi short links, which need the network to open. */
     fun isShortLink(text: String): Boolean = text.contains("spotify.link/") || text.contains("spoti.fi/")
 
