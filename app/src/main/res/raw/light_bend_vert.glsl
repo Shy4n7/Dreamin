@@ -6,6 +6,7 @@
 precision highp float;
 layout(location = 0) in vec2 aGrid;
 uniform float uAspect;   // screen height / width
+uniform vec2 uNudge;     // moves the whole grid by part of a cell, differently in each frame
 uniform float uTime;
 uniform float uTilt;     // sideways push while the cover is dragged
 uniform vec2 uCoverCenter;
@@ -30,14 +31,15 @@ float surfaceHeight(vec2 p) {
     h += 0.017 * sin(dot(w, vec2(6.8, -3.1)) + uGlass.z + t * 2.1);
     h += 0.011 * sin(dot(w, vec2(2.7, 8.3)) + uGlass.w - t * 1.9);
     h += 0.0042 * sin(dot(w, vec2(-13.0, 7.0)) + uGlass.x * 2.0 + t * 2.6);
-    // Faint ribs running outward, like the wall of a tumbler.
-    h += 0.0065 * r * sin(angle * (7.0 + 2.0 * sin(uGlass.z)) + uGlass.w + sin(r * 3.0 + t) * 1.2)
+    // Faint ribs running outward, like the wall of a tumbler. There has to be a whole number of them,
+    // or the glass has a tear where the circle closes and throws stray pieces of light.
+    h += 0.0065 * r * sin(angle * floor(7.5 + 2.0 * sin(uGlass.z)) + uGlass.w + sin(r * 3.0 + t) * 1.2)
         * smoothstep(0.0, 0.5, r);
     return h;
 }
 
 void main() {
-    vec2 p = vec2(mix(-0.45, 1.45, aGrid.x), mix(-0.45, uAspect + 0.45, aGrid.y));
+    vec2 p = vec2(mix(-0.45, 1.45, aGrid.x + uNudge.x), mix(-0.45, uAspect + 0.45, aGrid.y + uNudge.y));
     float e = 0.004;
     vec2 slope = vec2(
         surfaceHeight(p + vec2(e, 0.0)) - surfaceHeight(p - vec2(e, 0.0)),
@@ -52,6 +54,9 @@ void main() {
     float peak = max(cover.r, max(cover.g, cover.b));
     vOrigin = p;
     vColor = mix(cover, cover / max(peak, 0.05), 0.75) * (1.15 * exp(-r * r * 1.15) + 0.16);
+    // The glass ends just outside the screen. Its rim fades out, so it never bends into view as a hard edge.
+    vec2 toRim = min(p + 0.45, vec2(1.45, uAspect + 0.45) - p);
+    vColor *= smoothstep(0.0, 0.3, min(toRim.x, toRim.y));
     vRest = p + vec2(uTilt * (0.10 + 0.16 * r), 0.0);
     vBend = slope * travel;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);

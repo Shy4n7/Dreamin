@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 BackgroundPlaybackPrompt(isPlaying = isPlaying)
             }
         }
+        TestReadout.attach(this)
     }
 
     private companion object {

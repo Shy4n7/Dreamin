@@ -14,8 +14,6 @@ uniform float uHeaderY;   // bottom of the header
 uniform float uTextY;     // top of the song title
 out vec4 fragColor;
 
-const float TAU = 6.2831853;
-
 float noise(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
@@ -23,15 +21,13 @@ float noise(vec2 p) {
 void main() {
     vec2 p = vec2(vPos.x, vPos.y * uAspect);
     vec2 uv = vec2(vPos.x, 1.0 - vPos.y);
-    vec3 sharp = texture(uLight, uv).rgb;
-    vec3 soft = sharp;
-    for (int i = 0; i < 8; i++) {
-        float a = float(i) * TAU / 8.0;
-        soft += texture(uLight, uv + vec2(cos(a), sin(a)) * uTexel * (0.75 + 1.95 * uSoftness)).rgb;
-    }
-    // Even the sharpest picture keeps a little smoothing, so thin lines do not look jagged.
-    sharp = mix(sharp, soft / 9.0, mix(0.65, 0.9, uSoftness));
-    vec3 glow = textureLod(uLight, uv, 4.0).rgb * 0.55 + textureLod(uLight, uv, 6.0).rgb * 0.45;
+    // Four soft samples around the point. Even the sharpest picture keeps a little smoothing.
+    vec2 far = uTexel * mix(0.45, 1.05, uSoftness);
+    vec2 a = far * vec2(1.0, 0.4);
+    vec2 b = far * vec2(-0.4, 1.0);
+    vec3 sharp = 0.25 * (textureLod(uLight, uv + a, 0.0).rgb + textureLod(uLight, uv - a, 0.0).rgb
+        + textureLod(uLight, uv + b, 0.0).rgb + textureLod(uLight, uv - b, 0.0).rgb);
+    vec3 glow = textureLod(uLight, uv, 3.32).rgb * 0.55 + textureLod(uLight, uv, 5.32).rgb * 0.45;
     vec3 light = max(sharp - 0.10, 0.0) * (1.25 + 0.35 * (1.0 - uSoftness)) + glow * 0.30;
     light = 1.0 - exp(-light * 1.35);
 

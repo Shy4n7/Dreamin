@@ -15,6 +15,7 @@ class DreaminApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        TestReadout.catchCrashes(this)
         // Opening the database and warming sockets touches disk and the network, so keep it off
         // the main thread. The cover cache fills in a moment later; lookups wait briefly for it.
         Thread {

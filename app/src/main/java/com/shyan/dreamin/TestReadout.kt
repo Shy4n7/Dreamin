@@ -1,0 +1,139 @@
+package com.shyan.dreamin
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Color
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.util.Log
+import android.view.FrameMetrics
+import android.view.Gravity
+import android.view.Window
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Test build only: shows how fast the app and the light run, and why the app last closed. */
+object TestReadout {
+    private const val CRASH_FILE = "test_last_crash.txt"
+    private val main = Handler(Looper.getMainLooper())
+    private val lock = Any()
+    private var total = ArrayList<Float>()
+    private var ui = ArrayList<Float>()
+    private var gpu = ArrayList<Float>()
+    private var late = 0
+    private var light = ArrayList<Float>()
+    @Volatile var gpuName = "light not started"
+    @Volatile var lightError = ""
+    @Volatile var lightOn = false
+
+    fun lightFrame(ms: Long) { synchronized(lock) { light.add(ms.toFloat()) } }
+
+    fun catchCrashes(context: Context) {
+        val next = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                File(context.filesDir, CRASH_FILE).writeText("${time(System.currentTimeMillis())} on ${thread.name}\n" + Log.getStackTraceString(error).take(6000))
+            }
+            next?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun time(ms: Long) = SimpleDateFormat("d MMM HH:mm", Locale.US).format(Date(ms))
+
+    private fun p(list: List<Float>, x: Double): String =
+        if (list.isEmpty()) "-" else "%.1f".format(Locale.US, list.sorted()[((list.size - 1) * x).toInt()])
+
+    private fun exits(context: Context, full: Boolean): String {
+        if (Build.VERSION.SDK_INT < 30) return "needs Android 11"
+        val manager = context.getSystemService(ActivityManager::class.java)
+        val bad = manager.getHistoricalProcessExitReasons(null, 0, 16).filter {
+            it.reason in listOf(
+                ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR,
+                ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
+                ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
+            )
+        }
+        if (bad.isEmpty()) return "none on record"
+        return bad.take(if (full) 8 else 2).joinToString("\n") { e ->
+            val name = when (e.reason) {
+                ApplicationExitInfo.REASON_CRASH -> "crash"
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+                ApplicationExitInfo.REASON_ANR -> "not responding"
+                ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+                ApplicationExitInfo.REASON_SIGNALED -> "killed by signal ${e.status}"
+                else -> "reason ${e.reason}"
+            }
+            val trace = if (!full) "" else runCatching {
+                val text = e.traceInputStream?.use { s -> String(s.readBytes(), Charsets.ISO_8859_1) }.orEmpty()
+                val printable = text.map { c -> if (c == '\n' || c in ' '..'~') c else ' ' }.joinToString("").replace(Regex(" {2,}"), " ")
+                val start = printable.indexOf("\"main\"").coerceAtLeast(0)
+                "\n" + printable.drop(start).take(5000)
+            }.getOrDefault("")
+            "${time(e.timestamp)} $name, ${e.pss / 1024} MB: ${e.description.orEmpty().take(if (full) 600 else 90)}$trace"
+        }
+    }
+
+    fun attach(activity: Activity) {
+        val text = TextView(activity).apply {
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0xB0000000.toInt())
+            setPadding(16, 8, 16, 8)
+        }
+        val thread = HandlerThread("test-readout").apply { start() }
+        activity.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            fun ms(id: Int) = m.getMetric(id) / 1_000_000f
+            if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
+            synchronized(lock) {
+                val t = ms(FrameMetrics.TOTAL_DURATION)
+                total.add(t)
+                ui.add(ms(FrameMetrics.INPUT_HANDLING_DURATION) + ms(FrameMetrics.ANIMATION_DURATION) + ms(FrameMetrics.LAYOUT_MEASURE_DURATION) + ms(FrameMetrics.DRAW_DURATION))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    gpu.add(ms(FrameMetrics.GPU_DURATION))
+                    if (t > ms(FrameMetrics.DEADLINE)) late++
+                } else if (t > 16.7f) late++
+            }
+        }, Handler(thread.looper))
+        var numbers = ""
+        val every = 3
+        val tick = object : Runnable {
+            override fun run() {
+                if (activity.isDestroyed) { thread.quitSafely(); return }
+                val t: List<Float>; val u: List<Float>; val g: List<Float>; val l: List<Float>; val lateNow: Int
+                synchronized(lock) {
+                    t = total; u = ui; g = gpu; l = light; lateNow = late
+                    total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
+                }
+                val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
+                numbers = "TEST 2 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                    "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
+                    "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
+                    "Last crash: ${exits(activity, false)}"
+                text.text = "$numbers\n(tap to copy everything)"
+                Log.i("READOUT", numbers)
+                main.postDelayed(this, every * 1000L)
+            }
+        }
+        text.setOnClickListener {
+            val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
+            val all = "$numbers\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
+            Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
+        }
+        val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP)
+        params.topMargin = (84 * activity.resources.displayMetrics.density).toInt()
+        activity.addContentView(text, params)
+        main.postDelayed(tick, every * 1000L)
+    }
+}

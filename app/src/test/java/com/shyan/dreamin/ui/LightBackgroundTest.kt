@@ -2,6 +2,7 @@ package com.shyan.dreamin.ui
 
 import com.shyan.dreamin.ui.components.bufferSize
 import com.shyan.dreamin.ui.components.glassForSong
+import com.shyan.dreamin.ui.components.nudge
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,14 +32,24 @@ class LightBackgroundTest {
     }
 
     @Test
+    fun framesAreNudgedEvenlyInEveryDirection() {
+        for (base in listOf(2, 3)) {
+            val offsets = (1..16).map { nudge(it, base) }
+            assertTrue(offsets.all { it >= -0.5f && it < 0.5f })
+            assertEquals(16, offsets.toSet().size)
+            assertEquals(0f, offsets.average().toFloat(), 0.05f)
+        }
+    }
+
+    @Test
     fun largeScreensAreDrawnSmallerWithTheSameShape() {
-        assertEquals(720 to 1600, bufferSize(1080, 2400))
-        assertEquals(720 to 1560, bufferSize(1440, 3120))
+        assertEquals(540 to 1200, bufferSize(1080, 2400))
+        assertEquals(540 to 1170, bufferSize(1440, 3120))
     }
 
     @Test
     fun smallScreensKeepTheirSize() {
-        assertEquals(720 to 1280, bufferSize(720, 1280))
+        assertEquals(540 to 960, bufferSize(540, 960))
         assertEquals(480 to 800, bufferSize(480, 800))
     }
 }
