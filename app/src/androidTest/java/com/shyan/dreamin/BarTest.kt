@@ -83,7 +83,10 @@ class BarPictures {
     fun pages() {
         start(); play(3)
         page("Library"); shot("i_library", 1080)
-        val x = vm.uiState.value.currentSong
+        val x = vm.uiState.value.currentSong; page("Home")
+        runCatching { val n = rule.onNodeWithContentDescription("Recognize music").fetchSemanticsNode().boundsInRoot.center; touchAt(n.x, n.y); run(1200); Thread.sleep(500); shot("l_recognize", 720); page("Library"); shot("m_library_from_recognize"); page("Home") }.onFailure { log("recognize: $it") }
+        repeat(5) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
+        Thread.sleep(500); shot("n_home_end", 720); log("done $x")
         ins.runOnMainSync { vm.createPlaylist("Night drive", null) }; run(1500); Thread.sleep(800)
         val id = vm.uiState.value.playlists.first { it.name == "Night drive" }.id
         ins.runOnMainSync { songs.take(12).forEach { vm.addSongToPlaylist(id, it) } }; run(1500); Thread.sleep(1500); run(500)
@@ -92,9 +95,6 @@ class BarPictures {
         repeat(3) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
         Thread.sleep(500); shot("k_playlist_end", 720)
         log("playlist done"); page("Home"); log("home closes the playlist: ${vm.uiState.value.openPlaylistId == null}")
-        runCatching { val n = rule.onNodeWithContentDescription("Recognize music").fetchSemanticsNode().boundsInRoot.center; touchAt(n.x, n.y); run(1200); Thread.sleep(500); shot("l_recognize", 720); page("Library"); shot("m_library_from_recognize"); page("Home") }.onFailure { log("recognize: $it") }
-        repeat(5) { val s = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .75f, s); for (i in 1..10) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.75f - i * .05f), s); Thread.sleep(16); run(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .25f, s); run(900) }
-        Thread.sleep(500); shot("n_home_end", 720); log("done $x")
     }
 
     @org.junit.Test

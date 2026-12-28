@@ -57,4 +57,31 @@ class BarSpeed {
         measure(activity, "paused", 6)
         activity.finish()
     }
+
+    /** A playlist of 15 songs, scrolled to its end and back on the real clock while a song plays. */
+    @org.junit.Test
+    fun playlist() {
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[0], songs) }; Thread.sleep(8_000)
+        ins.runOnMainSync { vm.createPlaylist("Night drive", null) }; Thread.sleep(2000)
+        val id = vm.uiState.value.playlists.first { it.name == "Night drive" }.id
+        ins.runOnMainSync { songs.take(15).forEach { vm.addSongToPlaylist(id, it) } }; Thread.sleep(4000)
+        ins.runOnMainSync { vm.openPlaylist(id) }; Thread.sleep(5000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        measure(activity, "playlist open")
+        var n = 0
+        measure(activity, "scrolling the playlist", 20) {
+            val up = (n++ / 4) % 2 == 0; val d = SystemClock.uptimeMillis(); val a = if (up) .72f else .3f; val b = if (up) .3f else .72f
+            touch(MotionEvent.ACTION_DOWN, w * .5f, h * a, d)
+            for (i in 1..12) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (a + (b - a) * i / 12), d); Thread.sleep(16) }
+            touch(MotionEvent.ACTION_UP, w * .5f, h * b, d)
+        }
+        ins.runOnMainSync { }
+        Log.i("GLASS", "$name playlist done")
+        activity.finish()
+    }
 }
