@@ -340,6 +340,17 @@ private fun MainAppScaffold(
                 val headerLight = light?.takeIf { it.isAvailable }
                 if (headerLight != null) {
                     HeaderLight(headerLight, Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
+                } else {
+                    CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
+                        HeaderMesh(
+                            dominantColor = Color(state.dominantColor),
+                            secondaryColor = Color(state.secondaryColor),
+                            accentColor = Color(state.accentColor),
+                            isPlaying = state.playbackState is PlaybackState.Playing,
+                            header = litHeader,
+                            modifier = Modifier.zIndex(-1f)
+                        )
+                    }
                 }
 
                 // 1. Home Screen (Rendered & Interactive when active)
@@ -361,10 +372,6 @@ private fun MainAppScaffold(
                             recentlyPlayed           = state.recentlyPlayed,
                             topSongs                 = state.topSongs,
                             currentSong              = state.currentSong,
-                            isPlaying                = state.playbackState is PlaybackState.Playing,
-                            dominantColor            = Color(state.dominantColor),
-                            secondaryColor           = Color(state.secondaryColor),
-                            accentColor              = Color(state.accentColor),
                             light                    = headerLight,
                             litHeader                = litHeader,
                             isShown                  = isHome,
@@ -436,7 +443,6 @@ private fun MainAppScaffold(
                             onPlaySongs              = { songs, isShuffled -> vm.play(SongSource.Many(songs), isShuffled) { onOpenNowPlaying() } },
                             litHeader                = litHeader,
                             isShown                  = isLibrary,
-                            hasLight                 = headerLight != null,
                             state                    = state,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },
                             onPlayPlaylist           = onLibraryPlayPlaylist,
