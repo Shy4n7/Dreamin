@@ -84,6 +84,75 @@ object TestReadout {
         }
     }
 
+    /** Tries each way of asking for a high refresh rate for a few seconds and writes down what the phone gave. */
+    private val probe = java.util.Collections.synchronizedList(ArrayList<String>())
+    @Volatile private var probing = ""
+    private var probedLight = false
+
+    private class Ask(val name: String, val mode: Boolean, val rate: Boolean, val balanced: Boolean, val views: Boolean, val minimal: Boolean)
+
+    private val asks = listOf(
+        Ask("v1.5: mode", mode = true, rate = false, balanced = true, views = false, minimal = true),
+        Ask("mode, no saving", mode = true, rate = false, balanced = false, views = false, minimal = true),
+        Ask("mode+rate, no saving", mode = true, rate = true, balanced = false, views = false, minimal = false),
+        Ask("rate, no saving", mode = false, rate = true, balanced = false, views = false, minimal = false),
+        Ask("views 120", mode = false, rate = false, balanced = true, views = true, minimal = false),
+        Ask("all", mode = true, rate = true, balanced = false, views = true, minimal = false),
+        Ask("nothing", mode = false, rate = false, balanced = true, views = false, minimal = false),
+        Ask("nothing, no saving", mode = false, rate = false, balanced = false, views = false, minimal = false),
+    )
+
+    private fun ask(activity: Activity, a: Ask) {
+        val best = activity.window.decorView.display.supportedModes.maxByOrNull { it.refreshRate } ?: return
+        activity.window.attributes = activity.window.attributes.apply {
+            preferredDisplayModeId = if (a.mode) best.modeId else 0
+            preferredRefreshRate = if (a.rate) best.refreshRate else 0f
+        }
+        if (Build.VERSION.SDK_INT >= 30) activity.window.setPreferMinimalPostProcessing(a.minimal)
+        if (Build.VERSION.SDK_INT >= 35) {
+            activity.window.setFrameRatePowerSavingsBalanced(a.balanced)
+            fun each(v: android.view.View) {
+                v.requestedFrameRate = if (a.views) best.refreshRate else Float.NaN
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) each(v.getChildAt(i))
+            }
+            each(activity.window.decorView)
+        }
+    }
+
+    private fun runProbe(activity: Activity, where: String) {
+        if (probing.isNotEmpty()) return
+        probe.add("$where:")
+        fun step(i: Int) {
+            if (activity.isDestroyed) return
+            if (i == asks.size) { ask(activity, asks[5]); probing = ""; return }
+            val a = asks[i]
+            probing = "Testing screen speed on $where, ${i + 1} of ${asks.size}: please don't touch"
+            ask(activity, a)
+            main.postDelayed({
+                val stamps = ArrayList<Long>()
+                val choreographer = android.view.Choreographer.getInstance()
+                val callback = object : android.view.Choreographer.FrameCallback {
+                    override fun doFrame(t: Long) {
+                        stamps.add(t)
+                        activity.window.decorView.invalidate()
+                        if (t - stamps[0] < 2_000_000_000L) choreographer.postFrameCallback(this) else {
+                            val fps = (stamps.size - 1) * 1e9 / (t - stamps[0])
+                            val display = activity.window.decorView.display
+                            probe.add("  ${a.name}: %.0f frames a second, screen %.0f, given %.0f".format(Locale.US, fps, display?.mode?.refreshRate, display?.refreshRate))
+                            step(i + 1)
+                        }
+                    }
+                }
+                choreographer.postFrameCallback(callback)
+            }, 1500)
+        }
+        step(0)
+    }
+
+    private fun allModes(activity: Activity): String = runCatching {
+        activity.window.decorView.display.supportedModes.joinToString("; ") { "${it.modeId}: ${it.physicalWidth}x${it.physicalHeight} %.2f".format(Locale.US, it.refreshRate) }
+    }.getOrDefault("?")
+
     private val history = ArrayList<String>()
     private var ticks = 0
 
@@ -134,7 +203,8 @@ object TestReadout {
                     total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
                 }
                 val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
-                numbers = "TEST 3 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                if (lightOn && !probedLight && probing.isEmpty()) { probedLight = true; runProbe(activity, "Now Playing") }
+                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TEST 3 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"}, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
                     "${memory()}\n${screen(activity)}\n" +
@@ -146,7 +216,7 @@ object TestReadout {
         }
         text.setOnClickListener {
             val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
-            val all = "$numbers\n\n== Memory\n${history.joinToString("\n")}\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Memory\n${history.joinToString("\n")}\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }
@@ -154,5 +224,6 @@ object TestReadout {
         params.topMargin = (84 * activity.resources.displayMetrics.density).toInt()
         activity.addContentView(text, params)
         main.postDelayed(tick, every * 1000L)
+        main.postDelayed({ runProbe(activity, "Home") }, 5000)
     }
 }

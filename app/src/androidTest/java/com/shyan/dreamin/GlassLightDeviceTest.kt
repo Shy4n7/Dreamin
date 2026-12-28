@@ -26,6 +26,7 @@ import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.ui.screens.NowPlayingScreen
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -264,6 +265,56 @@ class GlassLightDeviceTest {
         watch("opened", 20, 5)
         watch("covers changing", 60, 5) { k -> kotlinx.coroutines.runBlocking { repo.updateSongArtwork("sp$k", "https://i.scdn.co/image/x$k") } }
         watch("after", 20, 5)
+        activity.finish()
+    }
+
+    private val counted = listOf(
+        "com.shyan.dreamin.ui.components.LightRenderer", "com.shyan.dreamin.ui.components.LightSong", "android.view.TextureView",
+        "android.graphics.SurfaceTexture", "android.opengl.EGLContext", "android.graphics.Bitmap", "coil.compose.AsyncImagePainter",
+        "androidx.compose.ui.node.LayoutNode", "kotlinx.coroutines.StandaloneCoroutine", "com.shyan.dreamin.data.model.PlayerUiState"
+    )
+
+    private fun counts(label: String, vm: com.shyan.dreamin.viewmodel.MusicPlayerViewModel) {
+        repeat(3) { Runtime.getRuntime().gc(); System.runFinalization(); Thread.sleep(400) }
+        val count = Class.forName("dalvik.system.VMDebug").getDeclaredMethod("countInstancesOfClass", Class::class.java, Boolean::class.javaPrimitiveType)
+        val all = counted.joinToString { name -> name.substringAfterLast('.') + "=" + runCatching { count.invoke(null, Class.forName(name), true) }.getOrElse { it.javaClass.simpleName } }
+        val threads = Thread.getAllStackTraces().keys
+        fun jobs(j: kotlinx.coroutines.Job): Int = j.children.sumOf { 1 + jobs(it) }
+        val live = jobs(vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!)
+        Log.i("GLASS", "COUNT $label: light threads ${threads.count { it.name == "DreaminLight" }}, threads ${threads.size}, app jobs $live, $all")
+        mem("$label")
+    }
+
+    /** Switches songs on Now Playing and counts what stays alive, and how frames look right after a switch. */
+    @Test
+    fun g_switching() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 20) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs.first(), songs) }
+        Thread.sleep(8_000)
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((action, dt) in listOf(0 to 0L, 1 to 60L)) {
+            ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, action, 309f, 2130f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, true)
+        }
+        Thread.sleep(8_000)
+        shot("nowplaying")
+        counts("before", vm)
+        measure(activity, "same song")
+        var n = 0
+        fun switch(times: Int, gap: Long) = repeat(times) { ins.runOnMainSync { vm.playNext() }; n++; Thread.sleep(gap) }
+        switch(1, 6_000); counts("after $n", vm)
+        Thread { switch(9, 1_300) }.start()
+        measure(activity, "while switching")
+        Thread.sleep(6_000); counts("after $n", vm)
+        switch(20, 1_000)
+        Thread.sleep(6_000); counts("after $n", vm)
+        measure(activity, "after 30 switches")
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        Thread.sleep(5_000); counts("Now Playing closed", vm)
         activity.finish()
     }
 }
