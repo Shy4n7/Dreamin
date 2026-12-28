@@ -123,6 +123,51 @@ class FinderReal {
         Thread.sleep(1500); activity.finish()
     }
 
+    private fun hold(what: String) { val r = find(what) ?: return log("NOT FOUND $what"); val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(900); touch(MotionEvent.ACTION_UP, r.exactCenterX(), r.exactCenterY(), d); Thread.sleep(6000) }
+    private fun files() = java.io.File(ins.targetContext.filesDir, "downloads").listFiles().orEmpty().filter { it.length() > 0 }.joinToString { "${it.length() / 1000} kB" }
+    private fun music() = shell("ls -l /sdcard/Music/Dreamin").lines().count { it.contains("m4a") || it.contains("opus") }
+    private fun until(seconds: Int, done: () -> Boolean): Int { val from = SystemClock.uptimeMillis(); while (!done() && SystemClock.uptimeMillis() - from < seconds * 1000L) Thread.sleep(250); return ((SystemClock.uptimeMillis() - from) / 1000).toInt() }
+    private fun downloads() = vm.uiState.value.downloadedSongs.size
+
+    /** The playlist page, Home's button, picking favourites and the downloads in the real app. */
+    @org.junit.Test
+    fun options() {
+        start(); val s = songs.distinctBy { it.id }; val db = AppDatabase.getInstance(ins.targetContext)
+        log("before anything is saved: ${find("Shuffle my songs") != null} ${find("Play a random trending song") != null}")
+        ins.runOnMainSync { vm.createPlaylist("Gym", null) }; Thread.sleep(1500); ins.runOnMainSync { vm.createPlaylist("Blue Pill", null) }; Thread.sleep(2000)
+        val gym = vm.uiState.value.playlists.first { it.name == "Gym" }.id; val pill = vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id
+        runBlocking {
+            com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao()).apply { addSongs(gym, s.take(3)); addSongs(pill, List(316) { val x = s[it % s.size]; if (it < s.size) x else x.copy(id = "f$it", title = "${x.title.substringBefore(" (")} ${it / s.size + 1}") }) }
+            repeat(3) { n -> s.drop(4).take(6).forEach { db.playHistoryDao().insert(PlayHistoryEntity(songId = it.id, title = it.title, artist = it.artist, artworkUrl = it.artworkUrl, durationMs = 200_000L, playedAt = 1000L * n)) } }
+        }
+        Thread.sleep(2000); shot("h1_home", 540)
+        var t = SystemClock.uptimeMillis(); tap("Shuffle my songs", 0); val took = until(20) { PlaybackQueueStore.state.value.items.size > 100 }; val q = PlaybackQueueStore.state.value.items
+        log("SHUFFLE ${q.size} songs, ${q.map { it.id }.distinct().size} different, after about ${SystemClock.uptimeMillis() - t} ms ($took s)"); Thread.sleep(9000); log(now()); shot("h2_now_playing", 540)
+        back(); Thread.sleep(1200); shot("h3_home_again", 540); hold("Shuffle my songs"); log("held: ${now()}, from the charts ${vm.uiState.value.currentSong?.id in s.map { it.id }}"); back(); Thread.sleep(1500)
+        tap("Library", 3000); shot("i1_library", 720); tap("Blue Pill", 0); Thread.sleep(250); shot("i2_opening", 540); Thread.sleep(3500); shot("i3_playlist"); lightRuns("playlist page")
+        measure("scrolling 316 songs") { repeat(8) { drag(if (it % 4 < 2) .8f else .35f, if (it % 4 < 2) .35f else .8f, 100) } }
+        repeat(2) { drag(.8f, .3f) }
+        run { val d = SystemClock.uptimeMillis(); val x = w - 25f; var y = h * .135f; touch(MotionEvent.ACTION_DOWN, x, y, d); repeat(25) { y += h * .018f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(40) }; Thread.sleep(700); shot("i4_quick"); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1200) }
+        tap("Search in playlist", 2000); type(s[3].title.split(' ', '(').first { it.length > 2 }.lowercase().filter { it.isLetter() }); shot("i5_search", 720); back(); back(); shot("i6_place_restored", 540)
+        repeat(9) { drag(.25f, .9f, 250) }; Thread.sleep(800); tap("Edit playlist", 1800); shot("i7_edit", 720)
+        find("Reorder")?.let { r -> val d = SystemClock.uptimeMillis(); val x = r.exactCenterX(); var y = r.exactCenterY(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(700); repeat(20) { y += h * .0105f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(30) }; Thread.sleep(300); shot("i8_dragging", 540); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1500) } ?: log("NOT FOUND a handle")
+        log("order now ${vm.uiState.value.openPlaylistSongs.take(5).joinToString { it.title.take(14) }}"); tap("Done", 1500)
+        openNowPlaying(); shot("i9_song_over_playlist", 540); back(); Thread.sleep(300); shot("j1_closing", 540); Thread.sleep(2500); shot("j2_playlist_again", 540); lightRuns("playlist after the song"); back(); Thread.sleep(200); shot("j3_leaving", 540); Thread.sleep(2000); shot("j4_library", 540); lightRuns("library")
+        repeat(2) { drag(.75f, .35f) }; shot("k1_empty_cards", 720); tap("Pick songs", 3500); shot("k2_pick")
+        val picks = vm.uiState.value.topSongs.take(3); picks.take(2).forEach { tap(it.displayTitle, 1200) }; shot("k3_picked", 720); log("favourites ${vm.uiState.value.favorites.joinToString { it.title }}"); back()
+        repeat(2) { drag(.75f, .35f) }; tap("Download a playlist", 3500); shot("l1_sheet", 720); tap("Gym", 2500); shot("l2_sheet_gym", 720); tap("Download now", 1500); shot("l3_downloading", 720)
+        log("DOWNLOADS ${downloads()} after ${until(150) { downloads() == 3 }} s: ${files()}, in Music ${music()}"); Thread.sleep(1500); shot("l4_done", 720)
+        tap("All 3", 2500); shot("m1_downloads"); fun remove() { tap("Select songs", 1200); tap("Select all", 1000); shot("m2_selected", 720); tap("Remove 3 from this phone", 1200) }
+        remove(); shot("m3_removed", 720); log("removed, files still ${files()}, listed ${downloads()}"); tap("Undo", 2000); log("undone, listed ${downloads()}, ${files()}"); Thread.sleep(3000)
+        remove(); Thread.sleep(16_000); log("GONE listed ${downloads()}, files '${files()}', in Music ${music()}"); shot("m4_gone", 540); back()
+        shell("cmd netpolicy set metered-network AndroidWifi true"); val net = shell("cmd wifi status").lines().firstOrNull { "SSID" in it }.orEmpty().take(120); log("wifi $net")
+        Thread.sleep(3000); repeat(2) { drag(.75f, .35f) }; tap("Download a playlist", 3000); tap("Gym", 2500); shot("n1_metered", 720); tap("Wait for Wi-Fi", 2500); shot("n2_waiting", 720); Thread.sleep(8000); log("WAITING plan ${vm.downloadPlan.value?.songs?.size}, wifi only ${vm.downloadPlan.value?.onlyOnWifi}, listed ${downloads()}")
+        shell("cmd netpolicy set metered-network AndroidWifi false"); log("BY ITSELF ${downloads()} after ${until(120) { downloads() == 3 }} s, plan ${vm.downloadPlan.value}"); shot("n3_arrived", 540)
+        shell("svc wifi disable"); shell("svc data disable"); Thread.sleep(6000); tap("Home", 3000); shot("o1_home_offline", 540); tap("Shuffle my songs", 8000); val on = vm.uiState.value.downloadedSongs.map { it.id }.toSet()
+        log("OFFLINE ${now()}, first three on the phone ${PlaybackQueueStore.state.value.items.take(3).all { it.id in on }}"); shell("svc wifi enable"); shell("svc data enable"); Thread.sleep(3000); activity.finish()
+    }
+    private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
+
     private fun measure(label: String, act: () -> Unit) {
         val totals = Collections.synchronizedList(mutableListOf<Double>()); val thread = HandlerThread("metrics").apply { start() }
         val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> totals += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6 }
