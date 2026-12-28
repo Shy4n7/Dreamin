@@ -43,7 +43,8 @@ class ItemMenuTest {
     fun startWithKnownData() {
         Configurator.getInstance().waitForIdleTimeout = 500
         runBlocking {
-            UserPreferencesDataStore(context).saveUserName("Test")
+            // The glass light is not part of this test, and software graphics can't always take it.
+            UserPreferencesDataStore(context).apply { saveUserName("Test"); saveLightBackground(false) }
             db.clearAllTables()
             chill = db.playlistDao().insertPlaylist(PlaylistEntity(name = "Chill", createdAt = 1))
             gym = db.playlistDao().insertPlaylist(PlaylistEntity(name = "Gym", createdAt = 2))
