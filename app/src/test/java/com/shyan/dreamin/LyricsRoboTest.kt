@@ -85,7 +85,7 @@ class LyricsRoboTest {
         rule.onNodeWithContentDescription("Next").performClick(); assertEquals(1, nexts)
         rule.onNodeWithContentDescription("Close lyrics").performClick(); assertEquals(1, closes)
         rule.onNodeWithContentDescription("Back to the cover").performClick(); assertEquals(2, closes)
-        rule.onNodeWithText("Thozhi").performTouchInput { swipeDown(startY = 5f, endY = 90.dp.toPx()) }; assertEquals(3, closes)
+        rule.onAllNodesWithText("Thozhi")[0].performTouchInput { swipeDown(startY = 5f, endY = 90.dp.toPx()) }; assertEquals(3, closes)
         val pause = rule.onNodeWithContentDescription("Pause").fetchSemanticsNode().boundsInRoot
         rule.onRoot().performTouchInput { click(Offset(width * .5f, pause.center.y - 10.dp.toPx())) }; frames(5); println("## seek to ${seeks.last()}"); assertTrue(seeks.last() in 80_000L..140_000L)
         playback = PlaybackState.Paused; frames(5); rule.onNodeWithContentDescription("Play").assertExists(); playback = PlaybackState.Loading; frames(5); shot("d_loading_song"); playback = PlaybackState.Error("x"); frames(5); rule.onNodeWithContentDescription("Retry playback").assertExists()
