@@ -2,3 +2,6 @@
 {"src": "page", "r": 1798499822701, "w": 1798499822515, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
 {"src": "page", "r": 1798499905657, "w": 1798499905401, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
 {"src": "page", "r": 1798499905805, "w": 1798499905576, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798499975749, "ev": "test-started"}
+{"src": "page", "r": 1798499996111, "w": 1798499995806, "ev": "loaded", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1", "secure": true}
+{"src": "page", "r": 1798499996348, "w": 1798499996303, "ev": "sw-ok", "mode": "none", "home": false, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
