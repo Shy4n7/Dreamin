@@ -178,6 +178,51 @@ class FinderReal {
         shell("svc wifi disable"); shell("svc data disable"); Thread.sleep(6000); tap("Home", 3000); shot("o1_home_offline", 540); tap("Shuffle my songs", 8000); val on = vm.uiState.value.downloadedSongs.map { it.id }.toSet()
         log("OFFLINE ${now()}, first three on the phone ${PlaybackQueueStore.state.value.items.take(3).all { it.id in on }}"); shell("svc wifi enable"); shell("svc data enable"); Thread.sleep(3000); activity.finish()
     }
+    /** The song's part of the bottom bar: its button and its text, on the screen and near the bottom. */
+    private fun bar(where: String): Boolean {
+        val text = vm.uiState.value.let { it.currentSong ?: it.lastSession?.song }?.displayTitle
+        val b = find("Pause", true) ?: find("Play", true); val shown = text != null && allAt(text).any { it.top > h * .88f }
+        log("BAR on $where: song $shown, button ${b != null && b.top > h * .88f}, page ${ins.uiAutomation.rootInActiveWindow?.packageName}"); return shown
+    }
+    private fun allAt(text: String): List<Rect> {
+        val r = mutableListOf<Rect>()
+        fun look(n: AccessibilityNodeInfo?) { if (n == null) return; if (n.text?.toString() == text || n.contentDescription?.toString() == text) r += Rect().also(n::getBoundsInScreen); for (i in 0 until n.childCount) look(n.getChild(i)) }
+        ins.uiAutomation.clearCache(); look(ins.uiAutomation.rootInActiveWindow); return r
+    }
+    private fun words(): List<String> {
+        val r = mutableListOf<Pair<Int, String>>()
+        fun look(n: AccessibilityNodeInfo?) { if (n == null) return; val t = n.text?.toString(); if (t != null) { val b = Rect().also(n::getBoundsInScreen); if (b.top < h * .85f) r += b.top to t }; for (i in 0 until n.childCount) look(n.getChild(i)) }
+        ins.uiAutomation.clearCache(); look(ins.uiAutomation.rootInActiveWindow); return r.sortedBy { it.first }.map { it.second }
+    }
+    /** Opens the song from the bar, closes it again, and looks whether the page is as it was. */
+    private fun thereAndBack(where: String, name: String) {
+        shot(name, 540); if (!bar(where)) return
+        val before = words(); openNowPlaying(); val open = find("Pause", true) ?: find("Play", true); log("tapped: button now at ${open?.top?.div(h)}"); if (name == "p1_playlist") shot("p2_song", 540)
+        back(); Thread.sleep(1500); val after = words(); log("BACK to $where: same place ${before == after}" + if (before != after) " $before / $after" else "")
+    }
+    @org.junit.Test
+    fun bar() {
+        val s = seed(); ins.runOnMainSync { vm.playSongFromList(s[2], s) }; Thread.sleep(7000)
+        ins.runOnMainSync { vm.toggleFavoriteFor(s[0]); vm.toggleFavoriteFor(s[1]); vm.downloadMany(s.take(2)) }; Thread.sleep(9000)
+        tap("Library", 3000); val pill = vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id
+        ins.runOnMainSync { vm.openPlaylist(pill) }; Thread.sleep(3000); repeat(2) { drag(.8f, .3f) }; thereAndBack("the playlist", "p1_playlist")
+        tap("Edit playlist", 1800); shot("p3_edit", 540); log("edit: ${words().takeLast(3)}"); tap("Done", 1500)
+        repeat(24) { drag(.85f, .1f, 40) }; run { val d = SystemClock.uptimeMillis(); val x = w - 25f; var y = h * .16f; touch(MotionEvent.ACTION_DOWN, x, y, d); repeat(50) { y += h * .016f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(20) }; touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1200) }; repeat(4) { drag(.8f, .2f) }; shot("p4_last_song", 540)
+        ins.runOnMainSync { vm.openArtistProfile(s[2].artist.substringBefore(",").trim()) }; Thread.sleep(9000); repeat(1) { drag(.8f, .4f) }; thereAndBack("an artist over the playlist", "q1_artist"); repeat(8) { drag(.85f, .2f, 200) }; Thread.sleep(1200); shot("q2_artist_end", 540); back(); log("after back, playlist ${vm.uiState.value.openPlaylistId}, artist ${vm.uiState.value.selectedArtistProfile?.name}")
+        ins.runOnMainSync { vm.closePlaylist(); vm.openAlbumForSong(s[2]) }; Thread.sleep(9000); log("album ${vm.uiState.value.selectedAlbum?.title} ${vm.uiState.value.selectedAlbum?.songs?.size}"); drag(.8f, .4f); thereAndBack("an album", "q3_album"); repeat(5) { drag(.85f, .2f, 200) }; Thread.sleep(1200); shot("q4_album_end", 540)
+        tap("Library", 2500, last = true); log("Library button closes the album: ${vm.uiState.value.selectedAlbum == null}"); shot("q5_library", 540)
+        tap("Friday", 3000); thereAndBack("a night", "r1_night"); back(); Thread.sleep(800)
+        repeat(2) { drag(.75f, .35f) }; tap("All 2", 3000); thereAndBack("a full list", "r2_list"); back(); Thread.sleep(6000)
+        activity.finish()
+    }
+    /** After the app was closed: nothing plays yet, and the bar has the last song. */
+    @org.junit.Test
+    fun again() {
+        start(); Thread.sleep(3000); val last = vm.uiState.value.lastSession; log("AGAIN current ${vm.uiState.value.currentSong?.title}, last ${last?.song?.title} at ${last?.positionMs}")
+        shot("u1_home", 540); tap("Library", 2500); ins.runOnMainSync { vm.openPlaylist(vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id) }; Thread.sleep(3000); shot("u2_playlist"); bar("the playlist after a restart")
+        val b = allAt("Play").filter { it.top > h * .88f }.firstOrNull(); log("play button $b"); if (b != null) tapAt(b.exactCenterX(), b.exactCenterY(), 9000); log("after Play in the bar: ${now()}, at ${vm.progressFlow.value.positionMs}, now playing open ${bar("the playlist, playing")}"); shot("u3_playing", 540)
+        activity.finish()
+    }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 
     private fun measure(label: String, act: () -> Unit) {
