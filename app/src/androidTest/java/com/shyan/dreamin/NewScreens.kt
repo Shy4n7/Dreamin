@@ -1,0 +1,169 @@
+package com.shyan.dreamin
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
+import android.view.FrameMetrics
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.Window
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import com.shyan.dreamin.data.local.AppDatabase
+import com.shyan.dreamin.data.local.PlayDetailsDatabase
+import com.shyan.dreamin.data.local.entity.PlayHistoryEntity
+import com.shyan.dreamin.data.model.LyricsState
+import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Collections
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+
+/** Lyrics, Sleep and Rewind in the real app, with real songs, on the real clock. */
+class NewScreens {
+    private val ins = InstrumentationRegistry.getInstrumentation()
+    private lateinit var activity: MainActivity
+    private lateinit var vm: MusicPlayerViewModel
+    private var songs = emptyList<Song>()
+    private val w get() = activity.window.decorView.width.toFloat()
+    private val h get() = activity.window.decorView.height.toFloat()
+
+    private fun log(s: String) = Log.i("GLASS", s)
+    private fun shot(name: String, width: Int = 1080) {
+        val b = ins.uiAutomation.takeScreenshot() ?: return
+        val out = java.io.ByteArrayOutputStream()
+        Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), width, width * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 88, out)
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(12) }
+    }
+    private fun touch(action: Int, x: Float, y: Float, down: Long) =
+        ins.uiAutomation.injectInputEvent(MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }, false)
+    private fun tapAt(x: Float, y: Float, rest: Long = 1500) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(60); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(rest) }
+    private fun drag(from: Float, to: Float, rest: Long = 900) {
+        val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * from, d)
+        for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (from + (to - from) * i / 20), d); Thread.sleep(16) }
+        Thread.sleep(120); touch(MotionEvent.ACTION_UP, w * .5f, h * to, d); Thread.sleep(rest)
+    }
+    private fun find(what: String): Rect? {
+        fun look(n: AccessibilityNodeInfo?): Rect? {
+            if (n == null) return null
+            if (n.contentDescription?.toString() == what || n.text?.toString() == what) return Rect().also(n::getBoundsInScreen)
+            for (i in 0 until n.childCount) look(n.getChild(i))?.let { return it }
+            return null
+        }
+        return look(ins.uiAutomation.rootInActiveWindow)
+    }
+    private fun tap(what: String, rest: Long = 1500): Boolean {
+        val r = (0 until 6).firstNotNullOfOrNull { find(what) ?: run { Thread.sleep(500); null } } ?: run { log("NOT FOUND $what"); return false }
+        tapAt(r.exactCenterX(), r.exactCenterY(), rest); return true
+    }
+    private fun shell(c: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(c)).bufferedReader().readText()
+    private fun holdsScreen() = shell("dumpsys window windows").lineSequence().any { "KEEP_SCREEN_ON" in it && "fl=" in it } || "SCREEN_BRIGHT_WAKE_LOCK" in shell("dumpsys power")
+    private fun lights() = LightCount.drawn.get(1)
+
+    private fun start() {
+        activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        log("songs ${songs.size}: ${songs.joinToString { it.title }.take(700)}")
+    }
+    private fun play(k: Int) { ins.runOnMainSync { vm.playSongFromList(songs[k], songs) }; Thread.sleep(9000); log("playing ${vm.uiState.value.playbackState::class.simpleName} ${vm.uiState.value.currentSong?.title}") }
+    private fun openNowPlaying() = tapAt(w * .45f, h * .945f, 3000)
+    private fun lyricsNow() = vm.uiState.value.lyricsState
+
+    @org.junit.Test
+    fun lyrics() {
+        start(); play(0); openNowPlaying(); shot("l0_now_playing", 720)
+        var shown = 0
+        for (k in songs.indices.take(14)) {
+            if (k > 0) play(k)
+            if (!vm.uiState.value.isLyricsViewOpen) ins.runOnMainSync { vm.toggleLyricsView() }
+            for (i in 0 until 12) { if (lyricsNow() !is LyricsState.Loading) break; Thread.sleep(1000) }
+            val s = lyricsNow(); log("lyrics of ${songs[k].title}: ${s::class.simpleName} ${(s as? LyricsState.Success)?.let { "${it.lines.size} lines, synced ${it.isSynced}" }}")
+            if (s is LyricsState.Success && s.isSynced) {
+                val at = s.lines.getOrNull(s.lines.size / 3)?.timestampMs ?: 0L
+                ins.runOnMainSync { vm.seekTo(at + 400) }; Thread.sleep(2600); shot("l${k}_timed")
+                if (shown++ == 0) { drag(.6f, .45f, 700); shot("l${k}_scrolled"); Thread.sleep(7500); shot("l${k}_back", 540) }
+            } else shot("l${k}_${s::class.simpleName}", 720)
+            if (shown >= 4) break
+        }
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500); shot("l9_closed", 540)
+        activity.finish()
+    }
+
+    @org.junit.Test
+    fun sleep() {
+        start(); play(1); openNowPlaying(); tap("Sleep timer", 2500); shot("s1_not_set")
+        log("holds the screen without a timer: ${holdsScreen()}")
+        repeat(8) { tap("Five minutes less", 120) }; Thread.sleep(400); tap("Start", 2500); shot("s2_started")
+        val set = SystemClock.elapsedRealtime(); fun waitUntil(s: Int) { while (SystemClock.elapsedRealtime() - set < s * 1000L) Thread.sleep(200) }
+        log("holds the screen with a timer: ${holdsScreen()}")
+        val a = lights(); Thread.sleep(5000); log("light pictures per second on Sleep ${(lights() - a) / 5}")
+        waitUntil(60); shot("s3_resting"); val b = lights(); Thread.sleep(5000); log("light pictures per second resting ${(lights() - b) / 5}")
+        waitUntil(165); shot("s4_half"); waitUntil(270); shot("s5_nearly")
+        waitUntil(306); log("after the timer: ${vm.uiState.value.playbackState::class.simpleName}, done ${vm.uiState.value.sleepTimerDoneMs}, holds ${holdsScreen()}"); shot("s6_stopped")
+        val c = lights(); val cpu = android.os.Process.getElapsedCpuTime(); Thread.sleep(20_000); log("light pictures in 20 s after the music ${lights() - c}, cpu ${(android.os.Process.getElapsedCpuTime() - cpu) / 200.0} %")
+        rows("after the sleep timer")
+        waitUntil(306 + 330); log("five and a half minutes after the music, holds ${holdsScreen()}"); shot("s7_let_go", 540)
+        shell("input keyevent 224"); tapAt(w * .5f, h * .5f, 1500); shot("s8_awake", 720)
+        tap("End of song", 1500); shot("s9_end_of_song", 540); log("holds with end of song, music paused: ${holdsScreen()}"); tap("End of song", 1000); log("holds after turning it off: ${holdsScreen()}")
+        tap("Close sleep", 1500); shot("s10_closed", 540); log("holds after closing: ${holdsScreen()}")
+        activity.finish()
+    }
+
+    private fun rows(label: String) = runBlocking {
+        val r = AppDatabase.getInstance(ins.targetContext).playHistoryDao().getAll().first(); val d = PlayDetailsDatabase.getInstance(ins.targetContext).dao().details().first()
+        log("$label: ${r.takeLast(4).joinToString { "${it.title} from ${java.util.Date(it.playedAt)} heard ${d.firstOrNull { x -> x.historyId == it.id }?.heardMs}" }}")
+    }
+
+    @org.junit.Test
+    fun rewind() {
+        start()
+        runBlocking {
+            val dao = AppDatabase.getInstance(ins.targetContext).playHistoryDao(); val today = LocalDate.now(); val counts = listOf(13, 22, 5, 10, 0, 15, 4, 0, 8, 31)
+            for (n in counts.size downTo 1) { var t = today.minusDays(n.toLong()).atTime(LocalTime.of(21, 10 + n * 4)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                repeat(counts[n - 1]) { k -> if (n == 2 && k == 5) t += 35 * 60_000L; val s = songs[if (n == 2 && k in listOf(2, 4, 11)) 2 else (k * 5 + n * 3) % songs.size]; t += 200_000L + 13_000L * (k % 5); dao.insert(PlayHistoryEntity(songId = s.id, title = s.title, artist = s.artist, artworkUrl = s.displayArtworkUrl, durationMs = 200_000L + 13_000L * (k % 5), playedAt = t)) } }
+        }
+        play(3); Thread.sleep(30_000); rows("still playing")
+        tap("Library", 6000); shot("r1_library")
+        tap("All nights", 9000); shot("r2_nights")
+        find("Rewind"); val name = LocalDate.now().minusDays(2).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()); tap(name, 5000); shot("r3_night")
+        drag(.8f, .35f); shot("r4_scrolled", 720); drag(.35f, .8f); drag(.35f, .8f)
+        tap("Add this night to a playlist", 1500); shot("r5_add", 720); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1200)
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1200); shot("r6_back_on_nights", 540)
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1200); shot("r7_back_on_library", 540)
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(2000); rows("after a pause"); ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(8000)
+        ins.runOnMainSync { vm.playNext() }; Thread.sleep(8000); rows("after a skip")
+        tap("Rewind", 100); activity.finish()
+    }
+
+    private fun measure(label: String, seconds: Int = 10) {
+        val totals = Collections.synchronizedList(mutableListOf<Double>()); val thread = HandlerThread("metrics").apply { start() }
+        val listener = Window.OnFrameMetricsAvailableListener { _, m, _ -> totals += m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6 }
+        val light = lights(); val took = LightCount.ms.get(); val cpu = android.os.Process.getElapsedCpuTime(); val from = SystemClock.uptimeMillis()
+        ins.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
+        Thread.sleep(seconds * 1000L)
+        ins.runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+        val t = (SystemClock.uptimeMillis() - from) / 1000.0; val s = totals.toList().sorted(); val n = lights() - light
+        log("SPEED $label | %.1f frames/s | frame ms p50 %.0f p90 %.0f | light %.1f/s, %.1f ms each | cpu %.0f%%".format(s.size / t, s.getOrElse(s.size / 2) { -1.0 }, s.getOrElse(s.size * 9 / 10) { -1.0 }, n / t, (LightCount.ms.get() - took).toDouble() / n.coerceAtLeast(1), (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / t))
+        thread.quitSafely()
+    }
+
+    @org.junit.Test
+    fun cost() {
+        start(); play(0); openNowPlaying(); Thread.sleep(3000)
+        repeat(2) { round ->
+            measure("Now Playing $round")
+            ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(6000); measure("Lyrics $round, ${lyricsNow()::class.simpleName}"); ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(2500)
+            tap("Sleep timer", 2500); if (round == 0) tap("Start", 1500); measure("Sleep $round"); Thread.sleep(24_000); measure("Sleep resting $round"); tapAt(w * .5f, h * .5f, 1000); tap("Close sleep", 2500)
+        }
+        activity.finish()
+    }
+}
