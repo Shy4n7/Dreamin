@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: run.sh <name>; runs the page in the newest iPhone simulator of this Xcode
+# usage: run.sh <name> <case>; runs the page in the newest iPhone simulator of this Xcode
 set -x; export OUT=$PWD/out/$1; mkdir -p "$OUT"; xcodebuild -version | tee $OUT/xcode.txt
 UDID=$(xcrun simctl list devices available -j | python3 -c "
 import json,sys,re
@@ -17,5 +17,6 @@ xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID
     m=$(grep '"src": "test"' $OUT/events.jsonl 2>/dev/null | tail -1 | sed 's/.*"ev": "\([^"]*\)".*/\1/')
     if [ "$m" != "$p" ]; then p=$m; n=$((n+1)); xcrun simctl io $UDID screenshot --type=jpeg $OUT/$(printf %02d $n)-$m.jpg >/dev/null 2>&1; fi
     sleep 1; done ) & W=$!
-xcodebuild test -project ui/Check.xcodeproj -scheme Check -destination "id=$UDID" -derivedDataPath dd > $OUT/test.log 2>&1; echo "exit $?" | tee -a $OUT/xcode.txt
-kill $W; tail -c 300000 $OUT/test.log > $OUT/t && mv $OUT/t $OUT/test.log; wc -l $OUT/events.jsonl
+( while true; do sleep 45; ./push.sh $1; done ) & P=$!
+TEST_RUNNER_CASE=$2 xcodebuild test -project ui/Check.xcodeproj -scheme Check -destination "id=$UDID" -derivedDataPath dd > $OUT/test.log 2>&1; echo "exit $?" | tee -a $OUT/xcode.txt
+kill $W $P; tail -c 300000 $OUT/test.log > $OUT/t && mv $OUT/t $OUT/test.log; wc -l $OUT/events.jsonl

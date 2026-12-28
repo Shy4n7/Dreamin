@@ -3,15 +3,13 @@ on: {push: {branches: [tmp/ios-web-check]}}
 permissions: {contents: write}
 jobs:
   sim:
-    strategy: {fail-fast: false, matrix: {os: [macos-26, xcode-27]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-26], case: [plain, fx, saved, idle]}}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 30
+    env: {GH_TOKEN: "${{ github.token }}"}
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: ./run.sh ${{ matrix.os }}
+      - run: ./run.sh ${{ matrix.os }}-${{ matrix.case }} ${{ matrix.case }}
       - if: always()
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          cd out && git init -q -b r . && git add -A && git -c user.name="Shyan Paul" -c user.email="132336657+Shy4n7@users.noreply.github.com" commit -qm "Simulator results ${{ matrix.os }}"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" r:refs/heads/tmp/ios-web-results-${{ matrix.os }}
+        run: ./push.sh ${{ matrix.os }}-${{ matrix.case }}

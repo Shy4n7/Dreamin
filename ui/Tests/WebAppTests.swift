@@ -54,6 +54,7 @@ final class WebAppTests: XCTestCase {
         icon.tap(); sleep(6); return true
     }
     func testWebApp() {
+        mark("test-started")
         continueAfterFailure = true
         if install() {
             mark("installed")
@@ -61,11 +62,12 @@ final class WebAppTests: XCTestCase {
             if app.state != .runningForeground { print("webapp state \(app.state.rawValue)") }
         } else { mark("install-FAILED"); app = safari; safari.activate(); sleep(3) }
         mark("shot-app"); sleep(3)
-        XCTAssertTrue(tap(app, "Save songs", 15)); sleep(5)
-        play("Timer only"); locked("idle", 30)
-        play("Play plain"); mark("shot-playing"); sleep(3); locked("plain", 80); away("plain", 45)
-        play("Play effects"); locked("fx", 50); away("fx", 45)
-        mark("server-down"); play("Play saved"); locked("saved", 80); mark("server-up")
+        switch ProcessInfo.processInfo.environment["CASE"] ?? "plain" {
+        case "idle": play("Timer only"); locked("idle", 45)
+        case "fx": play("Play effects"); locked("fx", 50); away("fx", 45)
+        case "saved": XCTAssertTrue(tap(app, "Save songs", 15)); sleep(5); mark("server-down"); play("Play saved"); locked("saved", 80); mark("server-up")
+        default: play("Play plain"); mark("shot-playing"); sleep(3); locked("plain", 80); away("plain", 45)
+        }
         _ = tap(app, "Stop all"); mark("done"); sleep(2)
     }
 }
