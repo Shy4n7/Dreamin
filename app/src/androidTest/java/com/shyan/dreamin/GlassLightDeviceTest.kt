@@ -620,7 +620,8 @@ class GlassLightDeviceTest {
             val rx = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
             play(0); log("$kind: playing ${state()}")
             for (i in 0 until 4) { Thread.sleep(6_000); log("$kind ${(i + 1) * 6} s: ahead ${queue.subList(1, 6).map { held(it) }}, playing song ${held(queue[0])}, received ${(android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid()) - rx) / 1024} KB") }
-            repeat(3) { next(kind); Thread.sleep(600) }
+            repeat(5) { next(kind); Thread.sleep(500) }
+            repeat(2) { val was = vm.uiState.value.currentSong?.id; ins.runOnMainSync { vm.playPrevious() }; log("$kind: previous plays after ${waitPlaying(was)} ms: ${state()}"); Thread.sleep(500) }
             Thread.sleep(12_000); log("$kind after skips: ahead ${queue.subList(4, 9).map { held(it) }}, ${state()}")
             if (kind == "mobile") ctx.cacheDir.resolve("media3_audio_cache").let { log("audio cache ${it.walk().filter { f -> f.isFile }.sumOf { f -> f.length() } / 1024} KB") }
         }
