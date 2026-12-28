@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,8 +72,11 @@ import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.AudioStreamDetailsSheet
 import com.shyan.dreamin.ui.components.SoundSettingsSheet
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
+import com.shyan.dreamin.ui.components.AppLight
 import com.shyan.dreamin.ui.components.LightAnchors
-import com.shyan.dreamin.ui.components.LightBackground
+import com.shyan.dreamin.ui.components.LightPlace
+import com.shyan.dreamin.ui.components.LightView
+import com.shyan.dreamin.ui.components.staysOnScreen
 import com.shyan.dreamin.ui.components.PosterPickerBottomSheet
 import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.ui.components.sharedArtwork
@@ -400,6 +404,8 @@ fun NowPlayingScreen(
     onShowMessage: (com.shyan.dreamin.viewmodel.UiMessage) -> Unit = {},
     onSheetPulledChange: (Boolean) -> Unit = {},
     onToggleLightBackground: () -> Unit = {},
+    light: AppLight? = null,
+    isLightAvailable: Boolean = true,
     onBack: () -> Unit = {}
 ) {
     val pagerState = rememberPagerState(pageCount = { 2 })
@@ -567,7 +573,7 @@ fun NowPlayingScreen(
 
     // Where the cover and the title are, so the light can start at the cover and stay quiet behind
     // text. Measured only while Now Playing is at rest, not while the queue is being pulled up.
-    val lightAnchors = remember { LightAnchors() }
+    val lightAnchors = light?.anchors ?: remember { LightAnchors() }
     val screenCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val measureForLight: (LayoutCoordinates, (androidx.compose.ui.geometry.Rect, Float) -> Unit) -> Unit =
         remember(pagerState) {
@@ -579,8 +585,6 @@ fun NowPlayingScreen(
                 }
             }
         }
-    // Phones without the needed graphics support fall back to the mesh.
-    var isLightAvailable by remember { mutableStateOf(true) }
     val lyricsDim = animateFloatAsState(
         targetValue = if (state.isLyricsViewOpen) 1f else 0f,
         animationSpec = tween(DreaminMotion.DurationLong),
@@ -598,19 +602,16 @@ fun NowPlayingScreen(
             .background(colors.background)
     ) {
         // 🌌 Full-screen animated background spanning both pages: glass light, or the liquid mesh
-        if (state.lightBackgroundEnabled && isLightAvailable) {
-            LightBackground(
-                songId = song?.id,
-                artworkUrl = song?.displayArtworkUrl,
-                dominantColor = Color(state.dominantColor),
-                secondaryColor = Color(state.secondaryColor),
-                backgroundColor = colors.background,
-                // The next song loading is no pause: the light drifts on through it.
-                isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
-                anchors = lightAnchors,
-                dim = { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) },
-                onUnavailable = { isLightAvailable = false }
-            )
+        if (light != null) {
+            val dimLight = remember(pagerState) {
+                { maxOf(lyricsDim.value, pagerState.currentPage + pagerState.currentPageOffsetFraction) }
+            }
+            SideEffect { light.dim = dimLight }
+            // The light keeps its place on the screen while the page slides over it, so it is the same
+            // light that rose from the mini player a moment ago.
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                LightView(light, LightPlace.NowPlaying, Modifier.staysOnScreen { swipeOffsetY.value.coerceAtLeast(0f) })
+            }
         } else {
             FluidMeshGradientBackground(
                 dominantColor = Color(state.dominantColor),

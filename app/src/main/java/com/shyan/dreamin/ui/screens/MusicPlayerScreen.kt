@@ -70,7 +70,9 @@ import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.designPx
+import com.shyan.dreamin.ui.components.rememberAppLight
 import kotlin.math.roundToInt
 
 enum class Screen(val title: String, val icon: ImageVector) {
@@ -143,6 +145,27 @@ private fun MainAppScaffold(
     val ambientAllowed = com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled.current
     val playlistAmbient = ambientAllowed && !nowPlayingCovers && !detailCovers
     val tabAmbient = playlistAmbient && !playlistVisibility.fullyShown()
+    // One light for Home and Now Playing. It belongs to Now Playing from the tap that opens it until it
+    // has left the screen again, and rests when neither of them can be seen.
+    val isNowPlayingGone = nowPlayingVisibility.isIdle && !nowPlayingVisibility.currentState
+    val lightPlace = when {
+        isNowPlayingOpen || !isNowPlayingGone -> LightPlace.NowPlaying
+        currentScreen == Screen.Home && !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
+        else -> null
+    }
+    val light = rememberAppLight(
+        isEnabled = state.lightBackgroundEnabled,
+        songId = state.currentSong?.id,
+        artworkUrl = state.currentSong?.displayArtworkUrl,
+        dominantColor = Color(state.dominantColor),
+        secondaryColor = Color(state.secondaryColor),
+        backgroundColor = colors.background,
+        // The next song loading is no pause: the light drifts on through it.
+        isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
+        place = lightPlace,
+        isGrown = isNowPlayingOpen,
+        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers
+    )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
     val unlessCovered = Modifier.drawWithContent { if (!nowPlayingIsOnTop) drawContent() }
@@ -365,6 +388,7 @@ private fun MainAppScaffold(
                             dominantColor            = Color(state.dominantColor),
                             secondaryColor           = Color(state.secondaryColor),
                             accentColor              = Color(state.accentColor),
+                            light                    = light?.takeIf { it.isAvailable },
                             isSearchActive           = state.isSearchActive,
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
@@ -674,6 +698,8 @@ private fun MainAppScaffold(
                 onShowMessage        = vm::showMessage,
                 onSheetPulledChange  = { pulled -> isNowPlayingPulled = pulled },
                 onToggleLightBackground = vm::toggleLightBackground,
+                light                = light?.takeIf { it.isAvailable },
+                isLightAvailable     = light?.isAvailable != false,
                 onBack               = onCloseNowPlaying
             )
             }

@@ -8,8 +8,9 @@ layout(location = 0) in vec2 aGrid;
 uniform float uAspect;   // screen height / width
 uniform vec2 uNudge;     // moves the whole grid by part of a cell, differently in each frame
 uniform float uTime;
-uniform vec2 uCoverCenter;
+uniform vec2 uCoverCenter;  // the middle of the glass
 uniform float uCoverSize;
+uniform vec2 uSource;    // where the light comes from; moving it never changes the lines
 uniform vec4 uGlass;     // the shape of the glass
 uniform sampler2D uCoverA;
 uniform sampler2D uCoverB;
@@ -59,12 +60,13 @@ void main() {
     float r = length(q);
     float travel = mix(0.55, 1.35, smoothstep(0.1, 1.25, r));
 
-    vec2 uv = clamp(q / uCoverSize + 0.5, 0.04, 0.96);
+    vec2 fromSource = p - uSource;
+    vec2 uv = clamp(fromSource / uCoverSize + 0.5, 0.04, 0.96);
     // Each cover's light is worked out before the two are mixed. Brightening the mix instead would make
     // the light flash halfway between two songs.
     vec3 color = mix(lightOf(uCoverA, uv), lightOf(uCoverB, uv), uCoverMix);
     vOrigin = p;
-    vColor = color * (1.15 * exp(-r * r * 1.15) + 0.16);
+    vColor = color * (1.15 * exp(-dot(fromSource, fromSource) * 1.15) + 0.16);
     // The glass ends just outside the screen. Its rim fades out, so it never bends into view as a hard edge.
     vec2 toRim = min(p + 0.45, vec2(1.45, uAspect + 0.45) - p);
     vColor *= smoothstep(0.0, 0.3, min(toRim.x, toRim.y));

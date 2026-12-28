@@ -9,7 +9,10 @@ uniform float uAspect;
 uniform vec3 uBackground;
 uniform vec3 uDominant;
 uniform vec3 uSecondary;
-uniform vec2 uCoverCenter;
+uniform vec2 uSource;     // where the light comes from
+uniform float uGrown;     // 0 rising from the mini player on Home, 1 filling Now Playing
+uniform vec2 uRise;       // on Home: the height where the light has faded away, and where it is full
+uniform float uRiseLight; // on Home: how bright it gets
 uniform float uHeaderY;   // bottom of the header
 uniform float uTextY;     // top of the song title
 out vec4 fragColor;
@@ -31,13 +34,17 @@ void main() {
     vec3 light = max(sharp - 0.10, 0.0) * (1.25 + 0.35 * (1.0 - uSoftness)) + glow * 0.30;
     light = 1.0 - exp(-light * 1.35);
 
-    // Quiet zones, so text and buttons stay readable.
-    light *= mix(1.0, 0.36, smoothstep(uTextY - 0.16, uTextY + 0.02, p.y));
-    light *= mix(0.34, 1.0, smoothstep(uHeaderY - 0.05, uHeaderY + 0.06, p.y));
+    // Quiet zones on Now Playing, so text and buttons stay readable.
+    float quiet = mix(1.0, 0.36, smoothstep(uTextY - 0.16, uTextY + 0.02, p.y))
+        * mix(0.34, 1.0, smoothstep(uHeaderY - 0.05, uHeaderY + 0.06, p.y));
+    // On Home the light rises from the bottom and is gone before it reaches the header.
+    float rise = smoothstep(uRise.x, uRise.y, p.y);
+    float presence = mix(rise * uRiseLight, 1.0, uGrown);
+    light *= mix(1.0, quiet, uGrown) * presence;
     light *= mix(1.0, 0.30, uDim);
 
-    float r = length((p - uCoverCenter) * vec2(1.0, 0.8));
-    vec3 base = uBackground + uDominant * 0.11 * exp(-r * r * 1.6) + uSecondary * 0.035;
+    float r = length((p - uSource) * vec2(1.0, 0.8));
+    vec3 base = uBackground + (uDominant * 0.11 * exp(-r * r * 1.6) + uSecondary * 0.035) * presence;
     vec3 color = base + light * (1.0 - base);
     fragColor = vec4(color + (noise(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
 }

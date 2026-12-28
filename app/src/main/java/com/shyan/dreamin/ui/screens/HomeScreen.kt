@@ -102,6 +102,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
+import com.shyan.dreamin.ui.components.AppLight
+import com.shyan.dreamin.ui.components.LightPlace
+import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.ui.components.SyncedLyricsView
@@ -126,6 +129,7 @@ fun HomeScreen(
     dominantColor: Color = LocalDreaminColors.current.meshDominant,
     secondaryColor: Color = LocalDreaminColors.current.meshSecondary,
     accentColor: Color = LocalDreaminColors.current.meshAccent,
+    light: AppLight? = null,
     isSearchActive: Boolean,
     searchQuery: String,
     searchResults: List<Song>,
@@ -230,7 +234,10 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 🌌 Song-Driven Ambient Liquid Mesh Background — updates with every track change
+        if (light != null) {
+            HomeLight(light, dominantColor, bottomPadding)
+        } else {
+        // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
         FluidMeshGradientBackground(
             dominantColor = dominantColor,
             secondaryColor = secondaryColor,
@@ -257,6 +264,7 @@ fun HomeScreen(
             midPurple = secondaryColor,
             deepIndigo = LocalDreaminColors.current.primaryDeep
         )
+        }
 
         Column(
             modifier = Modifier
@@ -2018,6 +2026,26 @@ fun HomeFeedOnlyContent(
         item(key = "home_bottom_spacer", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
     }
 }
+
+/**
+ * The app's light on Home: it rises from the mini player, because that is the song playing, and fades
+ * out behind the cards. A faint, still glow keeps the header from being plain black.
+ */
+@Composable
+private fun HomeLight(light: AppLight, glowColor: Color, bottomPadding: androidx.compose.ui.unit.Dp) {
+    val glow by animateColorAsState(glowColor, DreaminMotion.ambient(), label = "home_header_glow")
+    LightView(light, LightPlace.Home, riseFrom = bottomPadding - MINI_PLAYER_HALF)
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(HEADER_GLOW_HEIGHT)
+            .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.copy(alpha = HEADER_GLOW), Color.Transparent))) }
+    )
+}
+
+private val MINI_PLAYER_HALF = 40.dp
+private val HEADER_GLOW_HEIGHT = 240.dp
+private const val HEADER_GLOW = 0.14f
 
 @Composable
 fun HomeHeader(
