@@ -72,7 +72,8 @@ class NewScreens {
         activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
         ins.runOnMainSync { vm.saveUserName("Shyan") }
-        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        for (i in 0 until 150) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000)
+            if (i % 30 == 29) MusicPlayerViewModel::class.java.declaredMethods.first { it.name == "loadChart" }.apply { isAccessible = true }.invoke(vm, true) }
         log("songs ${songs.size}: ${songs.joinToString { it.title }.take(700)}")
     }
     private fun play(k: Int) { ins.runOnMainSync { vm.playSongFromList(songs[k], songs) }; Thread.sleep(9000); log("playing ${vm.uiState.value.playbackState::class.simpleName} ${vm.uiState.value.currentSong?.title}") }
