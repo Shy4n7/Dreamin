@@ -88,6 +88,34 @@ class BarSpeed {
         activity.finish()
     }
 
+    /** The app away from the screen for a while with a song playing, and what the light does afterwards. */
+    @org.junit.Test
+    fun comeback() {
+        fun native() = android.os.Debug.getNativeHeapAllocatedSize() / 1_000_000
+        fun java() = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) / 1_000_000 }
+        val activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 40) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[2], songs) }; Thread.sleep(12_000)
+        val w = activity.window.decorView.width; val h = activity.window.decorView.height
+        repeat(3) { val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .35f, d); for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.35f + .02f * i), d); Thread.sleep(16) }; touch(MotionEvent.ACTION_UP, w * .5f, h * .75f, d); Thread.sleep(2500) }
+        Thread.sleep(3000); measure(activity, "Home with header, playing", 6)
+        fun leave() { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(3000) }
+        fun back() { ins.targetContext.startActivity(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); Thread.sleep(3000) }
+        leave()
+        for (i in 0..6) { Log.i("GLASS", "$name away ${i * 12} s, ${vm.uiState.value.playbackState::class.simpleName}: native ${native()} MB, java ${java()} MB, light frames ${LightCount.drawn.get(0)}"); Thread.sleep(12_000) }
+        back(); measure(activity, "back, playing", 6)
+        ins.runOnMainSync { vm.togglePlayPause() }; Thread.sleep(3000); leave(); Thread.sleep(8000); back(); measure(activity, "back, paused", 6)
+        ins.runOnMainSync { LightCount.still = true }; Thread.sleep(3000); measure(activity, "paused, light still", 6)
+        ins.runOnMainSync { LightCount.still = false }; Thread.sleep(3000); measure(activity, "paused, light moving", 6)
+        repeat(3) { val n = android.os.Debug.getNativeHeapAllocatedSize(); val lines = java.io.File("/proc/self/maps").useLines { it.count() }; val k = TestReadout.mapKindsBefore(); Log.i("GLASS", "old readout took ${(android.os.Debug.getNativeHeapAllocatedSize() - n) / 1000} KB native for $lines lines: $k") }
+        repeat(3) { val n = android.os.Debug.getNativeHeapAllocatedSize(); val k = TestReadout.mapKinds(); Log.i("GLASS", "new readout took ${(android.os.Debug.getNativeHeapAllocatedSize() - n) / 1000} KB native: $k") }
+        Runtime.getRuntime().gc(); Thread.sleep(4000); Log.i("GLASS", "after a clean-up native ${native()} MB, java ${java()} MB")
+        activity.finish()
+    }
+
     private fun shot(name: String) {
         val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
         b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)

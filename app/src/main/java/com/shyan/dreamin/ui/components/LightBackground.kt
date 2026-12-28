@@ -231,7 +231,7 @@ fun rememberAppLight(
     )
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
     val isSeen = place != null && !(place == LightPlace.Home && light.isHomeCovered)
-    light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen) PAUSED_SPEED else 0f)
+    light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen && !com.shyan.dreamin.LightCount.still) PAUSED_SPEED else 0f)
     light.isSlow = !isMoving
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }

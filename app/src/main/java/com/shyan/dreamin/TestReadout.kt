@@ -163,7 +163,15 @@ object TestReadout {
     @Volatile private var memoryLine = "Memory: measuring"
     private var ticks = 0
 
-    private fun mapKinds(): String = File("/proc/self/maps").useLines { lines ->
+    /** Reads the list without a pattern for every line: each pattern takes a few KB of native memory until the next clean-up. */
+    internal fun mapKinds(): String = File("/proc/self/maps").useLines { lines ->
+        lines.groupingBy { line ->
+            val slash = line.indexOfFirst { it == '/' || it == '[' }
+            if (slash < 0) "unnamed" else buildString { for (i in slash until line.length) if (!line[i].isDigit()) append(line[i]) else if (last() != '#') append('#') }.takeLast(28)
+        }.eachCount()
+    }.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key} ${it.value}" }
+
+    internal fun mapKindsBefore(): String = File("/proc/self/maps").useLines { lines ->
         lines.groupingBy { it.split(Regex("\\s+"), 6).getOrElse(5) { "" }.ifBlank { "unnamed" }.replace(Regex("[0-9]+"), "#").takeLast(28) }.eachCount()
     }.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key} ${it.value}" }
 
@@ -186,6 +194,42 @@ object TestReadout {
         val power = activity.getSystemService(android.os.PowerManager::class.java)
         "Screen modes: ${display.supportedModes.joinToString { "%.0f".format(Locale.US, it.refreshRate) }}, now %.0f, asked ${activity.window.attributes.preferredDisplayModeId}, battery saver ${if (power.isPowerSaveMode) "ON" else "off"}, heat ${if (Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else -1}".format(Locale.US, display.mode.refreshRate)
     }.getOrElse { "Screen: ${it.message}" }
+
+    private val battery = java.util.Collections.synchronizedList(ArrayList<String>())
+
+    /** Lets the paused light move and stand still in turns, and writes down what each costs. */
+    private fun batteryCheck(activity: Activity, button: TextView) {
+        if (LightCount.still || button.tag == true) return
+        button.tag = true
+        val manager = activity.getSystemService(android.os.BatteryManager::class.java)
+        val music = activity.getSystemService(android.media.AudioManager::class.java)
+        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        battery.add("${time(System.currentTimeMillis())} on $place, plugged in: ${manager.isCharging}")
+        val rounds = listOf(true, false, true, false)
+        fun round(i: Int) {
+            if (activity.isDestroyed || i == rounds.size) {
+                LightCount.still = false; button.tag = false; button.text = "TEST: battery check done"
+                activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                return
+            }
+            LightCount.still = !rounds[i]
+            button.text = "Checking ${i + 1} of ${rounds.size}, please don't touch"
+            main.postDelayed({
+                val cpu = android.os.Process.getElapsedCpuTime(); val drawn = LightCount.drawn.get(0) + LightCount.drawn.get(1); val from = android.os.SystemClock.uptimeMillis()
+                val amps = ArrayList<Long>(); val given = ArrayList<Float>()
+                fun sample() {
+                    amps.add(manager.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)); given.add(activity.window.decorView.display?.refreshRate ?: 0f)
+                    val s = (android.os.SystemClock.uptimeMillis() - from) / 1000.0
+                    if (s < 15) main.postDelayed({ sample() }, 500) else {
+                        battery.add("  light ${if (rounds[i]) "moving" else "still "}: battery %.0f (raw), processor %.1f%%, light %.1f/s, screen %.0f Hz, music ${if (music.isMusicActive) "on" else "off"}, touched ${(android.os.SystemClock.uptimeMillis() - touchedAt) / 1000} s ago".format(Locale.US, amps.average(), (android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / s, (LightCount.drawn.get(0) + LightCount.drawn.get(1) - drawn) / s, given.average()))
+                        round(i + 1)
+                    }
+                }
+                sample()
+            }, 5000)
+        }
+        round(0)
+    }
 
     fun attach(activity: Activity) {
         if (android.provider.Settings.Global.getInt(activity.contentResolver, "dreamin_quiet", 0) == 1) return
@@ -229,7 +273,7 @@ object TestReadout {
                     total = ArrayList(); ui = ArrayList(); gpu = ArrayList(); light = ArrayList(); late = 0
                 }
                 val hz = activity.window.decorView.display?.refreshRate?.toInt() ?: 0
-                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TOP LIGHT TEST 3 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
+                numbers = (if (probing.isEmpty()) "" else "$probing\n") + "TOP LIGHT TEST 4 | ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $hz Hz\n" +
                     "App: ${t.size / every} fps, ${if (t.isEmpty()) 0 else lateNow * 100 / t.size}% late, frame ${p(t, .5)}/${p(t, .95)} ms, code ${p(u, .5)}/${p(u, .95)}, graphics ${p(g, .5)}/${p(g, .95)}\n" +
                     "Light: ${if (lightOn) "on" else "off"} on $place, ${l.size / every} fps, ${p(l, .5)}/${p(l, .95)} ms, $gpuName $lightError\n" +
                     "$memoryLine\n${screen(activity)}\n" +
@@ -246,11 +290,13 @@ object TestReadout {
         }
         text.setOnClickListener {
             val saved = runCatching { File(activity.filesDir, CRASH_FILE).readText() }.getOrDefault("none")
-            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Speed every 3 s\n${synchronized(speed) { speed.joinToString("\n") }}\n\n== Memory\n${synchronized(history) { history.joinToString("\n") }}\n\n== Memory last time\n$before\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
+            val all = "$numbers\n\n== Screen\n${allModes(activity)}\n${probe.toList().joinToString("\n")}\n\n== Battery check\n${battery.toList().joinToString("\n")}\n\n== Speed every 3 s\n${synchronized(speed) { speed.joinToString("\n") }}\n\n== Memory\n${synchronized(history) { history.joinToString("\n") }}\n\n== Memory last time\n$before\n\n== Exits\n${exits(activity, true)}\n\n== Saved crash\n$saved"
             activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dreamin test", all))
             Toast.makeText(activity, "Copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
         }
-        val row = android.widget.LinearLayout(activity).apply { addView(text) }
+        val check = pill("TEST: battery check")
+        check.setOnClickListener { batteryCheck(activity, check) }
+        val row = android.widget.LinearLayout(activity).apply { addView(check); addView(text, android.widget.LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 16 }) }
         val params = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         params.topMargin = (212 * activity.resources.displayMetrics.density).toInt()
         activity.addContentView(row, params)
