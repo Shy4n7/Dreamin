@@ -49,3 +49,15 @@ MISSING Close
     t =    24.80s     Launch com.apple.mobilesafari
     t =    26.60s         Wait for accessibility to load
     t =    86.80s             Capturing diagnostic spindump
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:39: error: -[Tests.WebAppTests testWebApp] : Application 'com.apple.mobilesafari' has not loaded accessibility
+    t =   187.03s Tear Down
+Test Case '-[Tests.WebAppTests testWebApp]' failed (188.505 seconds).
+Test Suite 'WebAppTests' failed at 2026-12-28 23:22:31.305.
+	 Executed 1 test, with 1 failure (0 unexpected) in 188.505 (188.562) seconds
+Test Suite 'Tests.xctest' failed at 2026-12-28 23:22:31.320.
+	 Executed 1 test, with 1 failure (0 unexpected) in 188.505 (188.579) seconds
+Test Suite 'All tests' failed at 2026-12-28 23:22:31.321.
+	 Executed 1 test, with 1 failure (0 unexpected) in 188.505 (188.673) seconds
+2026-12-28 23:22:32.387 xcodebuild[5381:21524] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:22:32.436 xcodebuild[5381:21524] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:22:32.482 xcodebuild[5381:21524] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
