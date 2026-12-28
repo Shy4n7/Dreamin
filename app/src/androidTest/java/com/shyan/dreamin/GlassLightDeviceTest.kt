@@ -631,7 +631,7 @@ class GlassLightDeviceTest {
         go(false, false); log("offline: ${state()}")
         end("offline"); end("offline"); end("offline")
         ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(3000); log("offline previous: ${state()}")
-        ins.runOnMainSync { vm.playSongFromList(queue[7], queue) }; Thread.sleep(8000); log("offline tap on a song that isn't downloaded: ${state()} ${(vm.uiState.value.playbackState as? PlaybackState.Error)?.message}")
+        ins.runOnMainSync { vm.playSongFromList(queue[7], queue) }; Thread.sleep(1500); log("offline tap on a song that isn't downloaded: ${state()} ${(vm.uiState.value.playbackState as? PlaybackState.Error)?.message}")
         go(false, true); play(5); Thread.sleep(6_000)
         end("back on mobile data"); next("back on mobile data")
         play(0); Thread.sleep(4000)
