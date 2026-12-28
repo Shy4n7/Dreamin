@@ -1,5 +1,6 @@
 package com.shyan.dreamin.data.service
 
+import com.shyan.dreamin.data.model.creditOf
 import com.shyan.dreamin.data.model.primaryArtistOf
 import com.shyan.dreamin.util.logIgnored
 import com.shyan.dreamin.data.model.Song
@@ -28,9 +29,6 @@ object YouTubeRadioService {
     // WEB_REMIX client version sent to Innertube. Taken from yt-dlp's client table (July 2026);
     // a very old version risks YouTube returning a reduced or empty response.
     private const val CLIENT_VERSION = "1.20260707.12.00"
-
-    // Byline runs that only join artist names ("A & B", "A, B", "A and B").
-    private val ARTIST_SEPARATORS = setOf("&", ",", "and", "x", "with", "feat.", "ft.")
 
     /**
      * Fetches real-time official YouTube Music Trending Tamil Songs.
@@ -278,14 +276,14 @@ object YouTubeRadioService {
                                 continue
                             }
                             if (!foundBullet) {
-                                if (txt.isNotBlank() && txt.lowercase() !in ARTIST_SEPARATORS) artistList.add(txt)
+                                artistList.add(txt)
                             } else if (albumName.isBlank()) {
                                 albumName = txt
                             }
                         }
                     }
                     // Keep every credited artist; callers take the first one where they need a single name.
-                    val artist = artistList.distinct().joinToString(", ")
+                    val artist = creditOf(artistList)
 
                     // Extract authentic high-res artwork
                     var rawThumb = ""
@@ -326,7 +324,7 @@ object YouTubeRadioService {
         }
     }
 
-    private fun extractWebRemixSongs(json: Any, out: MutableList<YouTubeRadioTrack>) {
+    internal fun extractWebRemixSongs(json: Any, out: MutableList<YouTubeRadioTrack>) {
         when (json) {
             is JSONObject -> {
                 val item = json.optJSONObject("musicResponsiveListItemRenderer")
@@ -357,7 +355,7 @@ object YouTubeRadioService {
                                 }
                             }
                         }
-                        val artist = artistList.joinToString(" ").trim()
+                        val artist = creditOf(artistList)
 
                         var rawThumb = ""
                         val thumbObj = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")

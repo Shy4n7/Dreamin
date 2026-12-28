@@ -45,7 +45,8 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0"
+        // The version of the release this code belongs to, so the app can tell when a newer one is out.
+        versionName = rootProject.file("release/VERSION").readText().trim()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         // AudD key for song recognition. "test" is AudD's shared demo key and runs out quickly;

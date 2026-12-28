@@ -25,4 +25,34 @@ class YouTubeRadioParseTest {
         assertEquals("A1, A2", tracks[0].artist)
         assertEquals("Album X", tracks[0].album)
     }
+
+    private fun column(vararg pieces: String) = JSONObject().put("musicResponsiveListItemFlexColumnRenderer",
+        JSONObject().put("text", JSONObject().put("runs", JSONArray(pieces.map(::run)))))
+
+    private fun row(title: String, vararg byline: String) = JSONObject().put("musicResponsiveListItemRenderer", JSONObject()
+        .put("playlistItemData", JSONObject().put("videoId", "aaaaaaaaaaa"))
+        .put("flexColumns", JSONArray(listOf(column(title), column(*byline)))))
+
+    @Test fun searchNamesOnlyTheArtists() {
+        val rows = JSONArray(listOf(
+            row("Two", "Dev Prakash", " & ", "Baby", " • ", "Album X", " • ", "4:01"),
+            row("Three", "A", ", ", "B", " & ", "C", " • ", "Album Y", " • ", "3:00"),
+            row("Duo", "Simon & Garfunkel", " • ", "Bookends", " • ", "3:00")
+        ))
+        val shelf = JSONObject().put("musicShelfRenderer", JSONObject().put("contents", rows))
+        val tab = JSONObject().put("tabRenderer", JSONObject().put("content", JSONObject()
+            .put("sectionListRenderer", JSONObject().put("contents", JSONArray(listOf(shelf))))))
+        val root = JSONObject().put("contents", JSONObject().put("tabbedSearchResultsRenderer", JSONObject().put("tabs", JSONArray(listOf(tab)))))
+        val songs = mutableListOf<com.shyan.dreamin.data.model.Song>()
+        YouTubeTrackResolver.parseSearchResults(root, songs, 10)
+        assertEquals(listOf("Dev Prakash, Baby", "A, B, C", "Simon & Garfunkel"), songs.map { it.artist })
+        assertEquals("Album X", songs[0].album)
+        assertEquals(241_000L, songs[0].duration)
+    }
+
+    @Test fun trendingNamesOnlyTheArtists() {
+        val out = mutableListOf<YouTubeRadioTrack>()
+        YouTubeRadioService.extractWebRemixSongs(row("Song", "A", ", ", "B", " & ", "C", " • ", "Album Y"), out)
+        assertEquals("A, B, C", out.first().artist)
+    }
 }

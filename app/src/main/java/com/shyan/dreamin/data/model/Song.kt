@@ -254,7 +254,9 @@ data class PlayerUiState(
     val spotifySyncAlerts: List<SpotifySyncAlert> = emptyList(),
     /** "youtube" while the current song streams from YouTube, otherwise null. See [currentAudioFormat] for the real source. */
     val currentSongStreamSource: String? = null,
-    val currentAudioFormat: AudioFormatInfo? = null
+    val currentAudioFormat: AudioFormatInfo? = null,
+    /** The version to update to, or null while the app is up to date. */
+    val updateVersion: String? = null
 )
 
 @Immutable
