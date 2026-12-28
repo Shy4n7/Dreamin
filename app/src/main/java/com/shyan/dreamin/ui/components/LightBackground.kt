@@ -77,9 +77,7 @@ private const val HOME_SHARE = 0.7f
 /** How far the light rises above the mini player, in screen widths, and how close to it the light is full. */
 private const val RISE_HEIGHT = 1.15f
 private const val RISE_FULL = 0.05f
-/** How bright the light on Home is compared with Now Playing, so the songs above it stay easy to read. */
-private const val HOME_LIGHT = 0.75f
-private const val HOME_LIGHT_PAUSED = 0.3f
+private const val HOME_LIGHT_PAUSED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
@@ -231,7 +229,7 @@ fun rememberAppLight(
     val homeLight = animateFloatAsState(
         targetValue = when {
             songId == null -> 0f
-            isMoving -> HOME_LIGHT
+            isMoving -> 1f
             else -> HOME_LIGHT_PAUSED
         },
         animationSpec = tween(HOME_WAKE_MS, easing = FastOutSlowInEasing),

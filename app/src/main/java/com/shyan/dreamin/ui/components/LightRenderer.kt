@@ -63,7 +63,7 @@ class LightFrame(
     /** On Home, the height where the light has faded away and the height where it is full. */
     val riseEnd: Float,
     val riseStart: Float,
-    /** On Home, how bright the light gets. */
+    /** On Home, 1 while a song plays, less on pause and 0 without a song. */
     val riseLight: Float
 )
 
