@@ -4,3 +4,53 @@ Command line invocation:
 --- xcodebuild: WARNING: Using the first of multiple matching destinations:
 { platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
 { platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+2026-12-28 23:17:00.824938+0000 Tests-Runner[7023:26693] [Default] Running tests...
+2026-12-28 23:17:00.978696+0000 Tests-Runner[7023:27415] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-28 23:17:01.021537+0000 Tests-Runner[7023:27409] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+objc[7023]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x107244310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106610398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:17:15.909.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:17:15.913.
+Test Suite 'WebAppTests' started at 2026-12-28 23:17:15.914.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.00s Start Test at 2026-12-28 23:17:15.916
+    t =     1.10s Set Up
+MARK test-started
+    t =     1.45s Open com.apple.mobilesafari
+    t =     1.45s     Activate com.apple.mobilesafari
+    t =     1.56s         Wait for com.apple.mobilesafari to idle
+    t =     6.94s Waiting 2.0s for Any (First Match) to exist
+    t =     8.01s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.01s         Checking existence of `Any (First Match)`
+    t =     8.38s         Capturing element debug description
+    t =     8.95s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =     8.95s         Checking existence of `Any (First Match)`
+    t =     9.07s         Capturing element debug description
+    t =     9.08s     Checking existence of `Any (First Match)`
+    t =     9.17s Collecting debug information to assist test failure triage
+    t =     9.17s     Requesting snapshot of accessibility hierarchy for app with pid 4576
+MISSING Continue
+    t =     9.41s Waiting 2.0s for Any (First Match) to exist
+    t =    10.48s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    10.48s         Checking existence of `Any (First Match)`
+    t =    10.57s         Capturing element debug description
+    t =    11.42s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    11.42s         Checking existence of `Any (First Match)`
+    t =    11.50s         Capturing element debug description
+    t =    11.51s     Checking existence of `Any (First Match)`
+    t =    11.56s Collecting debug information to assist test failure triage
+    t =    11.56s     Requesting snapshot of accessibility hierarchy for app with pid 4576
+MISSING Not Now
+    t =    11.64s Waiting 2.0s for Any (First Match) to exist
+    t =    12.70s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    12.70s         Checking existence of `Any (First Match)`
+    t =    12.73s Find the Any (First Match)
+    t =    12.87s Tap "xmark.circle.fill" Button
+    t =    12.87s     Wait for com.apple.mobilesafari to idle
+    t =    12.91s     Find the "xmark.circle.fill" Button
+    t =    12.94s     Check for interrupting elements affecting "xmark.circle.fill" Button
+    t =    13.07s     Synthesize event
+    t =    13.58s     Wait for com.apple.mobilesafari to idle
+    t =    13.73s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    13.73s     Launch com.apple.mobilesafari
+    t =    13.82s         Wait for accessibility to load
