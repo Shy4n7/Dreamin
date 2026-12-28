@@ -449,3 +449,14 @@ MISSING Play effects
 /Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:24: error: -[Tests.WebAppTests testWebApp] : XCTAssertTrue failed
 MARK lock-fx
     t =   146.88s Pressing lock button
+MARK wake-fx
+    t =   209.73s Pressing Home button
+MARK shot-fx
+MARK unlock-fx
+    t =   218.57s Pressing Home button
+    t =   221.36s Open com.apple.mobilesafari
+    t =   221.38s     Activate com.apple.mobilesafari
+    t =   224.32s         Wait for com.apple.mobilesafari to idle
+MARK unlocked-fx
+MARK away-fx
+    t =   228.98s Pressing Home button

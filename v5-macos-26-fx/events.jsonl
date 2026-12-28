@@ -8,3 +8,8 @@
 {"src": "test", "w": 1798501074571, "ev": "install-FAILED"}
 {"src": "test", "w": 1798501078172, "ev": "shot-app"}
 {"src": "test", "w": 1798501103707, "ev": "lock-fx"}
+{"src": "test", "w": 1798501166117, "ev": "wake-fx"}
+{"src": "test", "w": 1798501174979, "ev": "shot-fx"}
+{"src": "test", "w": 1798501180760, "ev": "unlock-fx"}
+{"src": "test", "w": 1798501185693, "ev": "unlocked-fx"}
+{"src": "test", "w": 1798501185810, "ev": "away-fx"}
