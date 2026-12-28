@@ -6,16 +6,27 @@ import com.shyan.dreamin.data.local.dao.DownloadDao
 import com.shyan.dreamin.data.local.entity.DownloadedSongEntity
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.service.JioSaavnStreams
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The link answered, but not with a song: the file isn't there, or it isn't audio. */
 class UnusableFileException(message: String) : java.io.IOException(message)
@@ -28,7 +39,16 @@ class DownloadRepository(
         /** Anything smaller than this is not a usable song file. */
         const val MIN_AUDIO_BYTES = 100_000L
         val songLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+        const val INDEX_WAIT_MS = 2_000L
+        const val DETAILS_AT_ONCE = 20
+
+        /** One index for the whole app, kept up to date from the database. */
+        val sharedIndex = MutableStateFlow<DownloadIndex?>(null)
+        val isIndexing = AtomicBoolean(false)
+        val indexScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
+
+    private val versions = DownloadVersions(context)
 
     private val downloadsDir: File
         get() {
@@ -44,9 +64,58 @@ class DownloadRepository(
             return dir
         }
 
-    fun observeAllDownloads(): Flow<List<Song>> {
-        return downloadDao.getAllDownloads().map { list ->
-            list.map { it.toSong() }
+    /** The songs whose file is on the phone. An entry that lost its file is removed. */
+    fun observeAllDownloads(): Flow<List<Song>> = downloadDao.getAllDownloads().map { list ->
+        val (present, lost) = list.partition { File(it.localFilePath).length() > 0L }
+        lost.forEach { downloadDao.deleteDownload(it.songId) }
+        present.map { it.toSong() }
+    }.flowOn(Dispatchers.IO)
+
+    /** What is downloaded, also for songs that carry another id. */
+    val index: StateFlow<DownloadIndex?>
+        get() {
+            startIndex()
+            return sharedIndex
+        }
+
+    private fun startIndex() {
+        if (!isIndexing.compareAndSet(false, true)) return
+        indexScope.launch {
+            combine(observeAllDownloads(), versions.changes) { songs, _ ->
+                DownloadIndex(songs.map(versions::complete), songs.filterNot(versions::knows).mapTo(HashSet()) { it.id })
+            }.collect { sharedIndex.value = it }
+        }
+    }
+
+    private fun unescape(text: String): String =
+        android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+
+    private suspend fun downloadedId(song: Song): String? =
+        withTimeoutOrNull(INDEX_WAIT_MS) { index.filterNotNull().first() }?.idFor(song)
+
+    /**
+     * Downloads used to be saved without their language and with a shortened title ("(Remix)" cut off).
+     * Looks both up once, so these can be recognised under another id without mixing up versions.
+     */
+    suspend fun learnMissingVersions() = withContext(Dispatchers.IO) {
+        val missing = observeAllDownloads().first().filterNot(versions::knows)
+        for (songs in missing.chunked(DETAILS_AT_ONCE)) {
+            try {
+                val ids = songs.joinToString(",") { it.id }
+                val request = okhttp3.Request.Builder()
+                    .url("https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0&_format=json&ctx=android&pids=$ids")
+                    .build()
+                val reply = com.shyan.dreamin.data.network.NetworkService.httpClient.newCall(request).execute()
+                    .use { it.body?.string().orEmpty().trim() }
+                if (!reply.startsWith("{")) continue
+                val details = org.json.JSONObject(reply)
+                for (song in songs) {
+                    val found = details.optJSONObject(song.id) ?: continue
+                    versions.save(song.id, unescape(found.optString("song")).ifBlank { song.title }, found.optString("language"))
+                }
+            } catch (e: java.io.IOException) {
+                return@withContext // Offline. The next start tries again.
+            } catch (e: org.json.JSONException) { e.logIgnored("DownloadRepository") }
         }
     }
 
@@ -64,15 +133,20 @@ class DownloadRepository(
     suspend fun getLocalFilePath(songId: String): String? = withContext(Dispatchers.IO) {
         val entity = downloadDao.getDownload(songId) ?: return@withContext null
         val file = File(entity.localFilePath)
-        if (file.exists() && file.length() > 0L) entity.localFilePath else null
+        if (file.length() > 0L) return@withContext entity.localFilePath
+        downloadDao.deleteDownload(songId)
+        null
     }
 
     /**
-     * Checks if song is available offline, either through permanent downloads or smart prefetch cache.
+     * The file of [song] on the phone, from a download (also one saved under another id) or the smart
+     * prefetch cache.
      */
-    suspend fun getPrefetchedOrDownloadedPath(songId: String): String? = withContext(Dispatchers.IO) {
+    suspend fun getPrefetchedOrDownloadedPath(song: Song): String? = withContext(Dispatchers.IO) {
+        val songId = song.id.trim()
         // 1. Permanent Download
         getLocalFilePath(songId)?.let { return@withContext it }
+        downloadedId(song)?.takeIf { it != songId }?.let { getLocalFilePath(it) }?.let { return@withContext it }
 
         // 2. Smart Prefetch Cache (minimum 100KB to ensure valid audio header)
         for (ext in listOf("m4a", "opus")) {
@@ -114,8 +188,10 @@ class DownloadRepository(
     suspend fun downloadSong(
         song: Song,
         streamUrl: String,
+        original: Song = song,
         onProgress: (Float) -> Unit = {}
     ): Result<DownloadedSongEntity> = withContext(Dispatchers.IO) {
+        versions.save(song.id, original.title, original.language)
         // One download per song at a time. A second request for the same song (Download all on a
         // playlist that lists it twice, or a double tap) waits and then reuses the finished file.
         val lock = songLocks.computeIfAbsent(song.id) { Mutex() }

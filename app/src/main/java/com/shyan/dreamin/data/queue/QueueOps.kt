@@ -72,6 +72,18 @@ object QueueOps {
         return 0
     }
 
+    /** The next [count] songs in the order they will play. */
+    fun upcoming(items: List<Song>, currentIndex: Int, repeatMode: TrackRepeatMode, isShuffle: Boolean, count: Int): List<Song> {
+        val songs = mutableListOf<Song>()
+        var index = currentIndex
+        while (songs.size < count) {
+            index = upcomingIndex(items, index, repeatMode, isShuffle) ?: break
+            if (index == currentIndex) break
+            songs += items[index]
+        }
+        return songs
+    }
+
     fun removeById(items: List<Song>, currentIndex: Int, songId: String): QueuePosition {
         val removedBefore = items.take(currentIndex.coerceAtLeast(0)).count { it.id == songId }
         val remaining = items.filter { it.id != songId }
