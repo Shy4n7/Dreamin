@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.shyan.dreamin.ui.screens
 
@@ -70,13 +70,13 @@ import kotlinx.coroutines.launch
 fun RecognizeMusicScreen(
     state: PlayerUiState,
     onPlaySong: (Song) -> Unit,
-    onAddToPlaylist: ((Song, Long) -> Unit)? = null,
     onOpenNowPlaying: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalDreaminColors.current
     val haptic = rememberDreaminHaptics()
+    val menu = LocalItemMenu.current
     val scope = rememberCoroutineScope()
 
     val recognitionState by MusicRecognitionService.recognitionState.collectAsStateWithLifecycle()
@@ -395,21 +395,27 @@ fun RecognizeMusicScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         items(historyItems, key = { it.id }) { item ->
+                            val play = {
+                                showHistorySheet = false
+                                onPlaySong(item.toSong())
+                                onOpenNowPlaying()
+                            }
+                            // This sheet lies above every page, so it leaves before an option opens one.
+                            val openMenu = {
+                                showHistorySheet = false
+                                menu.openSong(item.toSong())
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        val song = Song(
-                                            id = if (item.songId.isNotBlank()) item.songId else "rec_${item.id}",
-                                            title = item.title,
-                                            artist = item.artist,
-                                            artworkUrl = item.artworkUrl,
-                                            album = item.album
-                                        )
-                                        showHistorySheet = false
-                                        onPlaySong(song)
-                                        onOpenNowPlaying()
-                                    }
+                                    .combinedClickable(
+                                        onLongClickLabel = "More options",
+                                        onLongClick = {
+                                            haptic.longPress()
+                                            openMenu()
+                                        },
+                                        onClick = play
+                                    )
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -439,26 +445,14 @@ fun RecognizeMusicScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(
-                                    onClick = {
-                                        val song = Song(
-                                            id = if (item.songId.isNotBlank()) item.songId else "rec_${item.id}",
-                                            title = item.title,
-                                            artist = item.artist,
-                                            artworkUrl = item.artworkUrl,
-                                            album = item.album
-                                        )
-                                        showHistorySheet = false
-                                        onPlaySong(song)
-                                        onOpenNowPlaying()
-                                    }
-                                ) {
+                                IconButton(onClick = play) {
                                     Icon(
                                         imageVector = Icons.Filled.PlayArrow,
                                         contentDescription = "Play",
                                         tint = colors.primary
                                     )
                                 }
+                                MoreOptionsButton(onClick = openMenu)
                             }
                         }
                     }
@@ -467,6 +461,14 @@ fun RecognizeMusicScreen(
         }
     }
 }
+
+private fun RecognizedSongEntity.toSong() = Song(
+    id = songId.ifBlank { "rec_$id" },
+    title = title,
+    artist = artist,
+    artworkUrl = artworkUrl,
+    album = album
+)
 
 /**
  * 🎵 Match result presentation card for recognized song.
@@ -480,6 +482,7 @@ private fun RecognizedMatchCard(
     onRecognizeAgain: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
 
     Column(
         modifier = Modifier
@@ -556,6 +559,17 @@ private fun RecognizedMatchCard(
             ) {
                 Text("Scan again", color = Color.White)
             }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.weight(1f).height(44.dp)) {
+                Icon(SongMenuActions.addToPlaylist {}.icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add to playlist", color = colors.primary, fontWeight = FontWeight.Bold)
+            }
+            MoreOptionsButton(onClick = { menu.openSong(song) }, size = 44.dp)
         }
     }
 }

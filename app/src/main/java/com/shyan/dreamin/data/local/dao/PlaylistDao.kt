@@ -76,6 +76,13 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun getSongs(playlistId: Long): List<PlaylistSongEntity>
 
+    @Query("SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = :songId")
+    suspend fun playlistsContaining(songId: String): List<Long>
+
+    /** The playlist that got a song last comes first. Playlists without songs are left out. */
+    @Query("SELECT playlistId FROM playlist_songs GROUP BY playlistId ORDER BY MAX(id) DESC")
+    suspend fun playlistsByLastAddition(): List<Long>
+
     @Query("UPDATE playlist_songs SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateSongArtwork(songId: String, artworkUrl: String)
 

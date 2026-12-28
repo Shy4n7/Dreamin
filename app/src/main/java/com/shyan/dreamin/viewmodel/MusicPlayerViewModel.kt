@@ -156,7 +156,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         playSong(song, fromPlaylist = playlistActive, preserveQueue = true, queueIndex = snapshot.currentIndex)
     }
 
-    private fun isFavorite(favorites: List<Song>, song: Song?): Boolean {
+    fun isFavorite(favorites: List<Song>, song: Song?): Boolean {
         if (song == null) return false
         return favorites.any { f ->
             f.id == song.id || (f.title.isNotBlank() && f.title.equals(song.title, ignoreCase = true) && f.artist.equals(song.artist, ignoreCase = true))
@@ -1009,27 +1009,83 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun addSongToPlaylist(playlistId: Long, song: Song) {
+    fun addSongToPlaylist(playlistId: Long, song: Song) = addToPlaylist(playlistId, SongSource.One(song))
+
+    fun createPlaylistWithSong(name: String, coverUri: android.net.Uri?, song: Song) =
+        createPlaylistWith(name, coverUri, SongSource.One(song))
+
+    // One menu serves every row and card in the app. Its options work on a song, an album or a playlist alike.
+
+    suspend fun playlistPicks(songId: String?): com.shyan.dreamin.data.local.PlaylistPicks = playlistRepo.playlistPicks(songId)
+
+    fun addToPlaylist(playlistId: Long, source: SongSource) {
         viewModelScope.launch {
             val name = _uiState.value.playlists.firstOrNull { it.id == playlistId }?.name ?: "playlist"
-            val existing = playlistRepo.getSongs(playlistId)
-            if (existing.any { it.id == song.id }) {
-                notify("Already in $name")
-                return@launch
-            }
-            playlistRepo.addSong(playlistId, song, playlistRepo.nextPosition(playlistId))
-            notify("Added to $name")
+            val songs = songsOrNotify(source)?.distinctBy { it.id } ?: return@launch
+            val added = playlistRepo.addMissingSongs(playlistId, songs)
+            notify(addedToPlaylistText(name, songs.size, added))
         }
     }
 
-    fun createPlaylistWithSong(name: String, coverUri: android.net.Uri?, song: Song) {
-        if (name.isBlank()) return
+    fun createPlaylistWith(name: String, coverUri: android.net.Uri?, source: SongSource) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
         viewModelScope.launch {
+            val songs = songsOrNotify(source) ?: return@launch
             val savedCover = if (coverUri != null) saveImageToInternalStorage(coverUri) else null
-            val playlistId = playlistRepo.createPlaylist(name.trim(), coverUrl = savedCover)
-            playlistRepo.addSong(playlistId, song, 0)
-            notify("Added to ${name.trim()}")
+            val playlistId = playlistRepo.createPlaylist(cleanName, coverUrl = savedCover)
+            val added = playlistRepo.addMissingSongs(playlistId, songs)
+            notify(addedToPlaylistText(cleanName, added, added))
         }
+    }
+
+    /** [onStarted] runs once the songs are known, so the player never opens for an album that failed to load. */
+    fun play(source: SongSource, shuffle: Boolean, onStarted: () -> Unit) {
+        viewModelScope.launch {
+            val songs = songsOrNotify(source)?.let { if (shuffle) it.shuffled() else it } ?: return@launch
+            playWithQueue(songs.first(), songs, playlistActive = source is SongSource.OfPlaylist)
+            onStarted()
+        }
+    }
+
+    fun addToQueue(source: SongSource) {
+        if (source is SongSource.One) return addToQueue(source.song)
+        viewModelScope.launch {
+            val currentId = PlaybackQueueStore.state.value.currentSong?.id
+            val songs = songsOrNotify(source)?.distinctBy { it.id }?.filter { it.id != currentId } ?: return@launch
+            queueSongs(songs)
+            notify(if (songs.isEmpty()) "Already playing" else "Added ${songsLabel(songs.size)} to queue")
+        }
+    }
+
+    fun download(source: SongSource) {
+        viewModelScope.launch {
+            val saved = _uiState.value.downloadedSongs.mapTo(HashSet()) { it.id }
+            val songs = songsOrNotify(source)?.distinctBy { it.id }?.filterNot { it.id in saved } ?: return@launch
+            when {
+                songs.isEmpty() -> notify("Already downloaded")
+                source is SongSource.One -> notify("Downloading ${source.song.displayTitle}")
+                else -> notify("Downloading ${songsLabel(songs.size)}")
+            }
+            songs.forEach(::downloadSong)
+        }
+    }
+
+    /** The songs of [source], or null after telling the person why there are none. */
+    private suspend fun songsOrNotify(source: SongSource): List<Song>? {
+        val songs = when (source) {
+            is SongSource.One -> listOf(source.song)
+            is SongSource.Many -> source.songs
+            is SongSource.OfPlaylist -> playlistRepo.getSongs(source.playlistId)
+            is SongSource.OfAlbum -> _uiState.value.selectedAlbum
+                ?.takeIf { it.id == source.album.id && it.songs.isNotEmpty() }?.songs
+                ?: withContext(Dispatchers.IO) { fetchAlbumOrNull(source.album) }?.songs
+                ?: emptyList()
+        }
+        if (songs.isEmpty()) {
+            notify(if (source is SongSource.OfAlbum) "Couldn't load this album. Try again." else "There are no songs in here yet")
+        }
+        return songs.takeIf { it.isNotEmpty() }
     }
 
     fun removeSongFromPlaylist(playlistId: Long, songId: String) {
@@ -1806,9 +1862,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val result = streamResolver.withPlayableFile(song) { url -> downloadRepo.downloadSong(cleanSong, url) }
                 if (result.isFailure) {
                     android.util.Log.e("MusicVM", "Download failed for ${song.title}")
+                    notify("Couldn't download ${song.displayTitle}")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("MusicVM", "Download failed: ${e.message}")
+                notify("Couldn't download ${song.displayTitle}")
             } finally {
                 _uiState.update { it.copy(downloadingSongIds = it.downloadingSongIds - song.id) }
             }
@@ -1882,79 +1942,84 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
         albumJob?.cancel()
         albumJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbumDetails&_format=json&_marker=0&api_version=4&ctx=web6dot0&albumid=${album.id}"
-                val req = okhttp3.Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                    .header("Accept", "application/json, text/plain, */*")
-                    .build()
-                val resp = NetworkService.httpClient.newCall(req).execute()
-                val text = resp.body?.string().orEmpty().trim()
-                if (!text.startsWith("{")) {
-                    _uiState.update { it.copy(selectedAlbum = it.selectedAlbum?.copy(isLoading = false)) }
-                    return@launch
-                }
-                val root = org.json.JSONObject(text)
-                val songList = root.optJSONArray("list") ?: org.json.JSONArray()
-                val songs = mutableListOf<Song>()
-                val albumTitle = catalog.unescapeHtml(root.optString("title").ifBlank { album.title })
-                val albumYear = root.optString("year").ifBlank { album.year }
-                val albumImage = catalog.cleanArtworkUrl(root.optString("image").ifBlank { album.artworkUrl })
-
-                for (i in 0 until songList.length()) {
-                    val it = songList.getJSONObject(i)
-                    val rawTitle = catalog.unescapeHtml(it.optString("title"))
-                    if (rawTitle.isBlank()) continue
-
-                    val more = it.optJSONObject("more_info") ?: org.json.JSONObject()
-                    val durationSec = more.optString("duration").toLongOrNull() ?: 0L
-                    val image = catalog.cleanArtworkUrl(it.optString("image").ifBlank { albumImage })
-                    val playCount = it.optString("play_count").toLongOrNull()
-                        ?: (more.optString("play_count").toLongOrNull() ?: 0L)
-
-                    val artistMap = more.optJSONObject("artistMap")
-                    val primaryArr = artistMap?.optJSONArray("primary_artists")
-                    var artist = if (primaryArr != null && primaryArr.length() > 0) {
-                        (0 until primaryArr.length()).joinToString(", ") { idx -> catalog.unescapeHtml(primaryArr.getJSONObject(idx).optString("name")) }
-                    } else catalog.unescapeHtml(more.optString("singers").ifBlank { it.optString("subtitle") })
-
-                    if (artist.isBlank()) {
-                        val music = catalog.unescapeHtml(more.optString("music"))
-                        artist = if (music.isNotBlank()) music else album.artist.ifBlank { "Original Soundtrack" }
-                    }
-
-                    val itemLanguage = it.optString("language").ifBlank { more.optString("language") }.lowercase().trim()
-
-                    val songItem = Song(
-                        id = it.optString("id"),
-                        title = rawTitle,
-                        artist = artist,
-                        artworkUrl = image,
-                        duration = durationSec * 1000L,
-                        playCount = playCount,
-                        language = itemLanguage,
-                        album = albumTitle
-                    )
-                    songs.add(songItem)
-                }
-
-                _uiState.update {
-                    it.copy(
-                        selectedAlbum = it.selectedAlbum?.copy(
-                            title = albumTitle,
-                            year = albumYear,
-                            artworkUrl = albumImage,
-                            songCount = songs.size,
-                            songs = songs,
-                            isLoading = false
-                        )
-                    )
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("MusicVM", "Failed to load album details: ${e.message}")
-                _uiState.update { it.copy(selectedAlbum = it.selectedAlbum?.copy(isLoading = false)) }
+            val loaded = fetchAlbumOrNull(album)
+            _uiState.update {
+                // Another album may have been opened while this one was loading.
+                if (it.selectedAlbum?.id != album.id) it
+                else it.copy(selectedAlbum = loaded ?: it.selectedAlbum.copy(isLoading = false))
             }
+        }
+    }
+
+    /** Loads an album with its songs, or null when that didn't work. Call it on a background thread. */
+    private fun fetchAlbumOrNull(album: AlbumItem): AlbumDetail? {
+        try {
+            val url = "https://www.jiosaavn.com/api.php?__call=content.getAlbumDetails&_format=json&_marker=0&api_version=4&ctx=web6dot0&albumid=${album.id}"
+            val req = okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                .header("Accept", "application/json, text/plain, */*")
+                .build()
+            val resp = NetworkService.httpClient.newCall(req).execute()
+            val text = resp.body?.string().orEmpty().trim()
+            if (!text.startsWith("{")) return null
+            val root = org.json.JSONObject(text)
+            val songList = root.optJSONArray("list") ?: org.json.JSONArray()
+            val songs = mutableListOf<Song>()
+            val albumTitle = catalog.unescapeHtml(root.optString("title").ifBlank { album.title })
+            val albumYear = root.optString("year").ifBlank { album.year }
+            val albumImage = catalog.cleanArtworkUrl(root.optString("image").ifBlank { album.artworkUrl })
+
+            for (i in 0 until songList.length()) {
+                val it = songList.getJSONObject(i)
+                val rawTitle = catalog.unescapeHtml(it.optString("title"))
+                if (rawTitle.isBlank()) continue
+
+                val more = it.optJSONObject("more_info") ?: org.json.JSONObject()
+                val durationSec = more.optString("duration").toLongOrNull() ?: 0L
+                val image = catalog.cleanArtworkUrl(it.optString("image").ifBlank { albumImage })
+                val playCount = it.optString("play_count").toLongOrNull()
+                    ?: (more.optString("play_count").toLongOrNull() ?: 0L)
+
+                val artistMap = more.optJSONObject("artistMap")
+                val primaryArr = artistMap?.optJSONArray("primary_artists")
+                var artist = if (primaryArr != null && primaryArr.length() > 0) {
+                    (0 until primaryArr.length()).joinToString(", ") { idx -> catalog.unescapeHtml(primaryArr.getJSONObject(idx).optString("name")) }
+                } else catalog.unescapeHtml(more.optString("singers").ifBlank { it.optString("subtitle") })
+
+                if (artist.isBlank()) {
+                    val music = catalog.unescapeHtml(more.optString("music"))
+                    artist = if (music.isNotBlank()) music else album.artist.ifBlank { "Original Soundtrack" }
+                }
+
+                val itemLanguage = it.optString("language").ifBlank { more.optString("language") }.lowercase().trim()
+
+                val songItem = Song(
+                    id = it.optString("id"),
+                    title = rawTitle,
+                    artist = artist,
+                    artworkUrl = image,
+                    duration = durationSec * 1000L,
+                    playCount = playCount,
+                    language = itemLanguage,
+                    album = albumTitle
+                )
+                songs.add(songItem)
+            }
+
+            return AlbumDetail(
+                id = album.id,
+                title = albumTitle,
+                artist = album.artist,
+                artworkUrl = albumImage,
+                year = albumYear,
+                songCount = songs.size,
+                language = album.language,
+                songs = songs
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("MusicVM", "Failed to load album details: ${e.message}")
+            return null
         }
     }
 
@@ -1990,17 +2055,29 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
-            val searchResults = catalog.searchAlbumsOnDevice(targetName, limit = 4)
+        // Finding the album takes a moment, so its page opens right away and fills in.
+        val placeholder = AlbumDetail(id = "", title = targetName, artworkUrl = song.artworkUrl, isLoading = true)
+        _uiState.update { it.copy(selectedAlbum = placeholder) }
+        albumJob?.cancel()
+        albumJob = viewModelScope.launch {
+            // Songs in playlists, favourites and downloads are saved without their album. The song's own
+            // title is not an album name, so ask the catalog which album the song is on.
+            val albumName = if (movieFromAlbum.isNotBlank() || song.album.isNotBlank() || movieFromTitle.isNotBlank()) targetName
+                else catalog.searchOnDevice("${song.displayTitle} ${song.artist}", limit = 5)
+                    .firstOrNull { it.album.isNotBlank() && (it.id == song.id || it.displayTitle.equals(song.displayTitle, ignoreCase = true)) }
+                    ?.album
+                    ?.let { it.substringAfter("(From \"", "").substringBefore("\")").trim().ifBlank { it } }
+            val searchResults = if (albumName == null) emptyList() else catalog.searchAlbumsOnDevice(albumName, limit = 4)
             val bestMatch = searchResults.firstOrNull {
-                it.title.contains(targetName, ignoreCase = true) ||
-                targetName.contains(it.title, ignoreCase = true)
+                it.title.contains(albumName.orEmpty(), ignoreCase = true) ||
+                albumName.orEmpty().contains(it.title, ignoreCase = true)
             } ?: searchResults.firstOrNull()
 
             if (bestMatch != null) {
-                withContext(Dispatchers.Main) {
-                    openAlbum(bestMatch)
-                }
+                openAlbum(bestMatch)
+            } else {
+                _uiState.update { if (it.selectedAlbum == placeholder) it.copy(selectedAlbum = null) else it }
+                notify("Couldn't find the album for ${song.displayTitle}")
             }
         }
     }
@@ -2095,21 +2172,21 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         notify("Added to queue")
-        updateQueueState { state ->
-            if (song.id == state.currentSong?.id) return@updateQueueState state
-            val position = QueueOps.addToQueue(
-                state.queue,
-                state.resolvedCurrentIndex(),
-                state.currentSong,
-                song,
-                state.userQueuedSongIds
-            )
-            state.copy(
-                queue = position.items,
-                currentQueueIndex = position.currentIndex,
-                userQueuedSongIds = state.userQueuedSongIds.filter { it != song.id } + song.id
-            )
-        }
+        queueSongs(listOf(song))
+    }
+
+    private fun queueSongs(songs: List<Song>) {
+        updateQueueState { start -> songs.fold(start) { state, song -> state.withQueued(song) } }
+    }
+
+    private fun PlayerUiState.withQueued(song: Song): PlayerUiState {
+        if (song.id == currentSong?.id) return this
+        val position = QueueOps.addToQueue(queue, resolvedCurrentIndex(), currentSong, song, userQueuedSongIds)
+        return copy(
+            queue = position.items,
+            currentQueueIndex = position.currentIndex,
+            userQueuedSongIds = userQueuedSongIds.filter { it != song.id } + song.id
+        )
     }
 
     fun playNext(song: Song) {

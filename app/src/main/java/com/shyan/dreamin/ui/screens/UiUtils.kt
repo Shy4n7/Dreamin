@@ -115,7 +115,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 
 
-val LocalPlaylists = staticCompositionLocalOf<List<com.shyan.dreamin.data.local.Playlist>> { emptyList() }
 val LocalCreatePlaylistWithSong = staticCompositionLocalOf<(String, android.net.Uri?, com.shyan.dreamin.data.model.Song) -> Unit> { { _, _, _ -> } }
 
 fun blendDominantTint(base: Color, tint: Color, alpha: Float): Color = Color(

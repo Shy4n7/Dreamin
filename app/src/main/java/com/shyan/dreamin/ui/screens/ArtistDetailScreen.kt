@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -33,6 +34,7 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.data.model.ArtistProfile
 import com.shyan.dreamin.data.model.Song
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArtistDetailScreen(
     profile: ArtistProfile,
@@ -43,6 +45,8 @@ fun ArtistDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     Box(
@@ -254,8 +258,15 @@ fun ArtistDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
-                            .clickable { onSongClick(song) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .combinedClickable(
+                                onLongClickLabel = "More options",
+                                onLongClick = {
+                                    haptic.longPress()
+                                    menu.openSong(song)
+                                },
+                                onClick = { onSongClick(song) }
+                            )
+                            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -302,6 +313,15 @@ fun ArtistDetailScreen(
                         if (isPlaying) {
                             com.shyan.dreamin.ui.components.NowPlayingIndicator()
                         }
+                        IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                contentDescription = "Add to playlist",
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        MoreOptionsButton(onClick = { menu.openSong(song) })
                     }
                 }
             }
