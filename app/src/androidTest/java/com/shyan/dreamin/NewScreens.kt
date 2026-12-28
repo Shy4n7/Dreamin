@@ -114,6 +114,17 @@ class NewScreens {
         activity.finish()
     }
 
+    /** Nothing may move when Sleep opens and closes. */
+    @org.junit.Test
+    fun jump() {
+        start(); play(1); openNowPlaying()
+        for (round in 1..6) {
+            val cover = find("Collapse now playing"); tap("Sleep timer", 700); val early = find("Close sleep"); Thread.sleep(2500); val late = find("Close sleep"); tap("Close sleep", 2500)
+            log("round $round: now playing ${cover?.top}, sleep ${early?.top} then ${late?.top}, now playing again ${find("Collapse now playing")?.top}")
+        }
+        activity.finish()
+    }
+
     @org.junit.Test
     fun sleep() {
         start(); play(1); openNowPlaying(); tap("Sleep timer", 2500); shot("s1_not_set")
