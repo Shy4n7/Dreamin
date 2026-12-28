@@ -18,8 +18,8 @@ uniform float uTextY;     // top of the song title
 out vec4 fragColor;
 
 // Behind the songs on Home the light never gets brighter than this, so the small grey text on top of it
-// keeps a contrast of about 4.5 to 1. Around the mini player there is no such text.
-const float BEHIND_SONGS = 0.30;
+// keeps a contrast of at least 4 to 1. Around the mini player there is no such text.
+const float BEHIND_SONGS = 0.27;
 const float AT_MINI_PLAYER = 0.90;
 
 float noise(vec2 p) {
