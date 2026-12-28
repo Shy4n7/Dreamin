@@ -52,17 +52,19 @@ class FinderReal {
         for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (from + (to - from) * i / 20), d); Thread.sleep(16) }
         Thread.sleep(120); touch(MotionEvent.ACTION_UP, w * .5f, h * to, d); Thread.sleep(rest)
     }
-    private fun find(what: String): Rect? {
+    /** The same words can be on a page below, which is drawn first, so [last] takes the one on top. */
+    private fun find(what: String, last: Boolean = false): Rect? {
+        var found: Rect? = null
         fun look(n: AccessibilityNodeInfo?): Rect? {
             if (n == null) return null
-            if (n.contentDescription?.toString() == what || n.text?.toString() == what) return Rect().also(n::getBoundsInScreen)
+            if (n.contentDescription?.toString() == what || n.text?.toString() == what) Rect().also(n::getBoundsInScreen).let { if (!last) return it else found = it }
             for (i in 0 until n.childCount) look(n.getChild(i))?.let { return it }
             return null
         }
-        return look(ins.uiAutomation.rootInActiveWindow)
+        return look(ins.uiAutomation.rootInActiveWindow) ?: found
     }
-    private fun tap(what: String, rest: Long = 1500): Boolean {
-        val r = (0 until 6).firstNotNullOfOrNull { find(what) ?: run { Thread.sleep(500); null } } ?: run { log("NOT FOUND $what"); return false }
+    private fun tap(what: String, rest: Long = 1500, last: Boolean = false): Boolean {
+        val r = (0 until 6).firstNotNullOfOrNull { find(what, last) ?: run { Thread.sleep(500); null } } ?: run { log("NOT FOUND $what"); return false }
         tapAt(r.exactCenterX(), r.exactCenterY(), rest); return true
     }
     private fun shell(c: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(c)).bufferedReader().readText()
@@ -130,21 +132,25 @@ class FinderReal {
     private fun downloads() = vm.uiState.value.downloadedSongs.size
 
     /** The playlist page, Home's button, picking favourites and the downloads in the real app. */
-    @org.junit.Test
-    fun options() {
+    private fun seed(): List<Song> {
         start(); val s = songs.distinctBy { it.id }; val db = AppDatabase.getInstance(ins.targetContext)
         log("before anything is saved: ${find("Shuffle my songs") != null} ${find("Play a random trending song") != null}")
         ins.runOnMainSync { vm.createPlaylist("Gym", null) }; Thread.sleep(1500); ins.runOnMainSync { vm.createPlaylist("Blue Pill", null) }; Thread.sleep(2000)
         val gym = vm.uiState.value.playlists.first { it.name == "Gym" }.id; val pill = vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id
         runBlocking {
             com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao()).apply { addSongs(gym, s.take(3)); addSongs(pill, List(316) { val x = s[it % s.size]; if (it < s.size) x else x.copy(id = "f$it", title = "${x.title.substringBefore(" (")} ${it / s.size + 1}") }) }
-            repeat(3) { n -> s.drop(4).take(6).forEach { db.playHistoryDao().insert(PlayHistoryEntity(songId = it.id, title = it.title, artist = it.artist, artworkUrl = it.artworkUrl, durationMs = 200_000L, playedAt = 1000L * n)) } }
+            repeat(3) { n -> s.drop(4).take(6).forEach { db.playHistoryDao().insert(PlayHistoryEntity(songId = it.id, title = it.title, artist = it.artist, artworkUrl = it.artworkUrl, durationMs = 200_000L, playedAt = System.currentTimeMillis() - 86_400_000L * 3 - 3_600_000L * n)) } }
         }
-        Thread.sleep(2000); shot("h1_home", 540)
+        Thread.sleep(2000); return s
+    }
+    @org.junit.Test
+    fun options() {
+        val s = seed()
+        shot("h1_home", 540)
         var t = SystemClock.uptimeMillis(); tap("Shuffle my songs", 0); val took = until(20) { PlaybackQueueStore.state.value.items.size > 100 }; val q = PlaybackQueueStore.state.value.items
         log("SHUFFLE ${q.size} songs, ${q.map { it.id }.distinct().size} different, after about ${SystemClock.uptimeMillis() - t} ms ($took s)"); Thread.sleep(9000); log(now()); shot("h2_now_playing", 540)
         back(); Thread.sleep(1200); shot("h3_home_again", 540); hold("Shuffle my songs"); log("held: ${now()}, from the charts ${vm.uiState.value.currentSong?.id in s.map { it.id }}"); back(); Thread.sleep(1500)
-        tap("Library", 3000); shot("i1_library", 720); tap("Blue Pill", 0); Thread.sleep(250); shot("i2_opening", 540); Thread.sleep(3500); shot("i3_playlist"); lightRuns("playlist page")
+        tap("Library", 3000); shot("i1_library", 720); tap("Blue Pill", 0, last = true); Thread.sleep(250); shot("i2_opening", 540); Thread.sleep(3500); shot("i3_playlist"); lightRuns("playlist page")
         measure("scrolling 316 songs") { repeat(8) { drag(if (it % 4 < 2) .8f else .35f, if (it % 4 < 2) .35f else .8f, 100) } }
         repeat(2) { drag(.8f, .3f) }
         run { val d = SystemClock.uptimeMillis(); val x = w - 25f; var y = h * .135f; touch(MotionEvent.ACTION_DOWN, x, y, d); repeat(25) { y += h * .018f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(40) }; Thread.sleep(700); shot("i4_quick"); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1200) }
@@ -153,6 +159,11 @@ class FinderReal {
         find("Reorder")?.let { r -> val d = SystemClock.uptimeMillis(); val x = r.exactCenterX(); var y = r.exactCenterY(); touch(MotionEvent.ACTION_DOWN, x, y, d); Thread.sleep(700); repeat(20) { y += h * .0105f; touch(MotionEvent.ACTION_MOVE, x, y, d); Thread.sleep(30) }; Thread.sleep(300); shot("i8_dragging", 540); touch(MotionEvent.ACTION_UP, x, y, d); Thread.sleep(1500) } ?: log("NOT FOUND a handle")
         log("order now ${vm.uiState.value.openPlaylistSongs.take(5).joinToString { it.title.take(14) }}"); tap("Done", 1500)
         openNowPlaying(); shot("i9_song_over_playlist", 540); back(); Thread.sleep(300); shot("j1_closing", 540); Thread.sleep(2500); shot("j2_playlist_again", 540); lightRuns("playlist after the song"); back(); Thread.sleep(200); shot("j3_leaving", 540); Thread.sleep(2000); shot("j4_library", 540); lightRuns("library")
+        activity.finish()
+    }
+    @org.junit.Test
+    fun phone() {
+        val s = seed(); ins.runOnMainSync { vm.playSongFromList(s[2], s) }; Thread.sleep(6000); tap("Library", 3000)
         repeat(2) { drag(.75f, .35f) }; shot("k1_empty_cards", 720); tap("Pick songs", 3500); shot("k2_pick")
         val picks = vm.uiState.value.topSongs.take(3); picks.take(2).forEach { tap(it.displayTitle, 1200) }; shot("k3_picked", 720); log("favourites ${vm.uiState.value.favorites.joinToString { it.title }}"); back()
         repeat(2) { drag(.75f, .35f) }; tap("Download a playlist", 3500); shot("l1_sheet", 720); tap("Gym", 2500); shot("l2_sheet_gym", 720); tap("Download now", 1500); shot("l3_downloading", 720)

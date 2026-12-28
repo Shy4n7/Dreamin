@@ -23,6 +23,7 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   finder) t FinderReal#finder 900;;
   options) t FinderReal#options 1500;;
+  phone) t FinderReal#phone 1500;;
   comeback) t BarSpeed#comeback 400 "-e label after";;
   leak) t SongSwitchLeakTest;;
   *) t BarPictures#$W 900;;
