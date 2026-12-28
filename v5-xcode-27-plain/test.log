@@ -1379,3 +1379,18 @@ MARK unlock-plain
 MARK unlocked-plain
 MARK away-plain
     t =   238.69s Pressing Home button
+    t =   284.34s Open com.apple.webapp
+    t =   284.35s     Activate com.apple.webapp
+    t =   285.07s         Wait for com.apple.webapp to idle
+MARK back-plain
+    t =   288.87s Waiting 8.0s for Any (First Match) to exist
+    t =   289.89s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   289.90s         Checking existence of `Any (First Match)`
+    t =   290.16s Find the Any (First Match)
+    t =   290.26s Tap "Stop all" Button
+    t =   290.26s     Wait for com.apple.webapp to idle
+    t =   290.28s     Find the "Stop all" Button
+    t =   290.36s     Check for interrupting elements affecting "Stop all" Button
+    t =   290.58s     Synthesize event
+    t =   290.94s     Wait for com.apple.webapp to idle
+MARK done
