@@ -4,7 +4,8 @@ in vec2 vPos;
 uniform sampler2D uLight;
 uniform vec2 uTexel;
 uniform float uSoftness;  // 1 while playing, 0 once paused and sharp
-uniform float uDim;       // 1 behind lyrics and the queue
+uniform float uDim;       // 1 behind the queue and a list of lyrics
+uniform float uReading;   // 1 behind lyrics, where words can be anywhere on the screen
 uniform float uAspect;
 uniform vec3 uBackground;
 uniform vec3 uDominant;
@@ -20,6 +21,8 @@ out vec4 fragColor;
 const float BEHIND_HEADER = 0.56;
 // How much of the light behind the header is left right behind the name and the greeting.
 const float BEHIND_NAME = 0.40;
+// The brightest a line of light may get behind lyrics, so white words stay readable on it.
+const float BEHIND_WORDS = 0.34;
 
 float noise(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -41,6 +44,7 @@ void main() {
     // Quiet zones on Now Playing, so text and buttons stay readable.
     float quiet = mix(1.0, 0.36, smoothstep(uTextY - 0.16, uTextY + 0.02, p.y))
         * mix(0.34, 1.0, smoothstep(uHeaderY - 0.05, uHeaderY + 0.06, p.y));
+    quiet = mix(quiet, 1.0, uReading);
     // On Home the light fades out down to the end of the header.
     float header = uHeaderLight * (1.0 - smoothstep(uHeaderEnd * 0.45, uHeaderEnd + 0.05, p.y));
     vec2 fromName = (p - vec2(0.20, uHeaderEnd * 0.46)) / vec2(0.36, uHeaderEnd * 0.30);
@@ -50,6 +54,9 @@ void main() {
     vec3 onHome = light * pow(peak, -0.25) * BEHIND_HEADER * header;
     light = mix(onHome, light * quiet, uGrown);
     light *= mix(1.0, 0.30, uDim);
+    // Only the brightest lines are held back, so the rest of the picture keeps its strength.
+    float over = max(light.r, max(light.g, light.b)) / BEHIND_WORDS;
+    light *= mix(1.0, pow(1.0 + over * over * over * over, -0.25), uReading);
 
     float r = length((p - uSource) * vec2(1.0, 0.8));
     vec3 base = uBackground + (uDominant * 0.11 * exp(-r * r * 1.6) + uSecondary * 0.035) * presence * mix(0.5, 1.0, uGrown);
