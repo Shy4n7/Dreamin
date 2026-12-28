@@ -552,3 +552,77 @@ PruneExplicitPrecompiledModules /Users/runner/work/Dreamin/Dreamin/dd/Build/Inte
 PruneExplicitPrecompiledModules /Users/runner/work/Dreamin/Dreamin/dd/SDKExplicitPrecompiledModules
 
 2026-12-28 23:07:23.022 xcodebuild[2109:11558] [MT] IDESchemeActionSDKRecord: operatingSystemBuild = <DVTBuildVersion 24A94232>, error = invalidDigitCount(94232).
+2026-12-28 23:07:56.800644+0000 Tests-Runner[6013:23325] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-28 23:08:15.905.
+Test Suite 'Tests.xctest' started at 2026-12-28 23:08:15.919.
+Test Suite 'WebAppTests' started at 2026-12-28 23:08:15.919.
+Test Case '-[Tests.WebAppTests testWebApp]' started.
+    t =     0.01s Start Test at 2026-12-28 23:08:15.927
+objc[6013]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.B1zA0l/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x104a64310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.B1zA0l/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x104a98398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     1.28s Set Up
+MARK test-started
+    t =     1.93s Open com.apple.mobilesafari
+    t =     1.94s     Launch com.apple.mobilesafari
+    t =     3.36s         Setting up automation session
+    t =     8.93s         Wait for com.apple.mobilesafari to idle
+    t =    19.74s Waiting 1.0s for Any (First Match) to exist
+    t =    20.75s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    20.76s         Checking existence of `Any (First Match)`
+    t =    21.04s         Capturing element debug description
+    t =    21.05s     Checking existence of `Any (First Match)`
+    t =    22.62s Collecting debug information to assist test failure triage
+    t =    22.63s     Requesting snapshot of accessibility hierarchy for app with pid 6589
+MISSING Continue
+    t =    22.75s Waiting 1.0s for Any (First Match) to exist
+    t =    23.77s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    23.77s         Checking existence of `Any (First Match)`
+    t =    24.04s     Checking existence of `Any (First Match)`
+    t =    24.13s Find the Any (First Match)
+    t =    24.39s Tap "Not Now" Button
+    t =    24.40s     Wait for com.apple.mobilesafari to idle
+    t =    24.40s     Find the "Not Now" Button
+    t =    24.51s     Check for interrupting elements affecting "Not Now" Button
+    t =    24.67s     Synthesize event
+    t =    25.19s     Wait for com.apple.mobilesafari to idle
+    t =    25.47s Waiting 1.0s for Any (First Match) to exist
+    t =    26.48s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    26.48s         Checking existence of `Any (First Match)`
+    t =    26.60s     Checking existence of `Any (First Match)`
+    t =    26.74s Find the Any (First Match)
+    t =    26.88s Tap "close" Button
+    t =    26.88s     Wait for com.apple.mobilesafari to idle
+    t =    26.88s     Find the "close" Button
+    t =    26.97s     Check for interrupting elements affecting "close" Button
+    t =    27.10s     Synthesize event
+    t =    27.44s     Wait for com.apple.mobilesafari to idle
+    t =    27.74s Open com.apple.mobilesafari with URL http://localhost:8123/
+    t =    27.75s     Launch com.apple.mobilesafari
+    t =    27.83s         Setting up automation session
+    t =    27.83s         Wait for com.apple.mobilesafari to idle
+MARK shot-safari
+    t =    39.54s Checking existence of `Any (First Match)`
+    t =    39.81s Checking existence of `"MoreMenuButton" Button`
+    t =    39.91s Tap "MoreMenuButton" Button[0.50, 0.50]
+    t =    39.91s     Wait for com.apple.mobilesafari to idle
+    t =    39.98s     Find the "MoreMenuButton" Button
+    t =    40.32s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    40.52s     Synthesize event
+    t =    40.57s         Find the "MoreMenuButton" Button
+    t =    40.74s         Find the "MoreMenuButton" Button
+    t =    40.93s         Find the "MoreMenuButton" Button
+    t =    41.37s     Wait for com.apple.mobilesafari to idle
+    t =    42.88s Waiting 5.0s for Any (First Match) to exist
+    t =    43.92s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    43.93s         Checking existence of `Any (First Match)`
+MARK shot-menu0
+    t =    46.52s Checking existence of `Any (First Match)`
+    t =    46.61s Checking existence of `Any (First Match)`
+    t =    46.66s Checking existence of `Any (First Match)`
+    t =    46.72s Checking existence of `Any (First Match)`
+    t =    46.81s Tap Any (First Match)
+    t =    46.81s     Wait for com.apple.mobilesafari to idle
+    t =    46.82s     Find the Any (First Match)
+    t =    46.93s     Check for interrupting elements affecting "ShareButton" Button
+    t =    47.05s     Synthesize event
+    t =    47.73s     Wait for com.apple.mobilesafari to idle
