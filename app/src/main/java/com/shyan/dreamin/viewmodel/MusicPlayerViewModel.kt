@@ -2087,6 +2087,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     val skipEvents: kotlinx.coroutines.flow.SharedFlow<com.shyan.dreamin.data.queue.SkipEvent> = PlaybackQueueStore.skipEvents
 
+    private fun MediaController.skip(command: String) {
+        sendCustomCommand(androidx.media3.session.SessionCommand(command, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
+    }
+
     fun playNext() {
         val c = controller
         if (c == null) {
@@ -2094,7 +2098,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             connectToService()
             return
         }
-        c.seekToNext()
+        c.skip(MusicService.CUSTOM_COMMAND_NEXT)
     }
 
     fun playQueueRow(index: Int, songId: String) {
@@ -2118,7 +2122,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             connectToService()
             return
         }
-        c.seekToPrevious()
+        c.skip(MusicService.CUSTOM_COMMAND_PREVIOUS)
     }
 
     fun addToQueue(song: Song) {
