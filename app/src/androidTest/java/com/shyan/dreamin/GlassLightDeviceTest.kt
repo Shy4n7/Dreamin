@@ -523,4 +523,52 @@ class GlassLightDeviceTest {
         }
         activity.finish()
     }
+
+    @Test
+    fun n_background() {
+        val intent = android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = ins.startActivitySync(intent) as MainActivity
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.shyan.dreamin.viewmodel.MusicPlayerViewModel::class.java]
+        fun sh(c: String) = String(android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(c)).readBytes()).trim()
+        ins.runOnMainSync { vm.saveUserName("Test") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 90) { songs = vm.uiState.value.trendingCharts; if (songs.isNotEmpty()) break; Thread.sleep(1000) }
+        ins.runOnMainSync { vm.playSongFromList(songs[1], songs) }
+        Thread.sleep(12_000)
+        var light = 0; var app = 0
+        TestReadout.onLight = { light++ }
+        val thread = HandlerThread("n").apply { start() }
+        ins.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener({ _, _, _ -> app++ }, Handler(thread.looper)) }
+        val now = android.os.SystemClock.uptimeMillis()
+        for ((a, dt) in listOf(0 to 0L, 1 to 60L)) ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, a, 154f, 1065f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
+        Thread.sleep(8_000)
+        val cache = coil.Coil.imageLoader(ins.targetContext).memoryCache
+        fun phase(name: String, seconds: Int, during: () -> Unit = {}) {
+            during(); Thread.sleep(3_000); light = 0; app = 0
+            val from = vm.uiState.value.currentSong?.title
+            val cpu = android.os.Process.getElapsedCpuTime(); val t = android.os.SystemClock.elapsedRealtime()
+            Thread.sleep(seconds * 1000L)
+            val s = (android.os.SystemClock.elapsedRealtime() - t) / 1000.0
+            val info = android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }
+            Log.i("GLASS", "BG $name: processor %.1f%%, light ${light / seconds} fps, app ${app / seconds} fps, song '$from' then '${vm.uiState.value.currentSong?.title}', ${vm.uiState.value.playbackState.javaClass.simpleName} at ${vm.progressFlowMs()} s, memory ${info.totalPss / 1024} MB, covers held ${(cache?.size ?: 0) / 1_000_000} of ${(cache?.maxSize ?: 0) / 1_000_000} MB".format((android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / s))
+        }
+        fun nearEnd() = ins.runOnMainSync { vm.seekTo(((vm.uiState.value.currentSong?.duration ?: 200_000L) - 4_000L).coerceAtLeast(0)) }
+        phase("on screen", 15)
+        phase("home button", 15) { sh("input keyevent 3") }
+        phase("home, next song", 15) { nearEnd() }
+        phase("screen off", 15) { sh("input keyevent 223") }
+        repeat(4) { phase("screen off, song ${it + 1} ends", 15) { nearEnd() } }
+        sh("dumpsys battery unplug"); Log.i("GLASS", "BG " + sh("dumpsys deviceidle force-idle"))
+        repeat(3) { phase("phone asleep, song ${it + 1} ends", 15) { nearEnd() } }
+        Log.i("GLASS", "BG service: " + sh("dumpsys activity services com.shyan.dreamin").lines().filter { it.contains("isForeground") }.joinToString { it.trim() })
+        Log.i("GLASS", "BG importance: " + sh("dumpsys activity oom").lines().filter { it.contains("com.shyan.dreamin") }.joinToString { it.trim() }.take(300))
+        phase("long wait asleep", 60)
+        sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
+        phase("back on screen", 12) { sh("input keyevent 224"); sh("input keyevent 82"); sh("am start -n com.shyan.dreamin/.MainActivity") }
+        TestReadout.onLight = null
+        shot("background")
+        activity.finish()
+    }
+
+    private fun com.shyan.dreamin.viewmodel.MusicPlayerViewModel.progressFlowMs() = progress.value.currentPositionMs / 1000
 }

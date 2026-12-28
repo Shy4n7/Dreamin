@@ -33,16 +33,16 @@ jobs:
       - name: Compare with the published v1.5
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Dreamin-test-6.apk
+          cp app/build/outputs/apk/release/app-release.apk Dreamin-test-7.apk
           gh release download v1.5 -p '*.apk' -O v1.5.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          for a in v1.5.apk Dreamin-test-6.apk; do
+          for a in v1.5.apk Dreamin-test-7.apk; do
             echo "## $a $(sha256sum $a | cut -c1-64) $(stat -c %s $a)"
             $BT/aapt2 dump badging $a | grep ^package | sed 's/^/## /'
             $BT/apksigner verify --print-certs $a | grep 'SHA-256' | sed 's/^/## /'
           done
           c() { $BT/apksigner verify --print-certs $1 | grep 'certificate SHA-256'; }
-          test "$(c v1.5.apk)" = "$(c Dreamin-test-6.apk)" && echo "## SAME KEY"
+          test "$(c v1.5.apk)" = "$(c Dreamin-test-7.apk)" && echo "## SAME KEY"
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -54,7 +54,7 @@ jobs:
           script: bash ./upgrade.sh
       - id: up
         uses: actions/upload-artifact@v7
-        with: { path: Dreamin-test-6.apk, archive: false, retention-days: 7, if-no-files-found: error }
+        with: { path: Dreamin-test-7.apk, archive: false, retention-days: 7, if-no-files-found: error }
       - run: 'echo "## LINK ${{ steps.up.outputs.artifact-url }}"'
   device:
     if: "!contains(github.event.head_commit.message, '[names]')"
@@ -62,16 +62,16 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { ref: [fix, again] }
+      matrix: { ref: [before, frames, background] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
-      - if: matrix.ref == 'v1.5'
+      - if: matrix.ref == 'before'
         run: |
-          rm -rf app/src/main app/src/test; git checkout v1.5 -- app/src/main app/src/test
+          rm -rf app/src/main app/src/test app/src/androidTest/java/com/shyan/dreamin/GlassLightDeviceTest.kt; git checkout 5fd113a -- app/src/main app/src/test
       - name: Same signing as the Release APK workflow
         run: |
           mkdir -p ~/.gradle
@@ -93,4 +93,4 @@ jobs:
           profile: pixel_6
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash ./device.sh
+          script: bash ./device.sh ${{ matrix.ref }}
