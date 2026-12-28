@@ -460,3 +460,29 @@ MARK unlock-fx
 MARK unlocked-fx
 MARK away-fx
     t =   228.98s Pressing Home button
+    t =   274.52s Open com.apple.mobilesafari
+    t =   274.53s     Activate com.apple.mobilesafari
+    t =   276.00s         Wait for com.apple.mobilesafari to idle
+MARK back-fx
+    t =   279.35s Waiting 8.0s for Any (First Match) to exist
+    t =   280.41s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   280.42s         Checking existence of `Any (First Match)`
+    t =   280.85s         Capturing element debug description
+    t =   281.36s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   281.37s         Checking existence of `Any (First Match)`
+    t =   281.59s         Capturing element debug description
+    t =   282.45s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   282.45s         Checking existence of `Any (First Match)`
+    t =   282.72s         Capturing element debug description
+    t =   283.36s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   283.36s         Checking existence of `Any (First Match)`
+    t =   283.53s         Capturing element debug description
+    t =   284.37s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   284.37s         Checking existence of `Any (First Match)`
+    t =   284.56s         Capturing element debug description
+    t =   285.37s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   285.38s         Checking existence of `Any (First Match)`
+    t =   285.54s         Capturing element debug description
+    t =   286.37s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   286.37s         Checking existence of `Any (First Match)`
+    t =   286.55s         Capturing element debug description
