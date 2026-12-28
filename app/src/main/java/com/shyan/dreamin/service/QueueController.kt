@@ -90,7 +90,7 @@ class QueueController(
             preloadJob?.cancel()
             aheadJob?.cancel()
             syncPreload(delayMs = 0L)
-            watchOfflineStall()
+            watchOfflineStall(restart = true)
         }
     }
 
@@ -176,18 +176,21 @@ class QueueController(
 
     /**
      * When the connection goes while a song still needs it, the player can wait a minute before it gives
-     * up. If a downloaded song is next, go there sooner.
+     * up, and looking up a new link can take another. If a downloaded song is next, go there sooner.
      */
-    private fun watchOfflineStall() {
-        stallJob?.cancel()
-        if (player.playbackState != Player.STATE_BUFFERING) return
+    private fun watchOfflineStall(restart: Boolean = false) {
+        if (restart || !isStalled()) stallJob?.cancel()
+        if (!isStalled() || stallJob?.isActive == true) return
         stallJob = scope.launch {
             delay(OFFLINE_STALL_MS)
-            if (player.playbackState != Player.STATE_BUFFERING || !player.playWhenReady || !context.isOffline()) return@launch
+            if (!isStalled() || !player.playWhenReady || !context.isOffline()) return@launch
             val snapshot = store.state.value
             if (nextSong(snapshot)?.let(::playsOffline) == true) perform(reachable(QueueTransitions.onUserNext(snapshot)))
         }
     }
+
+    private fun isStalled(): Boolean = player.playbackState == Player.STATE_BUFFERING ||
+        (player.playbackState == Player.STATE_IDLE && player.playerError != null)
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         watchOfflineStall()
