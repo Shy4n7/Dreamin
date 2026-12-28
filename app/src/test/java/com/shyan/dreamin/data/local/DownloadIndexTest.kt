@@ -22,6 +22,13 @@ class DownloadIndexTest {
         assertEquals("dl", index.resolvedId("album"))
     }
 
+    @Test fun `a song that was looked up is still found by id after the downloads change`() {
+        val album = song("album", "Hukum - Thalaivar Alappara", sec = 208)
+        val before = DownloadIndex(emptyList<Song>() + song("other", "Kaavaalaa", sec = 190))
+        assertNull(before.idFor(album))
+        assertEquals("dl", DownloadIndex(listOf(hukum), asked = before.asked).resolvedId("album"))
+    }
+
     @Test fun `another version is not`() {
         assertNull(index.idFor(song("telugu", "Hukum - Thalaivar Alappara (From \"Jailer\")", language = "telugu")))
         assertNull(index.idFor(song("remix", "Hukum - Thalaivar Alappara (Remix)")))
