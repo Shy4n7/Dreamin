@@ -237,33 +237,33 @@ fun HomeScreen(
         if (light != null) {
             HomeLight(light, dominantColor, bottomPadding, listState)
         } else {
-        // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
-        FluidMeshGradientBackground(
-            dominantColor = dominantColor,
-            secondaryColor = secondaryColor,
-            accentColor = accentColor,
-            backgroundColor = colors.background,
-            isPlaying = isPlaying,
-            isHeaderMode = true,
-            scrollOffsetProvider = {
-                if (isSearchActive) 400f
-                else scrollOffset
-            }
-        )
+            // 🌌 Song-Driven Ambient Liquid Mesh Background, updates with every track change
+            FluidMeshGradientBackground(
+                dominantColor = dominantColor,
+                secondaryColor = secondaryColor,
+                accentColor = accentColor,
+                backgroundColor = colors.background,
+                isPlaying = isPlaying,
+                isHeaderMode = true,
+                scrollOffsetProvider = {
+                    if (isSearchActive) 400f
+                    else scrollOffset
+                }
+            )
 
-        // High-Performance Ambient Violet Soundwave Header (Zero-GC, Parallax & Playback Resonance)
-        AmbientSoundwaveHeader(
-            height = 280.dp,
-            scrollOffsetProvider = {
-                if (isSearchActive) 400f
-                else scrollOffset
-            },
-            isPlaying = isPlaying,
-            dynamicColor = dominantColor,
-            primaryGlow = dominantColor,
-            midPurple = secondaryColor,
-            deepIndigo = LocalDreaminColors.current.primaryDeep
-        )
+            // High-Performance Ambient Violet Soundwave Header (Zero-GC, Parallax & Playback Resonance)
+            AmbientSoundwaveHeader(
+                height = 280.dp,
+                scrollOffsetProvider = {
+                    if (isSearchActive) 400f
+                    else scrollOffset
+                },
+                isPlaying = isPlaying,
+                dynamicColor = dominantColor,
+                primaryGlow = dominantColor,
+                midPurple = secondaryColor,
+                deepIndigo = LocalDreaminColors.current.primaryDeep
+            )
         }
 
         Column(
