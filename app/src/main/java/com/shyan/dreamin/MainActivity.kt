@@ -25,10 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.lifecycleScope
-<<<<<<< HEAD
-=======
 import kotlinx.coroutines.delay
->>>>>>> feat/bring-your-music
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -88,10 +85,7 @@ class MainActivity : ComponentActivity() {
                 // Not over the first opening, which has its own question.
                 lifecycleScope.launch {
                     playerViewModel.uiState.first { it.userName != null && !it.isFirstOpening }
-<<<<<<< HEAD
-=======
                     delay(PERMISSION_WAIT_MS)
->>>>>>> feat/bring-your-music
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
