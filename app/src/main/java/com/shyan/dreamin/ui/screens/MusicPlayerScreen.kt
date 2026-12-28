@@ -150,9 +150,10 @@ private fun MainAppScaffold(
     // One light for Home, Library and Now Playing. It belongs to Now Playing from the tap that opens it
     // until it has left the screen again, and rests when none of them can be seen.
     val isNowPlayingGone = nowPlayingVisibility.isIdle && !nowPlayingVisibility.currentState
+    val isHeaderUncovered = !playlistVisibility.fullyShown() && !detailCovers
     val lightPlace = when {
         isNowPlayingOpen || !isNowPlayingGone -> LightPlace.NowPlaying
-        !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
+        isHeaderUncovered -> LightPlace.Home
         else -> null
     }
     val light = rememberAppLight(
@@ -166,7 +167,7 @@ private fun MainAppScaffold(
         isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
         place = lightPlace,
         isGrown = isNowPlayingOpen,
-        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers
+        isHomeInView = isHeaderUncovered && !isNowPlayingGone && !nowPlayingCovers
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.

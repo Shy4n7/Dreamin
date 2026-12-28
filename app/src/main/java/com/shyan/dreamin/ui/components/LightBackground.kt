@@ -76,9 +76,9 @@ private const val HOME_LIGHT_PAUSED = 0.4f
 private const val PAUSED_SPEED = 0.4f
 private const val HOME_WAKE_MS = 1200
 
-/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
 /** Pictures per second on a page where the light is calm. */
 private const val CALM_PICTURES = 24.0
+/** Where the middle of the glass goes when Now Playing shows no cover, in screen widths from the top. */
 private const val ABOVE_THE_SCREEN = -0.3f
 
 /** Where the cover and the text sit on Now Playing, in screen widths from the top left corner. */
@@ -209,7 +209,7 @@ class AppLight internal constructor(context: Context) {
  * nothing had happened, so [isMoving] has to stay true while the next song loads.
  *
  * Only [place] is drawn. Null means that nobody can see the light, and it rests. [isHomeInView] tells
- * that Home comes into view behind Now Playing, where it needs one picture with the colours of now.
+ * that Home can be seen behind Now Playing, which slides in or out over it. The light then goes on there too.
  * [isGrown] says whether the light should fill Now Playing or stay behind the header on Home.
  */
 @Composable
@@ -250,7 +250,7 @@ fun rememberAppLight(
     val grown = animateFloatAsState(if (isGrown) 1f else 0f, DreaminMotion.standard(), label = "light_grown")
     val isSeen = when (place) {
         LightPlace.Home -> !light.isHomeCovered
-        LightPlace.NowPlaying -> !light.isNowPlayingCovered
+        LightPlace.NowPlaying -> isHomeInView || !light.isNowPlayingCovered
         null -> false
     }
     light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen) PAUSED_SPEED else 0f)
@@ -267,10 +267,12 @@ fun rememberAppLight(
     LaunchedEffect(covers) { covers.mix.animateTo(1f, tween(SONG_CHANGE_MS, easing = FastOutSlowInEasing)) }
 
     val background = remember(backgroundColor) { backgroundColor.toRgb() }
+    val isHomeBehind by rememberUpdatedState(isHomeInView)
     fun frameFor(where: LightPlace, grownNow: Float): LightFrame {
         val anchors = light.anchors
         return LightFrame(
             place = where,
+            alsoOnHome = where == LightPlace.NowPlaying && isHomeBehind && !light.isHomeCovered,
             time = light.drift.let { if (light.isCalm) floor(it * CALM_PICTURES) / CALM_PICTURES else it }.toFloat(),
             softness = softness.value,
             dim = if (where == LightPlace.NowPlaying) light.dim().coerceIn(0f, 1f) else 0f,
@@ -283,7 +285,7 @@ fun rememberAppLight(
             dominant = dominant.value.toRgb(),
             secondary = secondary.value.toRgb(),
             coverX = anchors.coverX,
-            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide()) else anchors.coverY,
+            coverY = if (where == LightPlace.NowPlaying) lerp(anchors.coverY, ABOVE_THE_SCREEN, light.glide() * grownNow) else anchors.coverY,
             coverSize = anchors.coverSize,
             headerY = anchors.headerY,
             textY = anchors.textY,
@@ -302,14 +304,11 @@ fun rememberAppLight(
     LaunchedEffect(light, background) {
         snapshotFlow {
             light.redraws
-            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
+            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered && !isHomeBehind }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
         }.collect { frame -> if (frame != null) light.renderer.submit(frame) }
     }
     // Android drops the picture when the app goes to the background, also that of a paused song.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { light.redraws++ }
-    LaunchedEffect(light, isHomeInView) {
-        if (isHomeInView) light.renderer.submitOnce(frameFor(LightPlace.Home, 0f))
-    }
     return light
 }
 
