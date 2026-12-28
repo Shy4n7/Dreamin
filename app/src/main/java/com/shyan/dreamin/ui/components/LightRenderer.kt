@@ -464,7 +464,7 @@ class LightRenderer(
             scheduleDraw()
             return
         }
-        // A picture that only waits for a moment, while Home scrolls, is smooth enough as it is.
+        // A picture that the next one follows at once is smooth enough as it is.
         if (stillFrames < SETTLE_FRAMES && frame.softness < 1f) {
             handler.postDelayed(settleTask, if (stillFrames == 0) SETTLE_DELAY_MS else pace.waitMs(SystemClock.uptimeMillis()))
         }

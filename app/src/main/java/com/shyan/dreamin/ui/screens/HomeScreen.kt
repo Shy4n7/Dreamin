@@ -207,11 +207,12 @@ fun HomeScreen(
         }
     }
 
-    // Keep pinned to top (index 0, offset 0) as initial Room/network data populates
-    LaunchedEffect(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, trendingCharts.size) {
-        if (!userHasScrolled) {
-            listState.scrollToItem(0, 0)
-        }
+    // A list at its top stays there when a section turns up above the first one. The header would
+    // otherwise fold away on its own, and its light with it.
+    val sections = listOf(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, recommendations.size, trendingCharts.size)
+    DisposableEffect(sections) {
+        if (!userHasScrolled || !listState.canScrollBackward) listState.requestScrollToItem(0, 0)
+        onDispose { }
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
@@ -259,7 +260,7 @@ fun HomeScreen(
     }
 
     val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) {
+    LitHeaderPage(litHeader, isShown) {
         maxOf((scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f), hiddenBySearch)
     }
 
