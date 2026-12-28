@@ -102,7 +102,7 @@ class NewScreens {
     /** The same page with lines written for the picture. */
     @org.junit.Test
     fun ownlines() {
-        start(); openNowPlaying()
+        start(); play(3); openNowPlaying()
         val words = listOf("The last bus left an hour ago", "I know your window by its light", "Bring the big umbrella", "Stay a while, let it rain", "I will walk you home again", "Slowly, by the river road", "Nobody is counting time", "The street lamps count for us and for everyone who is still awake tonight", "Your sleeve is wet, and mine", "Say the name of every shop",
             "Until we reach your gate", "மழை நிற்கும் வரை இங்கே இரு", "உன் ஜன்னல் வெளிச்சம் எனக்குத் தெரியும்", "மெதுவாக நடப்போம்", "தெரு விளக்குகள் நமக்காக எரிகின்றன", "வீடு வரும் வரை பேசு", "Say it once again")
         @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
