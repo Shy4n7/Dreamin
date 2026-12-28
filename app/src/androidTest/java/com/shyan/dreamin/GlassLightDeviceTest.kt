@@ -570,5 +570,5 @@ class GlassLightDeviceTest {
         activity.finish()
     }
 
-    private fun com.shyan.dreamin.viewmodel.MusicPlayerViewModel.progressFlowMs() = progress.value.currentPositionMs / 1000
+    private fun com.shyan.dreamin.viewmodel.MusicPlayerViewModel.progressFlowMs() = progressFlow.value.currentPositionMs / 1000
 }
