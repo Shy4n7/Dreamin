@@ -19,6 +19,14 @@ class QueueOpsTest {
     private val reverse: (List<Song>) -> List<Song> = { it.reversed() }
 
     @Test
+    fun `around gives the nearest songs first and wraps`() {
+        assertEquals(listOf("b", "a", "c", "d"), QueueOps.around(abcd, 1, behind = 1, ahead = 2).map { it.id })
+        assertEquals(listOf("d", "c", "a", "b"), QueueOps.around(abcd, 3, behind = 1, ahead = 2).map { it.id })
+        assertEquals(listOf(a, b), QueueOps.around(listOf(a, b), 0, behind = 2, ahead = 4))
+        assertEquals(emptyList<Song>(), QueueOps.around(abcd, -1, behind = 1, ahead = 2))
+    }
+
+    @Test
     fun `resolveCurrentIndex prefers hint when it matches`() {
         val items = listOf(a, b, a, c)
         assertEquals(2, QueueOps.resolveCurrentIndex(items, "a", 2))

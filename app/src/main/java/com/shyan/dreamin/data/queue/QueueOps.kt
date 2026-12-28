@@ -2,6 +2,7 @@ package com.shyan.dreamin.data.queue
 
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.TrackRepeatMode
+import kotlin.math.abs
 
 sealed interface QueueAdvance {
     data object ReplayCurrent : QueueAdvance
@@ -19,6 +20,12 @@ object QueueOps {
         if (currentSongId == null) return -1
         if (hint in items.indices && items[hint].id == currentSongId) return hint
         return items.indexOfFirst { it.id == currentSongId }
+    }
+
+    /** The song at [currentIndex] and those next to it, nearest first. The queue counts as a ring. */
+    fun around(items: List<Song>, currentIndex: Int, behind: Int, ahead: Int): List<Song> {
+        if (currentIndex !in items.indices) return emptyList()
+        return (-behind..ahead).sortedBy(::abs).map { items[(currentIndex + it).mod(items.size)] }.distinct()
     }
 
     fun next(
