@@ -1,5 +1,7 @@
-if [ "$1" != speed ]; then adb shell wm size 1080x2400; adb shell wm density 400; T="HomeLightPictures#$1"; S=1; else adb shell wm size 540x1200; adb shell wm density 200; T="HomeLightSpeed#speed SongSwitchLeakTest"; S=1; fi
+if [ "$1" != speed ]; then adb shell wm size 1080x2400; adb shell wm density 400; T="HomeLightPictures#$1"; S=1; else adb shell wm size 540x1200; adb shell wm density 200; T="HomeLightSpeed#speed"; S=1; fi
+[ "$1" = leak ] && T=SongSwitchLeakTest
 sleep 5
+adb shell settings put global dreamin_quiet 1
 adb shell settings put global hide_error_dialogs 1
 for a in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $a $S; done
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
