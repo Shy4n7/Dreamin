@@ -1020,7 +1020,7 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
 }
 
 @Composable
-fun DreaminInfoSheet(onDismiss: () -> Unit) {
+fun DreaminInfoSheet(onDismiss: () -> Unit, onEditHome: (() -> Unit)? = null) {
     val colors = LocalDreaminColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1039,6 +1039,14 @@ fun DreaminInfoSheet(onDismiss: () -> Unit) {
                 InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
                 InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close now playing", "Tap the arrow at the top to go back")
                 HorizontalDivider(color = colors.outlineVariant)
+                if (onEditHome != null) {
+                    Column {
+                        InfoFeatureRow(Icons.Outlined.Tune, "Your Home", "Move the parts of Home, or hide some")
+                        TextButton(onClick = { onDismiss(); onEditHome() }, modifier = Modifier.padding(start = 18.dp)) {
+                            Text("Edit Home", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 BackupRow(onDone = onDismiss)
             }
         },
