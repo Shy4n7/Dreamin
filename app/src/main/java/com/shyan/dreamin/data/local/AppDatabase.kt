@@ -80,6 +80,11 @@ abstract class AppDatabase : RoomDatabase() {
                         } catch (e: Exception) {
                             android.util.Log.w("AppDatabase", "Failed to apply PRAGMA optimization: ${e.message}")
                         }
+                        try {
+                            SavedArtists.CLEAN_UP_SQL.forEach(db::execSQL)
+                        } catch (e: Exception) {
+                            android.util.Log.w("AppDatabase", "Failed to clean up artist names: ${e.message}")
+                        }
                     }
                 })
                 .build()

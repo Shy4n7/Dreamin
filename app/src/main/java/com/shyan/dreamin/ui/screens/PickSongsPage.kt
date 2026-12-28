@@ -77,7 +77,7 @@ internal fun PickSongsPage(
     LaunchedEffect(Unit) { own = load() }
     LaunchedEffect(isDragged, isOnTop) { if (isDragged || !isOnTop) focus.clearFocus() }
     LaunchedEffect(query, source) { if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0) }
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     BackHandler(enabled = isOnTop) {
         focus.clearFocus()
         if (query.isNotEmpty()) query = "" else onBack()

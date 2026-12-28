@@ -122,7 +122,7 @@ internal fun SongsPage(
         selected = emptySet()
     }
 
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     BackHandler(enabled = isOnTop && (isSelecting || query.isNotEmpty())) {
         focus.clearFocus()
         if (isSelecting) stopSelecting() else query = ""

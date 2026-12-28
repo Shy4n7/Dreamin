@@ -433,7 +433,7 @@ fun PlaylistDetailScreen(
     val isTitleGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 1 } }
     val areButtonsGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
 
-    if (isLit) LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) { listState.headerFold() }
+    if (isLit) LitHeaderPage(litHeader, isShown) { listState.headerFold() }
     LaunchedEffect(playlist.id, heroArt, extractedTriad) {
         onLight(LightPage(playlist.id, heroArt, Color(extractedTriad.dominant), Color(extractedTriad.secondary)))
     }

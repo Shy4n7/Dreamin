@@ -190,6 +190,12 @@ private fun MainAppScaffold(
     val hazeState = remember { HazeState() }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     com.shyan.dreamin.ui.components.CollectUiMessages(vm.messages, snackbarHostState)
+    val backupActions = com.shyan.dreamin.ui.components.rememberBackupActions(
+        hasSomethingToSave = { state.playlists.isNotEmpty() || state.favorites.isNotEmpty() },
+        onSaveTo = vm::saveBackup,
+        onRestoreFrom = vm::restoreBackup,
+        onMessage = { vm.showMessage(com.shyan.dreamin.viewmodel.UiMessage(it)) }
+    )
     // One menu for every row and card, drawn above whatever is open.
     val itemMenu = remember(vm) { ItemMenu(loadPicks = vm::playlistPicks) }
     // These pages cover the bottom bar with its messages, so the messages move on top of them.
@@ -248,6 +254,7 @@ private fun MainAppScaffold(
     CompositionLocalProvider(
         com.shyan.dreamin.ui.components.LocalSharedTransitionScope provides this,
         LocalCreatePlaylistWithSong provides vm::createPlaylistWithSong,
+        com.shyan.dreamin.ui.components.LocalBackupActions provides backupActions,
         LocalItemMenu provides itemMenu
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -443,7 +450,8 @@ private fun MainAppScaffold(
                             onPlayDetectedYouTubeTrack = vm::playDetectedYouTubeTrack,
                             onDismissDetectedYouTubeLink = vm::dismissDetectedYouTubeLink,
                             onCheckClipboard         = { vm.checkClipboard(context) },
-                            onOpenRecognizeMusic     = { isRecognizeMusicOpen = true }
+                            onOpenRecognizeMusic     = { isRecognizeMusicOpen = true },
+                            updateVersion            = state.updateVersion
                         )
                         }
                     }

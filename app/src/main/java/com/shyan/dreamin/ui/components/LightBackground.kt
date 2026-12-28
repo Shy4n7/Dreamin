@@ -171,10 +171,6 @@ class AppLight internal constructor(context: Context) {
 
     internal lateinit var clock: PlaybackClock
 
-    /** True while the light waits, so a scrolling Home has the phone to itself. */
-    internal var isHeld by mutableStateOf(false)
-        private set
-
     /** True while something hides the light on Home completely, so it has no reason to move. */
     var isHomeCovered by mutableStateOf(false)
 
@@ -183,8 +179,6 @@ class AppLight internal constructor(context: Context) {
 
     /** True on a page that stays open for long, where the light moves in fewer pictures to spare the battery. */
     var isCalm by mutableStateOf(false)
-    private var heldAt = 0.0
-    private var skipped = 0.0
 
     /** True on pause, when the light needs no high refresh rate. */
     internal var isSlow by mutableStateOf(false)
@@ -192,15 +186,8 @@ class AppLight internal constructor(context: Context) {
     /** Goes up when the picture has to be drawn again although nothing in it has changed. */
     internal var redraws by mutableIntStateOf(0)
 
-    /** Seconds of drift. The time spent waiting does not count, so the light goes on where it stopped. */
-    internal val drift: Double get() = START_SECONDS + (if (isHeld) heldAt else clock.seconds) - skipped
-
-    /** Lets the light on Home wait while [isWaiting]. */
-    fun hold(isWaiting: Boolean) {
-        if (isWaiting == isHeld) return
-        if (isWaiting) heldAt = clock.seconds else skipped += clock.seconds - heldAt
-        isHeld = isWaiting
-    }
+    /** Seconds of drift. */
+    internal val drift: Double get() = START_SECONDS + clock.seconds
 
     internal fun isShown(place: LightPlace): Boolean = shown[place.ordinal]
 
@@ -268,7 +255,7 @@ fun rememberAppLight(
         LightPlace.NowPlaying -> isHomeInView || !light.isNowPlayingCovered
         null -> false
     }
-    light.clock = rememberPlaybackClock(isMoving && isSeen, restSpeed = if (isSeen) PAUSED_SPEED else 0f)
+    light.clock = rememberPlaybackClock(isMoving, restSpeed = PAUSED_SPEED, isSeen = isSeen)
     light.isSlow = !isMoving || light.isCalm
 
     var covers by remember { mutableStateOf(plainCover(dominantColor, secondaryColor).let { LightCovers(it, it) }) }
@@ -331,7 +318,7 @@ fun rememberAppLight(
     LaunchedEffect(light, background) {
         snapshotFlow {
             light.redraws
-            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHeld else light.isNowPlayingCovered && !isHomeBehind }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
+            currentPlace?.takeUnless { if (it == LightPlace.Home) light.isHomeCovered else light.isNowPlayingCovered && !isHomeBehind }?.let { frameFor(it, grown.value.coerceIn(0f, 1f)) }
         }.collect { frame -> if (frame != null) light.renderer.submit(frame) }
     }
     // Android drops the picture when the app goes to the background, also that of a paused song.

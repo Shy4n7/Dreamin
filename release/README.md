@@ -10,3 +10,7 @@ Keep using the same key for every release: a different key forces people to unin
 their playlists and history.
 
 To publish a new version: change the number in `release/VERSION` and merge it to main. The workflow builds the APK and creates the release `v<number>`.
+
+The number also becomes the version inside the app. Once a day at most, the app looks up the newest
+release on GitHub, and Home shows "Update to <number>" on phones with an older one. So give every
+release a higher number, made of digits and dots only.

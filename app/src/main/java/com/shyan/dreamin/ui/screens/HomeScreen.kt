@@ -93,7 +93,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +107,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AppLight
+import com.shyan.dreamin.ui.components.UpdatePill
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
@@ -191,7 +195,8 @@ fun HomeScreen(
     onPlayDetectedYouTubeTrack: () -> Unit = {},
     onDismissDetectedYouTubeLink: () -> Unit = {},
     onCheckClipboard: () -> Unit = {},
-    onOpenRecognizeMusic: () -> Unit = {}
+    onOpenRecognizeMusic: () -> Unit = {},
+    updateVersion: String? = null
 ) {
     val colors = LocalDreaminColors.current
     val menu = LocalItemMenu.current
@@ -207,11 +212,12 @@ fun HomeScreen(
         }
     }
 
-    // Keep pinned to top (index 0, offset 0) as initial Room/network data populates
-    LaunchedEffect(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, trendingCharts.size) {
-        if (!userHasScrolled) {
-            listState.scrollToItem(0, 0)
-        }
+    // A list at its top stays there when a section turns up above the first one. The header would
+    // otherwise fold away on its own, and its light with it.
+    val sections = listOf(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, recommendations.size, trendingCharts.size)
+    DisposableEffect(sections) {
+        if (!userHasScrolled || !listState.canScrollBackward) listState.requestScrollToItem(0, 0)
+        onDispose { }
     }
 
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
@@ -259,7 +265,7 @@ fun HomeScreen(
     }
 
     val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
-    LitHeaderPage(litHeader, isShown, isScrolling = { listState.isScrollInProgress }) {
+    LitHeaderPage(litHeader, isShown) {
         maxOf((scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f), hiddenBySearch)
     }
 
@@ -332,13 +338,20 @@ fun HomeScreen(
                     }
 
                     // Greeting
-                    Text(
-                        "$timeOfDay, $userName",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier
-                            .combinedClickable(onClick = {}, onLongClick = { showEditNameDialog = true })
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            Text(
+                                "$timeOfDay, $userName",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
+                                maxLines = if (updateVersion != null) 1 else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .combinedClickable(onClick = {}, onLongClick = { showEditNameDialog = true })
+                            )
+                        }
+                        UpdatePill(updateVersion)
+                    }
                 }
             }
 
@@ -746,6 +759,9 @@ fun DreaminSearchBar(
                 }
             },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // The results are there while typing, so the key only has to make room for them.
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             shape = DreaminShapes.large,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = colors.surfaceContainer.copy(alpha = 0.65f),
