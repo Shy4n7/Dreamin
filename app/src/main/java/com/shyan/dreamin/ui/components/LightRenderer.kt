@@ -441,24 +441,9 @@ class LightRenderer(
         bendRays(frame)
         isTilting = frame.tilt != drawnTilt || startMs - lastTiltMs < TILT_SETTLED_MS
         drawRays(shareOf(frame, startMs))
-<<<<<<< HEAD
-        drawScreen(frame)
-        val isFinished = waitForGpu()
-        pace.frameDrawn(startMs, SystemClock.uptimeMillis())
-        com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
-        if (!isFinished) {
-            scheduleDraw()
-            return
-        }
-        if (!EGL14.eglSwapBuffers(display, surface)) {
-            val error = EGL14.eglGetError()
-            // The view can take its surface away at any moment; only a lost context is a real failure.
-            check(error != EGL14.EGL_CONTEXT_LOST) { "OpenGL context lost" }
-            return
-=======
         val isShown = show(frame) {
             pace.frameDrawn(startMs, SystemClock.uptimeMillis(), leavesRoom = isTilting)
->>>>>>> origin/fix/glass-light-lag
+            com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
         }
         if (!isShown) return
         if (!announcedFirstFrame) {
