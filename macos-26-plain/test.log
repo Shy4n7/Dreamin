@@ -753,3 +753,6 @@ MARK shot-app
     t =    54.95s     Check for interrupting elements affecting "Play plain" Button
     t =    55.17s     Synthesize event
     t =    55.57s     Wait for com.apple.mobilesafari to idle
+MARK shot-playing
+MARK lock-plain
+    t =    65.23s Pressing lock button

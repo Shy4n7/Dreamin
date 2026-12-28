@@ -12,3 +12,44 @@
 {"src": "page", "r": 1798499306262, "w": 1798499306172, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 0.2, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798499307195, "w": 1798499307173, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 1.2, "paused": false, "ctx": null, "level": null}
 {"src": "page", "r": 1798499308226, "w": 1798499308181, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 2.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499309239, "w": 1798499309182, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 3.3, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798499310242, "ev": "shot-playing"}
+{"src": "page", "r": 1798499310244, "w": 1798499310184, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 4.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499311226, "w": 1798499311190, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 5.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499312229, "w": 1798499312195, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 6.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499313210, "w": 1798499313199, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 7.3, "paused": false, "ctx": null, "level": null}
+{"src": "test", "w": 1798499313673, "ev": "lock-plain"}
+{"src": "page", "r": 1798499315187, "w": 1798499314218, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 8.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499315232, "w": 1798499315224, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 9.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499319056, "w": 1798499318445, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 12.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499319134, "w": 1798499317441, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 11.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499319219, "w": 1798499316227, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 10.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499320101, "w": 1798499319448, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 13.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499320710, "w": 1798499320451, "ev": "tick", "mode": "plain", "home": false, "vis": "visible", "song": "one", "pos": 14.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499321244, "w": 1798499321165, "ev": "visibility", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 15.2, "paused": false, "ctx": null}
+{"src": "page", "r": 1798499321484, "w": 1798499321454, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 15.5, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499323264, "w": 1798499323257, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 17.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499325273, "w": 1798499325258, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 19.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499327318, "w": 1798499327259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 21.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499329276, "w": 1798499329257, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 23.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499331277, "w": 1798499331259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 25.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499333272, "w": 1798499333259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 27.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499335274, "w": 1798499335258, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 29.3, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499336233, "w": 1798499336009, "ev": "audio-pause", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798499336240, "w": 1798499336038, "ev": "ended", "mode": "plain", "home": false, "vis": "hidden", "song": "one", "pos": 30, "paused": true, "ctx": null}
+{"src": "page", "r": 1798499336266, "w": 1798499336162, "ev": "audio-waiting", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 0, "paused": false, "ctx": null}
+{"src": "server", "w": 1798499336341, "ev": "song-request", "path": "/two.m4a?m=plain&t=1798499336050", "range": "bytes=0-1", "down": false}
+{"src": "server", "w": 1798499336658, "ev": "song-request", "path": "/two.m4a?m=plain&t=1798499336050", "range": "bytes=0-647565", "down": false}
+{"src": "page", "r": 1798499336813, "w": 1798499336767, "ev": "next-ok", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 0, "paused": false, "ctx": null}
+{"src": "page", "r": 1798499337267, "w": 1798499337259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 0.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499339273, "w": 1798499339259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 2.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499341267, "w": 1798499341259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 4.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499343264, "w": 1798499343259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 6.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499345264, "w": 1798499345259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 8.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499347264, "w": 1798499347258, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 10.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499349266, "w": 1798499349259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 12.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499351266, "w": 1798499351259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 14.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499353321, "w": 1798499353259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 16.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499355321, "w": 1798499355259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 18.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499357338, "w": 1798499357259, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 20.4, "paused": false, "ctx": null, "level": null}
+{"src": "page", "r": 1798499359280, "w": 1798499359260, "ev": "tick", "mode": "plain", "home": false, "vis": "hidden", "song": "two", "pos": 22.4, "paused": false, "ctx": null, "level": null}
