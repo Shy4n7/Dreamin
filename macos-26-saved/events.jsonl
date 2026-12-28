@@ -8,3 +8,21 @@
 {"src": "test", "w": 1798499251284, "ev": "installed"}
 {"src": "page", "r": 1798499254028, "w": 1798499253373, "ev": "loaded", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null, "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1", "secure": true}
 {"src": "page", "r": 1798499254317, "w": 1798499254293, "ev": "sw-ok", "mode": "none", "home": true, "vis": "visible", "song": "one", "pos": null, "paused": null, "ctx": null}
+{"src": "test", "w": 1798499327727, "ev": "server-down"}
+{"src": "page", "r": 1798499339092, "w": 1798499338888, "ev": "start-FAILED", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "err": "Error: not saved"}
+{"src": "page", "r": 1798499339849, "w": 1798499339813, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499340943, "w": 1798499340814, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499341843, "w": 1798499341818, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499342833, "w": 1798499342822, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499343829, "w": 1798499343824, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "test", "w": 1798499344797, "ev": "lock-saved"}
+{"src": "page", "r": 1798499344830, "w": 1798499344825, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499346709, "w": 1798499345828, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499347049, "w": 1798499346832, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499348930, "w": 1798499348093, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499350734, "w": 1798499349105, "ev": "tick", "mode": "saved", "home": true, "vis": "visible", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499350813, "w": 1798499350108, "ev": "visibility", "mode": "saved", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null}
+{"src": "page", "r": 1798499350815, "w": 1798499350109, "ev": "tick", "mode": "saved", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499352005, "w": 1798499351973, "ev": "tick", "mode": "saved", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499353979, "w": 1798499353972, "ev": "tick", "mode": "saved", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}
+{"src": "page", "r": 1798499355986, "w": 1798499355974, "ev": "tick", "mode": "saved", "home": true, "vis": "hidden", "song": "one", "pos": 0, "paused": true, "ctx": null, "level": null}

@@ -729,3 +729,44 @@ MARK shot-app
     t =   113.79s Collecting debug information to assist test failure triage
     t =   113.79s     Requesting snapshot of accessibility hierarchy for app with pid 9319
 MISSING Save songs
+/Users/runner/work/Dreamin/Dreamin/ui/Tests/WebAppTests.swift:68: error: -[Tests.WebAppTests testWebApp] : XCTAssertTrue failed
+MARK server-down
+    t =   175.45s Waiting 15.0s for Any (First Match) to exist
+    t =   176.52s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   176.54s         Checking existence of `Any (First Match)`
+    t =   176.59s         Capturing element debug description
+    t =   177.46s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   177.46s         Checking existence of `Any (First Match)`
+    t =   177.48s         Capturing element debug description
+    t =   178.53s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   178.53s         Checking existence of `Any (First Match)`
+    t =   178.55s         Capturing element debug description
+    t =   179.50s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   179.50s         Checking existence of `Any (First Match)`
+    t =   179.50s         Capturing element debug description
+    t =   180.46s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   180.46s         Checking existence of `Any (First Match)`
+    t =   180.48s         Capturing element debug description
+    t =   181.52s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   181.53s         Checking existence of `Any (First Match)`
+    t =   181.54s         Capturing element debug description
+    t =   182.47s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   182.47s         Checking existence of `Any (First Match)`
+    t =   182.48s         Capturing element debug description
+    t =   183.54s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   183.54s         Checking existence of `Any (First Match)`
+    t =   183.56s         Capturing element debug description
+    t =   184.51s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   184.51s         Checking existence of `Any (First Match)`
+    t =   184.53s         Capturing element debug description
+    t =   185.52s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   185.52s         Checking existence of `Any (First Match)`
+    t =   185.92s Find the Any (First Match)
+    t =   186.10s Tap "Play saved" Button
+    t =   186.11s     Wait for com.apple.webapp to idle
+    t =   186.12s     Find the "Play saved" Button
+    t =   186.18s     Check for interrupting elements affecting "Play saved" Button
+    t =   186.53s     Synthesize event
+    t =   186.95s     Wait for com.apple.webapp to idle
+MARK lock-saved
+    t =   193.28s Pressing lock button
