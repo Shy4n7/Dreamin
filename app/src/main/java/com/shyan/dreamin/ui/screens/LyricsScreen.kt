@@ -134,7 +134,7 @@ private val LINE_STEP = 48.dp
 private val LINE_GAP = 25.dp
 private val LINE_END = 28.dp
 private val EDGE_TOP = 32.dp
-private val EDGE_BOTTOM = 84.dp
+private val EDGE_BOTTOM = 48.dp
 private const val LINE_MAX_ROWS = 7
 private const val LINE_MAX_GROWTH = 1.35f
 private val LINE_SIZES = floatArrayOf(1f, 0.86f, 0.74f, 0.64f, 0.55f)
@@ -349,7 +349,7 @@ private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineCl
         val width = constraints.maxWidth
         Layout({
             for (index in shown) key(index) {
-                BigLine(if (index < 0) title else lines[index].text, glide.motionOf(index), width, constraints.maxHeight, index >= 0) { onLineClick(index) }
+                BigLine(if (index < 0) title else lines[index].text, glide.motionOf(index), width, constraints.maxHeight, if (index < 0) null else ({ onLineClick(index) }))
             }
         }) { children, constraints ->
             val placeables = children.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
@@ -367,7 +367,7 @@ private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineCl
 }
 
 @Composable
-private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight: Int, isEnabled: Boolean, onClick: () -> Unit) {
+private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight: Int, onClick: (() -> Unit)?) {
     val density = LocalDensity.current
     val room = with(density) { pageWidth - SIDE.roundToPx() - LINE_END.roundToPx() }
     Text(
@@ -382,7 +382,8 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
                 val distance = motion.distance
                 val y = motion.top + motion.shift
                 // Lines go out at the edges of the page, where the light goes on behind them.
-                val edge = ((y + motion.height) / (motion.height + EDGE_TOP.toPx())).coerceIn(0f, 1f) * ((pageHeight - y) / EDGE_BOTTOM.toPx()).coerceIn(0f, 1f)
+                val edge = ((y + motion.height) / (motion.height + EDGE_TOP.toPx())).coerceIn(0f, 1f) *
+                    ((pageHeight - y) / (motion.height + EDGE_BOTTOM.toPx())).coerceIn(0f, 1f)
                 translationY = motion.shift
                 alpha = lineAlpha(distance) * edge * motion.presence
                 scaleX = lineScale(distance); scaleY = scaleX
@@ -391,7 +392,7 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
                 renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
                 compositingStrategy = if (blur > 0f) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
             }
-            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = isEnabled, onClick = onClick)
+            .then(if (onClick == null) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick))
     )
 }
 
