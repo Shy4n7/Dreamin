@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +83,8 @@ enum class Screen(val title: String, val icon: ImageVector) {
 fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var currentScreen by remember { mutableStateOf(Screen.Home) }
-    var isNowPlayingOpen by remember { mutableStateOf(false) }
+    // Kept when the phone is turned, so Sleep stays open on a phone that is put down sideways.
+    var isNowPlayingOpen by rememberSaveable { mutableStateOf(false) }
 
     val colors = SonicNocturneColors
     val reducedMotion by com.shyan.dreamin.ui.components.rememberSystemReducedMotion()
