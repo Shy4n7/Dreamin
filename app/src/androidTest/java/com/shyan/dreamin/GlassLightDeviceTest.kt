@@ -539,10 +539,14 @@ class GlassLightDeviceTest {
         TestReadout.onLight = { light++ }
         val thread = HandlerThread("n").apply { start() }
         ins.runOnMainSync { activity.window.addOnFrameMetricsAvailableListener({ _, _, _ -> app++ }, Handler(thread.looper)) }
-        val now = android.os.SystemClock.uptimeMillis()
-        for ((a, dt) in listOf(0 to 0L, 1 to 60L)) ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, a, 154f, 1065f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
-        Thread.sleep(8_000)
+        for (n in 0 until 6) {
+            val now = android.os.SystemClock.uptimeMillis()
+            for ((a, dt) in listOf(0 to 0L, 1 to 60L)) { ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(now, now + dt, a, 154f, 1065f, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false); Thread.sleep(60) }
+            Thread.sleep(8_000)
+            if (light > 0) break
+        }
         val cache = coil.Coil.imageLoader(ins.targetContext).memoryCache
+        val all = ArrayList<String>()
         fun phase(name: String, seconds: Int, during: () -> Unit = {}) {
             during(); Thread.sleep(3_000); light = 0; app = 0
             val from = vm.uiState.value.currentSong?.title
@@ -550,7 +554,7 @@ class GlassLightDeviceTest {
             Thread.sleep(seconds * 1000L)
             val s = (android.os.SystemClock.elapsedRealtime() - t) / 1000.0
             val info = android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }
-            Log.i("GLASS", "BG $name: processor %.1f%%, light ${light / seconds} fps, app ${app / seconds} fps, song '$from' then '${vm.uiState.value.currentSong?.title}', ${vm.uiState.value.playbackState.javaClass.simpleName} at ${vm.progressFlowMs()} s, memory ${info.totalPss / 1024} MB, covers held ${(cache?.size ?: 0) / 1_000_000} of ${(cache?.maxSize ?: 0) / 1_000_000} MB".format((android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / s))
+            Log.i("GLASS", "BG $name: processor %.1f%%, light $light frames, app $app frames in $seconds s, song '$from' then '${vm.uiState.value.currentSong?.title}', ${vm.uiState.value.playbackState.javaClass.simpleName} at ${vm.progressFlowMs()} s, memory ${info.totalPss / 1024} MB, covers held ${(cache?.size ?: 0) / 1_000_000} of ${(cache?.maxSize ?: 0) / 1_000_000} MB".format((android.os.Process.getElapsedCpuTime() - cpu) / 10.0 / s))
         }
         fun nearEnd() = ins.runOnMainSync { vm.seekTo(((vm.uiState.value.currentSong?.duration ?: 200_000L) - 4_000L).coerceAtLeast(0)) }
         phase("on screen, light still", 10)
