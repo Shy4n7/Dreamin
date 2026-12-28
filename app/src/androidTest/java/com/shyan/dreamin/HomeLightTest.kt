@@ -85,12 +85,12 @@ class HomeLightPictures {
         ins.runOnMainSync { vm.togglePlayPause() }; run(3500); Thread.sleep(300)
         val w = rule.activity.window.decorView.width; val h = rule.activity.window.decorView.height
         val d2 = SystemClock.uptimeMillis()
-        touch(MotionEvent.ACTION_DOWN, w * .02f, h * .7f, d2)
-        for (i in 1..4) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
+        touch(MotionEvent.ACTION_DOWN, w * .5f, h * .7f, d2)
+        for (i in 1..4) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
         val held = LightCount.drawn.get(0)
-        for (i in 5..18) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
+        for (i in 5..18) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.7f - i * .02f), d2); run(16); Thread.sleep(60) }
         log("light frames while scrolling ${LightCount.drawn.get(0) - held}")
-        touch(MotionEvent.ACTION_UP, w * .02f, h * .34f, d2); run(1500); Thread.sleep(300); shot("j_scrolled")
+        touch(MotionEvent.ACTION_UP, w * .5f, h * .34f, d2); run(1500); Thread.sleep(300); shot("j_scrolled")
         away(); shot("k_playing_after_background"); log("done ${counts()}")
     }
 
@@ -136,9 +136,9 @@ class HomeLightSpeed {
 
     private fun swipe(w: Int, h: Int, up: Boolean) {
         val d = SystemClock.uptimeMillis(); val from = if (up) .62f else .3f; val to = if (up) .3f else .62f
-        touch(MotionEvent.ACTION_DOWN, w * .02f, h * from, d)
-        for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .02f, h * (from + (to - from) * i / 20), d); Thread.sleep(16) }
-        touch(MotionEvent.ACTION_UP, w * .02f, h * to, d)
+        touch(MotionEvent.ACTION_DOWN, w * .5f, h * from, d)
+        for (i in 1..20) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (from + (to - from) * i / 20), d); Thread.sleep(16) }
+        touch(MotionEvent.ACTION_UP, w * .5f, h * to, d)
     }
 
     @org.junit.Test

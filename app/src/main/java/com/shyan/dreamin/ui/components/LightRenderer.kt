@@ -223,6 +223,7 @@ class LightRenderer(
             block()
         } catch (e: RuntimeException) {
             Log.w(TAG, "Light background is not available on this phone", e)
+            com.shyan.dreamin.TestReadout.lightError = "FAILED: ${e.message?.take(80)}"
             failed = true
             stopGl()
             mainHandler.post(onFailure)
@@ -291,9 +292,12 @@ class LightRenderer(
         val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
         val floatBuffers = "GL_EXT_color_buffer_float" in extensions || "GL_EXT_color_buffer_half_float" in extensions
         lightFormat = if (floatBuffers) GLES30.GL_RGBA16F else GLES30.GL_RGBA8
+        com.shyan.dreamin.TestReadout.gpuName = "${GLES30.glGetString(GLES30.GL_RENDERER)}${if (lightFormat == GLES30.GL_RGBA16F) "" else " 8 bit"}"
+        com.shyan.dreamin.TestReadout.lightOn = true
     }
 
     private fun stopGl() {
+        com.shyan.dreamin.TestReadout.lightOn = false
         if (display != EGL14.EGL_NO_DISPLAY) {
             // Destroying the context frees every buffer, texture and program that belongs to it.
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
@@ -509,6 +513,8 @@ class LightRenderer(
             return true
         }
         com.shyan.dreamin.LightCount.add(frame.place, SystemClock.uptimeMillis() - startMs)
+        com.shyan.dreamin.TestReadout.lightFrame(SystemClock.uptimeMillis() - startMs)
+        com.shyan.dreamin.TestReadout.place = frame.place.name
         if (!target.hasFrame) {
             val error = GLES30.glGetError()
             check(error == GLES30.GL_NO_ERROR) { "OpenGL error $error" }
