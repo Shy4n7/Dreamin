@@ -62,17 +62,12 @@ class MainActivity : ComponentActivity() {
                 if (maxRefreshMode != null) {
                     val lp = window.attributes
                     lp.preferredDisplayModeId = maxRefreshMode.modeId
+                    lp.preferredRefreshRate = maxRefreshMode.refreshRate
                     window.attributes = lp
                 }
             } catch (e: Exception) {
                 // Fallback gracefully if display mode is locked by OS
             }
-        }
-
-        // Android 15 and newer otherwise lower the rate to save power when a page moves slowly, like
-        // Now Playing does.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            window.setFrameRatePowerSavingsBalanced(false)
         }
 
         // Kick off DB connection on IO immediately — runs in parallel with Compose inflation
