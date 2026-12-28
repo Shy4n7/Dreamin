@@ -11,6 +11,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { anim: ['0', '1'] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -38,4 +41,5 @@ jobs:
           profile: pixel_6
           cores: 3
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash ./device.sh
+          disable-animations: ${{ matrix.anim == '0' }}
+          script: bash ./device.sh ${{ matrix.anim }}
