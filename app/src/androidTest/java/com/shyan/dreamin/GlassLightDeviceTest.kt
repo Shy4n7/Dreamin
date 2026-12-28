@@ -481,10 +481,11 @@ class GlassLightDeviceTest {
             if (action == 0) downAt = now
             ins.uiAutomation.injectInputEvent(android.view.MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }, false)
         }
-        touch(0, 309f, 2130f); Thread.sleep(60); touch(1, 309f, 2130f)
-        Thread.sleep(10_000)
         val frames = Collections.synchronizedList(mutableListOf<Pair<Long, com.shyan.dreamin.ui.components.LightFrame>>())
         TestReadout.onLight = { frames += android.os.SystemClock.uptimeMillis() to it }
+        for (i in 0 until 6) { touch(0, 309f, 2130f); Thread.sleep(60); touch(1, 309f, 2130f); Thread.sleep(8_000); if (frames.isNotEmpty()) break }
+        Log.i("GLASS", "opened: ${frames.size} frames, ${vm.uiState.value.playbackState.javaClass.simpleName}, ${vm.uiState.value.currentSong?.title}")
+        Thread.sleep(3_000)
         val taken = mutableListOf<Pair<String, Bitmap>>()
         fun take(name: String) { ins.uiAutomation.takeScreenshot()?.let { taken += name to Bitmap.createScaledBitmap(it.copy(Bitmap.Config.ARGB_8888, false), 432, 432 * it.height / it.width, true) } }
         fun watch(name: String, pictures: Boolean = false, change: () -> Unit) {
@@ -501,6 +502,7 @@ class GlassLightDeviceTest {
                 Thread.sleep(20)
             }
             val f = frames.toList()
+            if (f.isEmpty()) { Log.i("GLASS", "$name: no frames, states $states"); take("empty$name"); return }
             val rates = f.zipWithNext().filter { (a, b) -> b.first > a.first }.map { (a, b) -> (b.second.time - a.second.time) }
             Log.i("GLASS", "$name: song changed ${before != vm.uiState.value.currentSong?.id}, states $states, ${f.size} frames, glasses ${f.map { it.second.glass.toList() }.toSet().size}, " +
                 "centres ${f.map { it.second.coverX to it.second.coverY }.toSet()}, sizes ${f.map { it.second.coverSize }.toSet().size}, softness ${f.minOf { it.second.softness }}..${f.maxOf { it.second.softness }}, " +
