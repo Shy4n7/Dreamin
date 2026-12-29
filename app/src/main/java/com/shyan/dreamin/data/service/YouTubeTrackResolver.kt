@@ -212,6 +212,7 @@ object YouTubeTrackResolver {
                 .build()
 
             val text = NetworkService.httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) Log.w(TAG, "searchYouTubeMusic failed for '$trimmed': HTTP ${resp.code}")
                 if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
             }
             if (text.isBlank()) return@withContext emptyList()

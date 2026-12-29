@@ -41,6 +41,6 @@ class ShareFoundNetTest {
     private fun ask(q: String) = runBlocking(Dispatchers.IO) { val r = YouTubeTrackResolver.searchYouTubeMusic(q); println("NET ASK $q: ${r.size}"); r.take(8).forEach { println("NET   ${s(it)}") } }
     @Test fun all() {
         org.robolectric.shadows.ShadowLog.stream = java.io.PrintStream(object : java.io.OutputStream() { val b = StringBuilder(); override fun write(c: Int) { if (c == 10) { if ("searchYouTubeMusic failed" in b || "searchOnDevice attempt" in b) println("NET LOG ${b.take(200)}"); b.clear() } else b.append(c.toChar()) } })
-        listOf("english" to "37i9dQZF1DXcBWIGoYBM5M", "long" to "37i9dQZF1DX5Ejj0EkURtP", "hindi" to "37i9dQZF1DX0XUfTFmNBRM", "tamil" to "37i9dQZF1DX1i3hvzHpcQV", "rock" to "37i9dQZF1DWXRqgorJj26U").forEach { share(it.first, it.second) }
+        listOf("long" to "37i9dQZF1DX5Ejj0EkURtP", "rock" to "37i9dQZF1DWXRqgorJj26U", "tamil" to "37i9dQZF1DX1i3hvzHpcQV", "english" to "37i9dQZF1DXcBWIGoYBM5M").forEach { share(it.first, it.second) }
     }
 }
