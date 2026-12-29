@@ -19,8 +19,6 @@ private const val FARTHEST_GLIDE = 3
 private const val GLIDE_SPEED = 8.5f
 private const val GLIDE_DAMPING = 0.8f
 private const val LOOK_SPEED = 11f
-/** A blur is costly to redraw and cheap to move, so it changes in a few steps instead of with every picture. */
-private const val BLUR_STEP = 0.425f
 
 private val NEXT_ALPHA = floatArrayOf(1f, 0.5f, 0.43f, 0.36f, 0.29f, 0.26f)
 private val PAST_ALPHA = floatArrayOf(1f, 0.3f)
@@ -37,8 +35,11 @@ private fun FloatArray.at(distance: Float): Float {
 /** How a line looks that is [distance] lines after the sung one, or before it when below zero. */
 internal fun lineAlpha(distance: Float): Float = (if (distance < 0f) PAST_ALPHA else NEXT_ALPHA).at(abs(distance))
 internal fun lineScale(distance: Float): Float = 1f - (1f - RESTING_SCALE) * abs(distance).coerceAtMost(1f)
-/** The blur in dp, zero for the sung line. */
-internal fun lineBlur(distance: Float): Float = ((if (distance < 0f) PAST_BLUR else NEXT_BLUR).at(abs(distance)) / BLUR_STEP).let { if (LyricsTune.mode == 0) 0f else if (LyricsTune.mode == 2) it else it.roundToInt().toFloat() } * BLUR_STEP
+/**
+ * The blur in dp, zero for the sung line. It is costly to redraw and cheap to move, so it changes once on
+ * the way to the next line instead of with every picture.
+ */
+internal fun lineBlur(distance: Float): Float = (if (distance < 0f) PAST_BLUR else NEXT_BLUR).at(abs(distance).roundToInt().toFloat())
 
 /** Where one line is on its way: [shift] pixels from its place, and [distance] lines from the sung one. */
 @Stable
