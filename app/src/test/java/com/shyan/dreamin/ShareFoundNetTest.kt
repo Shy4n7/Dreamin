@@ -20,7 +20,7 @@ class ShareFoundNetTest {
     private fun share(name: String, id: String) = runBlocking(Dispatchers.IO) {
         val t0 = System.currentTimeMillis(); val d = SpotifyImportService.fetchPlaylistDetails(id) ?: run { println("NET $name: no playlist"); return@runBlocking }
         val language = IntelliMatchEngine.detectDominantPlaylistLanguage(d.tracks, d.title); val catalog = CatalogRepository(); val cache = ConcurrentHashMap<String, List<Song>>(); val before = ConcurrentHashMap<Int, Song>(); val after = ConcurrentHashMap<Int, Song>(); val maybe = ConcurrentHashMap<Int, Song>(); val gate = Semaphore(5)
-        val matcher = TrackMatcher(Matches(), { q, l -> catalog.searchOnDevice(q, limit = 8, targetLanguage = l, rejectHindi = false) })
+        val matcher = TrackMatcher(Matches(), { q, l -> catalog.searchOnDevice(q, limit = 15, targetLanguage = l, rejectHindi = false) })
         coroutineScope { d.tracks.forEachIndexed { i, t -> launch { gate.withPermit {
             val m = matcher.match(t, language, cache); m.song?.let { after[i] = it }; m.suggestion?.let { maybe[i] = it }
             val (base, full) = IntelliMatchEngine.decomposeTitle(t.title); val first = t.artist.split(",", "&", "feat.", "ft.", "/", ";").first().trim()

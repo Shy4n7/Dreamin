@@ -127,7 +127,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val importMatchDao = db.importMatchDao()
     private val trackMatcher = com.shyan.dreamin.data.recommendation.TrackMatcher(
         importMatchDao,
-        catalog = { query, language -> catalog.searchOnDevice(query, limit = 8, targetLanguage = language, rejectHindi = false) }
+        catalog = { query, language -> catalog.searchOnDevice(query, limit = 15, targetLanguage = language, rejectHindi = false) }
     )
     private val backupRepo = BackupRepository(getApplication(), db)
 
@@ -1090,7 +1090,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         songArtist = song.artist,
                         artworkUrl = song.artworkUrl,
                         duration = song.duration,
-                        confidenceScore = 2000
+                        confidenceScore = com.shyan.dreamin.data.recommendation.TrackMatcher.PICKED_BY_HAND
                     )
                 )
             } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
