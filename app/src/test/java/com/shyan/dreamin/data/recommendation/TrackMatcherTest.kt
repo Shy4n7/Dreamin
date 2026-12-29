@@ -45,9 +45,9 @@ class TrackMatcherTest {
 
     @Test
     fun `a longer cut stays when there is nothing closer`() {
-        assertEquals("long", match(listOf(song("long", "Espresso", "Sabrina Carpenter", 240)), emptyList()).song?.id)
+        assertEquals("long", match(listOf(song("long", "Espresso", "Sabrina Carpenter", 210)), emptyList()).song?.id)
         saved.clear()
-        assertEquals("yt_1", match(listOf(song("long", "Espresso", "Sabrina Carpenter", 240)), listOf(song("yt_1", "Espresso", "Sabrina Carpenter"))).song?.id)
+        assertEquals("yt_1", match(listOf(song("long", "Espresso", "Sabrina Carpenter", 210)), listOf(song("yt_1", "Espresso", "Sabrina Carpenter"))).song?.id)
     }
 
     @Test
