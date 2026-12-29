@@ -90,6 +90,7 @@ private val SLEEVE_MIN = 220.dp
 private const val SLEEVE_SHARE = 0.36f
 private val SLEEVE_CORNER = 22.dp
 private val BUTTON_HEIGHT = 56.dp
+private const val MISSING_NAMED = 2
 
 /** How many covers go side by side in a playlist of this many songs. */
 internal fun coversAcross(songs: Int): Int = when {
@@ -137,7 +138,8 @@ fun FirstOpeningScreen(state: PlayerUiState, vm: MusicPlayerViewModel) {
             backupProblem = state.backupProblem,
             onPaste = { vm.bringPlaylist(copiedText(context)) },
             onOpenBackup = backup.restore,
-            onStart = vm::finishFirstOpening
+            onStart = vm::finishFirstOpening,
+            onFindMissing = vm::findMissingAgain
         )
     }
 }
@@ -154,7 +156,8 @@ internal fun FirstOpeningPage(
     backupProblem: String?,
     onPaste: () -> Unit,
     onOpenBackup: () -> Unit,
-    onStart: () -> Unit
+    onStart: () -> Unit,
+    onFindMissing: (SpotifyImportState.Success) -> Unit = {}
 ) {
     val isBringing = bringing !is SpotifyImportState.Idle && bringing !is SpotifyImportState.Error
     BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
@@ -165,7 +168,7 @@ internal fun FirstOpeningPage(
             label = "first_opening",
             modifier = Modifier.widthIn(max = 520.dp).fillMaxSize()
         ) { hasLink ->
-            if (hasLink) ComingIn(bringing, sleeve, onStart) else AskForMusic(problem, backupProblem, sleeve, onPaste, onOpenBackup, onStart)
+            if (hasLink) ComingIn(bringing, sleeve, onStart, onFindMissing) else AskForMusic(problem, backupProblem, sleeve, onPaste, onOpenBackup, onStart)
         }
     }
 }
@@ -271,7 +274,7 @@ private fun AskForMusic(problem: String?, backupProblem: String?, sleeve: Dp, on
 
 /** The covers come into the sleeve while the songs are being found. */
 @Composable
-private fun ComingIn(bringing: SpotifyImportState, sleeve: Dp, onStart: () -> Unit) {
+private fun ComingIn(bringing: SpotifyImportState, sleeve: Dp, onStart: () -> Unit, onFindMissing: (SpotifyImportState.Success) -> Unit) {
     val colors = LocalDreaminColors.current
     val haptic = rememberDreaminHaptics()
     val progress = bringing as? SpotifyImportState.MatchingTracks
@@ -318,17 +321,34 @@ private fun ComingIn(bringing: SpotifyImportState, sleeve: Dp, onStart: () -> Un
             Spacer(Modifier.height(16.dp))
             Text(
                 when {
-                    found != null -> "It's in your Library now."
+                    found != null -> howItWent(found)
                     progress != null -> "Looking for ${progress.currentTrackName}, ${progress.currentTrackArtist}"
                     else -> ""
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { if (found != null) liveRegion = LiveRegionMode.Polite }
             )
+            if (found != null && found.unmatchedTracks.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                QuietButton("Try them again", isEnabled = !found.isLookingAgain) { haptic.tick(); onFindMissing(found) }
+            }
         }
+    }
+}
+
+/** Names the first few songs that are missing, so it is clear which ones. */
+internal fun howItWent(imported: SpotifyImportState.Success): String {
+    val missing = imported.unmatchedTracks.map { it.title }
+    return when {
+        missing.isEmpty() -> "It's in your Library now."
+        imported.isLookingAgain -> "Looking again for ${if (missing.size == 1) missing.single() else "${missing.size} songs"}"
+        imported.secondLook != null -> imported.secondLook
+        missing.size <= MISSING_NAMED -> "Not found: ${missing.joinToString(", ")}"
+        else -> "Not found: ${missing.take(MISSING_NAMED).joinToString(", ")} and ${missing.size - MISSING_NAMED} more"
     }
 }
 
@@ -380,12 +400,18 @@ private fun BrightButton(text: String, icon: ImageVector? = null, modifier: Modi
 
 /** As wide as the page, so starting without a playlist is as easy to see as pasting one. */
 @Composable
-private fun QuietButton(text: String, onClick: () -> Unit) {
+private fun QuietButton(text: String, isEnabled: Boolean = true, onClick: () -> Unit) {
     val colors = LocalDreaminColors.current
     Button(
         onClick = onClick,
+        enabled = isEnabled,
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceBright, contentColor = colors.onSurface),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.surfaceBright,
+            contentColor = colors.onSurface,
+            disabledContainerColor = colors.surfaceBright.copy(alpha = 0.5f),
+            disabledContentColor = colors.onSurface.copy(alpha = 0.5f)
+        ),
         border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth().heightIn(min = BUTTON_HEIGHT)
     ) {

@@ -572,6 +572,7 @@ private fun MainAppScaffold(
                                 vm.setSearchQuery(query)
                             },
                             onAddSuggestedTrack      = vm::addSuggestedTrackToPlaylist,
+                            onFindMissingAgain       = vm::findMissingAgain,
                             onCheckClipboard         = { vm.checkClipboard(context) },
                             onDismissDetectedSpotifyLink = vm::dismissDetectedSpotifyLink,
                             onSyncSpotifyPlaylist    = vm::syncSpotifyPlaylist,
