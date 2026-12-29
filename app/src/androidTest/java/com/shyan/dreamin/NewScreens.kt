@@ -77,7 +77,14 @@ class NewScreens {
         log("songs ${songs.size}: ${songs.joinToString { it.title }.take(700)}")
     }
     private fun play(k: Int) { ins.runOnMainSync { vm.playSongFromList(songs[k], songs) }; Thread.sleep(9000); log("playing ${vm.uiState.value.playbackState::class.simpleName} ${vm.uiState.value.currentSong?.title}") }
-    private fun openNowPlaying() = tapAt(w * .45f, h * .945f, 3000)
+    private fun openNowPlaying() {
+        repeat(3) {
+            if (find("Collapse now playing") != null) return
+            ins.runOnMainSync { activity.currentFocus?.clearFocus(); activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime()) }; Thread.sleep(1200)
+            tapAt(w * .45f, h * .945f, 3000)
+        }
+        log("now playing open ${find("Collapse now playing") != null}")
+    }
     private fun lyricsNow() = vm.uiState.value.lyricsState
 
     @org.junit.Test
