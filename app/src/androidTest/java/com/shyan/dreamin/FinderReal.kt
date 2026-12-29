@@ -244,7 +244,7 @@ class FinderReal {
     fun lyricskip() {
         start(); play(0); openNowPlaying(); ins.runOnMainSync { vm.toggleLyricsView() }
         val lines = LinkedHashMap<String, Int>()
-        fun look() { val t = vm.uiState.value.currentSong?.title.orEmpty(); val l = lyricsNow(); lines[t] = Regex("LyricLine|timeMs|startMs").findAll(l.toString()).count() }
+        fun look() { val t = vm.uiState.value.currentSong?.title.orEmpty(); val l = lyricsNow(); lines[t] = (l as? LyricsState.Success)?.lines?.size ?: 0 }
         repeat(8) { Thread.sleep(6000); look(); if (it == 1) shot("w1_lyrics", 540); if (it < 7) ins.runOnMainSync { vm.playNext() } }
         log("LYRICS $lines, open ${vm.uiState.value.isLyricsViewOpen}")
         repeat(7) { ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(2600) }; shot("w2_back", 540); repeat(7) { ins.runOnMainSync { vm.playNext() }; Thread.sleep(1500) }
