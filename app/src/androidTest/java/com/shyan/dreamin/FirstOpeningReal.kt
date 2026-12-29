@@ -80,7 +80,7 @@ class FirstOpeningReal {
             while (System.currentTimeMillis() - p0 < 25_000 && at < 4000) { Thread.sleep(500); ins.runOnMainSync { at = vm.position() } }
             log("plays ${s.title} by ${s.artist}: at $at ms, saved length ${s.duration} ms"); if (at >= 4000) played++; shot("w3_${songs.indexOf(s)}")
         }
-        val s = songs.first(); ins.runOnMainSync { vm.downloadSong(s) }; val d0 = System.currentTimeMillis(); while (System.currentTimeMillis() - d0 < 60_000 && s.id !in vm.uiState.value.downloads) Thread.sleep(500)
+        val s = songs.first(); ins.runOnMainSync { vm.downloadSong(s) }; val d0 = System.currentTimeMillis(); while (System.currentTimeMillis() - d0 < 60_000 && !vm.uiState.value.downloads.contains(s)) Thread.sleep(500)
         val file = runBlocking { vm.downloadRepo.getLocalFilePath(s.id) }; val length = file?.let { f -> runCatching { android.media.MediaMetadataRetriever().run { setDataSource(f); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION) } }.getOrElse { it.toString() } }
         log("downloaded ${s.title}: ${file?.let { java.io.File(it).length() }} bytes, length $length of ${s.duration}"); log("played $played of ${songs.size}")
     }
