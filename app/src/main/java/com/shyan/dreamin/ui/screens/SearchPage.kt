@@ -636,7 +636,7 @@ private fun LyricPlace(isLooking: Boolean) {
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.onSurface
             )
             Text(
-                if (isLooking) "A song with this line would be here." else "No song I'm sure of has this line. The songs below have similar names.",
+                if (isLooking) "If a song has this line, it shows up here." else "No sure match for this line. The songs below are the closest by name.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant
             )
         }
