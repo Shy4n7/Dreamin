@@ -115,6 +115,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 private const val BROWSE_REST_MS = 6_000L
+private const val BLUR_PAUSE_MS = 120L
 private const val SEEK_SETTLED_MS = 500L
 private const val SEEK_WAIT_MS = 2_000L
 private val LIST_EDGE = 20.dp
@@ -327,6 +328,7 @@ private fun TimedLyrics(
 @Composable
 private fun SungLines(lines: List<LyricLine>, sung: Int, title: String, onLineClick: (Int) -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { bringInBlurs() }
     val glide = remember(lines) { LinesGlide() }
     val isRunning = remember(glide) { booleanArrayOf(false) }
     val first = if (title.isBlank()) 0 else -1
@@ -384,7 +386,7 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
                 scaleX = lineScale(distance); scaleY = scaleX
                 transformOrigin = TransformOrigin(SIDE.toPx() / size.width.coerceAtLeast(1f), 0.5f)
                 // A blurred line moves as a finished picture. Without that, it would be blurred again on every frame.
-                compositingStrategy = if (canBlur && lineBlur(distance) > 0f) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
+                compositingStrategy = if (blurOf(distance) > 0f) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
             }
             .then(if (onClick == null) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick))
             // Room for the blur, which is wider than the text.
@@ -397,7 +399,7 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
             overflow = TextOverflow.Ellipsis,
             maxLines = LINE_MAX_ROWS,
             modifier = Modifier.graphicsLayer {
-                val blur = if (canBlur) blurRadius(lineBlur(motion.distance).dp.toPx()) else 0f
+                val blur = blurRadius(blurOf(motion.distance).dp.toPx())
                 renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
             }
         )
@@ -407,8 +409,19 @@ private fun BigLine(text: String, motion: LineMotion, pageWidth: Int, pageHeight
 /** Android widens the radius it is given to the softness it draws, which is what [softness] says. */
 private fun blurRadius(softness: Float): Float = ((softness - 0.5f) / 0.57735f).coerceAtLeast(0f)
 
-/** Before Android 12 there is no such blur, and the lines are only dimmer. */
-private val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+/** The strongest blur that is in use so far. Before Android 12 there is none, and the lines are only dimmer. */
+private var strongestBlur by mutableFloatStateOf(0f)
+
+private fun blurOf(distance: Float): Float = lineBlur(distance).coerceAtMost(strongestBlur)
+
+/** The first time a blur is drawn, the phone needs a moment to prepare it. One after the other, that is not seen. */
+private suspend fun bringInBlurs() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    for (blur in NEXT_BLUR) if (blur > strongestBlur) {
+        delay(BLUR_PAUSE_MS)
+        strongestBlur = blur
+    }
+}
 
 /** Every line has the same size, but for one with a word or a text that would not fit on the page. */
 @Composable
