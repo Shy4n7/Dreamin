@@ -89,6 +89,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val NIGHTS_KEPT_MS = 5_000L
         /** Leaves the start of the app to the songs and covers. */
         const val UPDATE_CHECK_DELAY_MS = 6_000L
+        const val MATCHES_AT_ONCE = 5
         const val OFFLINE_TO_BRING = "You're offline. Connect to the internet, then"
     }
 
@@ -142,6 +143,16 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** The link from the first opening. Library doesn't offer the same one again. */
     private var broughtLink: String? = null
     private var bringJob: Job? = null
+    /** Each import since the app was opened, by its playlist, to look for what is missing again. */
+    private val imports = java.util.concurrent.ConcurrentHashMap<Long, Import>()
+
+    /** [songs] are in the order of [tracks], with a null for each one that wasn't found. */
+    private class Import(
+        val tracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack>,
+        val songs: Array<Song?>,
+        val language: String
+    )
+
     private var openPlaylistJob: Job? = null
     private var colorExtractJob: Job? = null
     private var artworkJob: Job? = null
@@ -633,8 +644,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** Messages need a page that shows them, and Home comes a moment after the first opening goes. */
-    private suspend fun notifyOnceShown(text: String) {
+    private suspend fun waitForMessages() {
         _messages.subscriptionCount.first { it > 0 }
+    }
+
+    private suspend fun notifyOnceShown(text: String) {
+        waitForMessages()
         notify(text)
     }
 
@@ -682,7 +697,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             if (result is SpotifyImportState.Success || !isOffline) userPrefs.saveLinkToBring(null)
             val isOnFirstPage = _uiState.value.isFirstOpening
             if (result is SpotifyImportState.Success) {
-                if (!isOnFirstPage) notifyOnceShown("${result.playlistTitle} is here, ${result.matchedCount} of ${result.totalTracks} songs found")
+                if (!isOnFirstPage) {
+                    waitForMessages()
+                    notifyHowMany(result)
+                }
             } else {
                 val problem = if (isOffline) OFFLINE_TO_BRING else (result as? SpotifyImportState.Error)?.message ?: "Couldn't bring this playlist"
                 if (isOnFirstPage) showBringProblem(problem)
@@ -726,7 +744,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val suggestedArray = arrayOfNulls<Song>(total)
         val progressCounter = java.util.concurrent.atomic.AtomicInteger(0)
         val matchedCounter = java.util.concurrent.atomic.AtomicInteger(0)
-        val semaphore = Semaphore(5)
+        val semaphore = Semaphore(MATCHES_AT_ONCE)
         val queryCache = java.util.concurrent.ConcurrentHashMap<String, List<Song>>()
 
         kotlinx.coroutines.coroutineScope {
@@ -795,6 +813,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         // Songs that just weren't found are not news from Spotify.
         unmatchedTracks.forEach { unmatchableTrackSignatures.add(unmatchableSignature(newPlaylistId, it)) }
         playlistRepo.addSongs(newPlaylistId, matchedSongs)
+        imports[newPlaylistId] = Import(tracks, matchedArray, playlistLang)
 
         // Preload first batch of high-resolution cinematic covers in background
         val appCtx = getApplication<Application>()
@@ -823,6 +842,56 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 spotifyPlaylistId = spotifyPlaylistId
             )
         )
+    }
+
+    /** Looks for the missing songs of an import once more, and puts what turns up in its own place. */
+    fun findMissingAgain(before: SpotifyImportState.Success) {
+        val imported = imports[before.playlistId]
+        if (before.isLookingAgain || imported == null) return
+        viewModelScope.launch {
+            if (getApplication<Application>().isOffline()) return@launch showImport(before.copy(secondLook = "You're offline. Connect to the internet, then try again."))
+            showImport(before.copy(isLookingAgain = true, secondLook = null))
+            showImport(lookAgain(before, imported))
+        }
+    }
+
+    private suspend fun lookAgain(before: SpotifyImportState.Success, imported: Import): SpotifyImportState.Success = withContext(Dispatchers.IO) {
+        val permits = Semaphore(MATCHES_AT_ONCE)
+        kotlinx.coroutines.coroutineScope {
+            imported.tracks.forEachIndexed { index, track ->
+                if (imported.songs[index] == null) launch { permits.withPermit { imported.songs[index] = trackMatcher.match(track, imported.language).song } }
+            }
+        }
+        val known = playlistRepo.getSongs(before.playlistId).map { it.id }
+        val wanted = imported.songs.filterNotNull().distinctBy { it.id }
+        val found = wanted.filterNot { song -> before.matchedSongs.any { it.id == song.id } || song.id in known }
+        if (found.isNotEmpty()) {
+            playlistRepo.addSongs(before.playlistId, found, startPosition = playlistRepo.nextPosition(before.playlistId))
+            // Someone who changed the playlist meanwhile keeps their own order.
+            if (known == before.matchedSongs.map { it.id }) playlistRepo.updateSongPositions(before.playlistId, wanted.map { it.id })
+        }
+        before.copy(
+            matchedCount = wanted.size,
+            matchedSongs = wanted,
+            unmatchedTracks = before.unmatchedTracks.filter { track -> imported.tracks.indices.any { imported.songs[it] == null && imported.tracks[it].title == track.title && imported.tracks[it].artist == track.artist } },
+            isLookingAgain = false,
+            secondLook = if (found.isEmpty()) "Still not found. Sync the playlist later to try again." else null
+        )
+    }
+
+    /** Shows [imported] wherever it is on screen now, or says how it went when it isn't. */
+    private fun showImport(imported: SpotifyImportState.Success) {
+        val state = _uiState.value
+        when {
+            (state.bringing as? SpotifyImportState.Success)?.playlistId == imported.playlistId -> _uiState.update { it.copy(bringing = imported) }
+            (state.spotifyImportState as? SpotifyImportState.Success)?.playlistId == imported.playlistId -> _uiState.update { it.copy(spotifyImportState = imported) }
+            !imported.isLookingAgain -> notifyHowMany(imported)
+        }
+    }
+
+    private fun notifyHowMany(imported: SpotifyImportState.Success) {
+        val text = "${imported.playlistTitle} is here, ${imported.matchedCount} of ${imported.totalTracks} songs found"
+        if (imported.unmatchedTracks.isEmpty()) notify(text) else notify(imported.secondLook ?: text, "Try again") { findMissingAgain(imported) }
     }
 
     fun resolveAndAddUnmatchedTrack(
@@ -942,6 +1011,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(isSyncingSpotifyPlaylist = true) }
             // Reported back to the playlist page so the sync button can say how it went.
             var added = 0
+            var missing = 0
             var failed = false
             try {
                 val spotifyId = playlistRepo.getSpotifyPlaylistId(playlistId)
@@ -972,6 +1042,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                 newlyMatched.add(matched.copy(artworkUrl = art))
                             }
                         } else {
+                            missing++
                             unmatchableTrackSignatures.add(unmatchableSignature(playlistId, track))
                         }
                     }
@@ -995,7 +1066,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     id = System.nanoTime(),
                     playlistId = playlistId,
                     added = added,
-                    failed = failed
+                    failed = failed,
+                    missing = missing
                 )
                 _uiState.update { it.copy(isSyncingSpotifyPlaylist = false, spotifySyncResult = result) }
             }
