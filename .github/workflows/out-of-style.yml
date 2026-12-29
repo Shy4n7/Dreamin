@@ -43,7 +43,7 @@ jobs:
           mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - run: for n in 1 2 3 4 5 6; do bash ./gradlew assembleDebug assembleDebugAndroidTest > out.txt 2>&1 && break; tail -60 out.txt; grep -q "429" out.txt || exit 1; sleep 45; done; ls app/build/outputs/apk/androidTest/debug
       - run: |
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libegl1 mesa-utils libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 >/dev/null
           (Xvfb :99 -screen 0 1280x1024x24 +extension GLX >/dev/null 2>&1 &); sleep 2; echo "DISPLAY=:99" >> $GITHUB_ENV; echo "LIBGL_ALWAYS_SOFTWARE=1" >> $GITHUB_ENV; DISPLAY=:99 glxinfo -B | grep -i renderer | sed 's/^/## /'
