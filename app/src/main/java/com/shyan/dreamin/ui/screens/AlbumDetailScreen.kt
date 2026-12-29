@@ -202,28 +202,10 @@ fun AlbumDetailScreen(
 
                         // Title, Year, Artist, Track count
                         Column(modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(DreaminShapes.small)
-                                    .background(colors.primary.copy(alpha = 0.85f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    "MOVIE ALBUM",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
                             Text(
-                                text = album.title,
+                                text = album.title.uppercase(),
                                 color = Color.White,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = titleStyle(album.title),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -242,10 +224,10 @@ fun AlbumDetailScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "${if (album.year.isNotBlank()) "${album.year} • " else ""}${if (album.songs.isNotEmpty()) "${album.songs.size} tracks" else "${album.songCount} tracks"}",
-                                color = colors.secondary,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                text = listOf(album.year, songCount(if (album.songs.isNotEmpty()) album.songs.size else album.songCount))
+                                    .filter { it.isNotBlank() }.joinToString(", "),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -254,68 +236,13 @@ fun AlbumDetailScreen(
 
             // Action Buttons: Play All & Shuffle
             item(key = "album_action_buttons", contentType = "ActionButtons") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = onPlayAll,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                    ) {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "Play all",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Play all",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onShuffleAll,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.surfaceHighest.copy(alpha = 0.40f)
-                        )
-                    ) {
-                        Icon(
-                            Icons.Filled.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Shuffle",
-                            color = colors.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                PlayAndShuffle(album.songs.isNotEmpty(), onPlayAll, onShuffleAll, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
 
             // Tracklist Header
             item(key = "album_tracklist_header", contentType = "TracklistHeader") {
                 Text(
-                    text = "Tracklist",
+                    text = "Songs",
                     color = colors.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -332,7 +259,7 @@ fun AlbumDetailScreen(
                             .height(180.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = colors.onSurface, strokeWidth = 3.dp)
                     }
                 }
             } else if (album.songs.isEmpty()) {

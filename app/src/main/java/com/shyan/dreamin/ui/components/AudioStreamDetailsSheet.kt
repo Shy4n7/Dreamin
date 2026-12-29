@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
@@ -27,7 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.shyan.dreamin.data.model.AudioFormatInfo
 import com.shyan.dreamin.data.model.PlayerUiState
@@ -51,14 +49,6 @@ fun AudioStreamDetailsSheet(
     val sheetShape = DreaminShapes.sheet
 
     val fmt = state.currentAudioFormat ?: AudioFormatInfo()
-    val isYt = state.currentSongStreamSource == "youtube" || song?.id?.startsWith("yt_") == true
-    val isLossless = fmt.isLossless
-    val primaryAccent = when {
-        isLossless -> colors.success
-        isYt -> colors.error
-        else -> colors.primary
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceHigh.copy(alpha = 0.94f),
@@ -79,7 +69,6 @@ fun AudioStreamDetailsSheet(
             brush = Brush.verticalGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.30f),
-                    primaryAccent.copy(alpha = 0.15f),
                     Color.Transparent
                 )
             ),
@@ -102,21 +91,20 @@ fun AudioStreamDetailsSheet(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(DreaminShapes.medium)
-                        .background(primaryAccent.copy(alpha = 0.16f))
-                        .border(1.dp, primaryAccent.copy(alpha = 0.35f), DreaminShapes.medium),
+                        .background(Color.White.copy(alpha = 0.06f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isLossless) Icons.Outlined.GraphicEq else if (isYt) Icons.Filled.PlayArrow else Icons.Outlined.HighQuality,
+                        imageVector = Icons.Outlined.GraphicEq,
                         contentDescription = null,
-                        tint = primaryAccent,
+                        tint = colors.onSurface,
                         modifier = Modifier.size(24.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Audio stream specs",
+                        text = "Stream details",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -176,11 +164,10 @@ fun AudioStreamDetailsSheet(
 
             // Technical Grid
             Text(
-                text = "STREAM PROPERTIES",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                letterSpacing = 1.sp
+                text = "What is playing now",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
             )
             Spacer(modifier = Modifier.height(10.dp))
 

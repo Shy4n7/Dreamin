@@ -645,7 +645,7 @@ class MusicService : MediaLibraryService() {
 
     private fun buildFavoriteButton(isFavorite: Boolean): CommandButton {
         return CommandButton.Builder()
-            .setDisplayName(if (isFavorite) "Favorited" else "Favorite")
+            .setDisplayName(if (isFavorite) "Favourited" else "Favourite")
             .setIconResId(
                 if (isFavorite) com.shyan.dreamin.R.drawable.ic_heart
                 else com.shyan.dreamin.R.drawable.ic_heart_outline

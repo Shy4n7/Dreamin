@@ -168,7 +168,7 @@ internal fun PlaylistEditHeader(
             Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             if (playlist.coverUrl != null) {
                 TextButton(onClick = onRemoveCover, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text("Remove cover", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.primary)
+                    Text("Remove cover", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 }
             }
         }
@@ -177,7 +177,7 @@ internal fun PlaylistEditHeader(
 
 /** Long names get smaller letters, so that they still fit next to the cover. */
 @Composable
-private fun titleStyle(name: String): TextStyle {
+internal fun titleStyle(name: String): TextStyle {
     val type = MaterialTheme.typography
     val style = when {
         name.length <= 10 -> type.headlineMedium

@@ -270,7 +270,7 @@ private fun AlbumOptionsSheet(
         subtitle = listOfNotNull(
             album.artist.takeIf { it.isNotBlank() },
             album.songCount.takeIf { it > 0 }?.let(::songsLabel)
-        ).joinToString(" • ").ifBlank { "Album" },
+        ).joinToString(", ").ifBlank { "Album" },
         artworkUrl = album.displayArtworkUrl,
         actions = listOfNotNull(
             SongMenuActions.play { vm.play(source, shuffle = false, onStarted = onOpenNowPlaying) },

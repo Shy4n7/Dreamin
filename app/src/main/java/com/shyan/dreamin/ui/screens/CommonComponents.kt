@@ -294,7 +294,7 @@ fun SongRow(
             if (rank != null) {
                 Text(
                     text = String.format("%02d", rank),
-                    color = if (rank <= 3) colors.secondary else colors.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = if (rank <= 3) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(28.dp)

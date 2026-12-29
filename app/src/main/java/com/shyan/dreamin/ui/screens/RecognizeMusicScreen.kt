@@ -135,47 +135,21 @@ fun RecognizeMusicScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize().background(colors.background)) {
+        HeaderGlow(Color(state.dominantColor))
+    }
     Scaffold(
-        containerColor = colors.background,
+        containerColor = Color.Transparent,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
+            Box(Modifier.statusBarsPadding().padding(horizontal = PAGE_PADDING)) {
+                PageHeader(
+                    "RECOGNIZE",
+                    "Find the song that is playing near you",
+                    onBack = {
                         MusicRecognitionService.stopRecognition()
                         onBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Recognize music",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                // History button
-                IconButton(onClick = { showHistorySheet = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.History,
-                        contentDescription = "Recognition history",
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                ) { HeaderAction(Icons.Outlined.History, "Recognition history") { showHistorySheet = true } }
             }
         }
     ) { padding ->
@@ -243,7 +217,7 @@ fun RecognizeMusicScreen(
                                             val currentAlpha = (1f - phase) * 0.45f
 
                                             drawCircle(
-                                                color = colors.primary.copy(alpha = currentAlpha),
+                                                color = Color.White.copy(alpha = currentAlpha),
                                                 radius = currentRadius,
                                                 center = center,
                                                 style = Stroke(width = 2.5.dp.toPx())
@@ -259,17 +233,10 @@ fun RecognizeMusicScreen(
                                     .size(130.dp)
                                     .scale(buttonScale)
                                     .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(
-                                                colors.primary,
-                                                colors.primaryDim
-                                            )
-                                        )
-                                    )
+                                    .background(Color.White)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(bounded = true, color = Color.White)
+                                        indication = ripple(bounded = true, color = Color.Black)
                                     ) {
                                         if (!isListening && !isAnalyzing) {
                                             startListening()
@@ -280,7 +247,7 @@ fun RecognizeMusicScreen(
                                 Icon(
                                     imageVector = Icons.Filled.MusicNote,
                                     contentDescription = "Tap to recognize",
-                                    tint = Color.White,
+                                    tint = colors.background,
                                     modifier = Modifier.size(52.dp)
                                 )
                             }
@@ -291,9 +258,9 @@ fun RecognizeMusicScreen(
                         // Status Label
                         Text(
                             text = when {
-                                isListening -> "Listening to music..."
-                                isAnalyzing -> "Identifying song..."
-                                isNotFound -> "No match found"
+                                isListening -> "Listening"
+                                isAnalyzing -> "Looking for the song"
+                                isNotFound -> "No song found"
                                 isError -> (curState as MusicRecognitionService.RecognitionState.Error).message
                                 else -> "Tap to recognize"
                             },
@@ -307,11 +274,11 @@ fun RecognizeMusicScreen(
 
                         Text(
                             text = when {
-                                isListening -> "Hold your phone close to the music source"
-                                isAnalyzing -> "Comparing acoustic fingerprint with catalog..."
-                                isNotFound -> "Couldn't identify track. Please tap to try again."
-                                isError -> "Tap to try again."
-                                else -> "Identify songs playing around you instantly"
+                                isListening -> "Hold your phone close to the music"
+                                isAnalyzing -> "This takes a few seconds"
+                                isNotFound -> "Move closer to the music and try again"
+                                isError -> "Tap to try again"
+                                else -> "Hold your phone close to the music"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant,
@@ -320,15 +287,7 @@ fun RecognizeMusicScreen(
 
                         if (isNotFound || isError) {
                             Spacer(modifier = Modifier.height(18.dp))
-                            Button(
-                                onClick = { startListening() },
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
-                                shape = DreaminShapes.large
-                            ) {
-                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Try again")
-                            }
+                            WideButton(Icons.Filled.Refresh, "Try again", colors.surfaceHighest, colors.onSurface, true, { startListening() })
                         }
                     }
                 }
@@ -384,7 +343,7 @@ fun RecognizeMusicScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No recognized songs yet.",
+                            text = "No songs recognized yet",
                             color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -451,7 +410,7 @@ fun RecognizeMusicScreen(
                                     Icon(
                                         imageVector = Icons.Filled.PlayArrow,
                                         contentDescription = "Play",
-                                        tint = colors.primary
+                                        tint = colors.onSurface
                                     )
                                 }
                                 MoreOptionsButton(onClick = openMenu)
@@ -489,9 +448,9 @@ private fun RecognizedMatchCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(DreaminShapes.xl)
-            .background(colors.surfaceContainer.copy(alpha = 0.75f))
-            .border(1.dp, colors.primary.copy(alpha = 0.35f), DreaminShapes.xl)
+            .clip(DreaminShapes.large)
+            .background(colors.surfaceHighest.copy(alpha = 0.78f))
+            .border(1.dp, Color.White.copy(alpha = 0.09f), DreaminShapes.large)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -521,7 +480,7 @@ private fun RecognizedMatchCard(
         Spacer(modifier = Modifier.height(4.dp))
 
         // Artist & Album
-        val subtitle = if (album.isNotBlank()) "${song.artist} • $album" else song.artist
+        val subtitle = if (album.isNotBlank()) "${song.artist}, $album" else song.artist
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -538,38 +497,17 @@ private fun RecognizedMatchCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Button(
-                onClick = onPlay,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                shape = DreaminShapes.large,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Play now", fontWeight = FontWeight.Bold)
-            }
-
-            OutlinedButton(
-                onClick = onRecognizeAgain,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                shape = DreaminShapes.large,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
-            ) {
-                Text("Scan again", color = Color.White)
-            }
+            WideButton(Icons.Filled.PlayArrow, "Play", Color.White, colors.background, true, onPlay, Modifier.weight(1f))
+            WideButton(null, "Listen again", colors.surfaceContainer, colors.onSurface, true, onRecognizeAgain, Modifier.weight(1f))
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.weight(1f).height(44.dp)) {
-                Icon(SongMenuActions.addToPlaylist {}.icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                Icon(SongMenuActions.addToPlaylist {}.icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Add to playlist", color = colors.primary, fontWeight = FontWeight.Bold)
+                Text("Add to playlist", color = colors.onSurface, fontWeight = FontWeight.Bold)
             }
             MoreOptionsButton(onClick = { menu.openSong(song) }, size = 44.dp)
         }

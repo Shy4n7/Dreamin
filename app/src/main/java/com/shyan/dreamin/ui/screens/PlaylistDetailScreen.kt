@@ -777,7 +777,7 @@ fun PlaylistDetailScreen(
                                     }
                                 } else {
                                     Text(
-                                        "No songs in playlist yet. Tap below to search and add tracks from the catalog.",
+                                        "No songs yet. Tap below to find some.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.onSurfaceVariant
                                     )
@@ -800,7 +800,7 @@ fun PlaylistDetailScreen(
                                 modifier = Modifier.fillMaxWidth().padding(32.dp)
                             ) {
                                 Text(
-                                    "No tracks found for \"$searchQuery\"",
+                                    "No songs found for \"$searchQuery\"",
                                     color = colors.onSurface,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
@@ -1022,7 +1022,7 @@ fun PlaylistDetailScreen(
                             color = colors.onSurface
                         )
                         Text(
-                            text = if (selectedSongIds.size == filteredSongs.size) "All tracks" else "of ${filteredSongs.size} tracks",
+                            text = if (selectedSongIds.size == filteredSongs.size) "All songs" else "of ${songCount(filteredSongs.size)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
@@ -1066,7 +1066,7 @@ fun PlaylistDetailScreen(
                                 isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Added $count tracks to queue", duration = SnackbarDuration.Short)
+                                    snackbarHostState.showSnackbar("Added ${songCount(count)} to the queue", duration = SnackbarDuration.Short)
                                 }
                             },
                             enabled = selectedSongIds.isNotEmpty(),
@@ -1092,7 +1092,7 @@ fun PlaylistDetailScreen(
                                 isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Downloading $count tracks...", duration = SnackbarDuration.Short)
+                                    snackbarHostState.showSnackbar("Downloading ${songCount(count)}", duration = SnackbarDuration.Short)
                                 }
                             },
                             enabled = selectedSongIds.isNotEmpty(),
@@ -1118,7 +1118,7 @@ fun PlaylistDetailScreen(
                                 isEditing = false
                                 selectedSongIds.clear()
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Removed $count tracks from playlist", duration = SnackbarDuration.Short)
+                                    snackbarHostState.showSnackbar("Removed ${songCount(count)} from the playlist", duration = SnackbarDuration.Short)
                                 }
                             },
                             enabled = selectedSongIds.isNotEmpty(),
@@ -1296,7 +1296,7 @@ fun AddSongsToPlaylistDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search songs, artists, albums...", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) },
+                    placeholder = { Text("Search songs, artists and albums", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) },
                     singleLine = true,
                     leadingIcon = {
                         Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -1329,7 +1329,7 @@ fun AddSongsToPlaylistDialog(
 
                 if (query.isBlank()) {
                     Text(
-                        "Suggestions from Favorites & Trending",
+                        "From your favourites and the charts",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onSurfaceVariant,

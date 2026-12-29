@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shyan.dreamin.data.model.AutoEqCatalog
@@ -102,11 +101,10 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                     modifier = Modifier
                         .size(44.dp)
                         .clip(DreaminShapes.medium)
-                        .background(accent.copy(alpha = 0.16f))
-                        .border(1.dp, accent.copy(alpha = 0.35f), DreaminShapes.medium),
+                        .background(Color.White.copy(alpha = 0.06f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -132,7 +130,7 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
 
             // Everything below is dimmed, but still usable, while effects are off.
             Column(Modifier.alpha(if (eq.isEnabled) 1f else 0.45f)) {
-                SoundSectionTitle("PRESET")
+                SoundSectionTitle("Preset")
                 val presets = remember(eq.availablePresets, eq.selectedPresetName) {
                     if (eq.selectedPresetName == "Custom") eq.availablePresets + "Custom" else eq.availablePresets
                 }
@@ -149,7 +147,7 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                     }
                 }
 
-                SoundSectionTitle("EQUALIZER")
+                SoundSectionTitle("Equalizer")
                 if (eq.bands.isEmpty()) {
                     Text(
                         "Play a song to adjust the bands.",
@@ -162,7 +160,7 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                     }
                 }
 
-                SoundSectionTitle("EFFECTS")
+                SoundSectionTitle("Effects")
                 SoundCard {
                     SoundStrengthSlider(
                         label = "Bass boost",
@@ -177,11 +175,11 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                     )
                 }
 
-                SoundSectionTitle("AUTOEQ")
+                SoundSectionTitle("Your headphones")
                 SoundAutoEqSection(active = eq.activeAutoEqProfile, deviceName = deviceName)
             }
 
-            SoundSectionTitle("VOLUME")
+            SoundSectionTitle("Volume")
             SoundCard { SoundVolumeBoost(isOn = eq.isLoudnessNormalizationEnabled, gainMb = eq.loudnessGainMb) }
 
             Spacer(Modifier.height(28.dp))
@@ -195,10 +193,9 @@ private fun SoundSectionTitle(text: String) {
     Spacer(Modifier.height(22.dp))
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = colors.onSurfaceVariant,
-        letterSpacing = 1.sp
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = colors.onSurface
     )
     Spacer(Modifier.height(10.dp))
 }

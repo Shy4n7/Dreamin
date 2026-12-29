@@ -1,5 +1,6 @@
 package com.shyan.dreamin.ui.components
 
+import com.shyan.dreamin.ui.theme.DreaminShapes
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
 import androidx.compose.material3.Snackbar
@@ -21,9 +22,10 @@ fun DreaminSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modif
     SnackbarHost(hostState = hostState, modifier = modifier) { data ->
         Snackbar(
             snackbarData = data,
-            containerColor = colors.surfaceContainer,
+            shape = DreaminShapes.large,
+            containerColor = colors.surfaceHighest,
             contentColor = Color.White,
-            actionColor = colors.primary
+            actionColor = Color.White
         )
     }
 }
