@@ -39,8 +39,8 @@ class ShareFoundNetTest {
         }
     }
     private fun ask(q: String) = runBlocking(Dispatchers.IO) { val r = YouTubeTrackResolver.searchYouTubeMusic(q); println("NET ASK $q: ${r.size}"); r.take(8).forEach { println("NET   ${s(it)}") } }
-    @Test fun a_ask() { org.robolectric.shadows.ShadowLog.stream = System.out; listOf("One Dance Drake", "Hotline Bling Drake", "Veezha Veera (From \"O.M: Operation Mole\") Sai Abhyankkar", "Veezha Veera Sai Abhyankkar", "FA FA FA Sai Abhyankkar", "Vari Vari (Unna Kaadhaliche) Dhee", "Aasa Pulla G. V. Prakash", "Kannukulla Sai Abhyankkar").forEach(::ask)
-        listOf("w1Smzzw_w7Q", "LJzp_mDxaT0").forEach { println("NET STREAM $it ${YtMusicFallbackResolver.fetchAudioStreamUrl(it)?.take(120)}") } }
-    @Test fun b_tamil() = share("tamil", "37i9dQZF1DX1i3hvzHpcQV")
-    @Test fun c_trending() = share("tamil 2", "37i9dQZF1DX4Im4BTs2WMg")
+    @Test fun all() {
+        org.robolectric.shadows.ShadowLog.stream = java.io.PrintStream(object : java.io.OutputStream() { val b = StringBuilder(); override fun write(c: Int) { if (c == 10) { if ("searchYouTubeMusic failed" in b || "searchOnDevice attempt" in b) println("NET LOG ${b.take(200)}"); b.clear() } else b.append(c.toChar()) } })
+        listOf("english" to "37i9dQZF1DXcBWIGoYBM5M", "long" to "37i9dQZF1DX5Ejj0EkURtP", "hindi" to "37i9dQZF1DX0XUfTFmNBRM", "tamil" to "37i9dQZF1DX1i3hvzHpcQV", "rock" to "37i9dQZF1DWXRqgorJj26U").forEach { share(it.first, it.second) }
+    }
 }

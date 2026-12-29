@@ -67,5 +67,23 @@ class FirstOpeningReal {
         val saved = com.shyan.dreamin.data.local.LibraryBackup(listOf(com.shyan.dreamin.data.local.SavedPlaylist("Old phone", 1L, listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", ""), com.shyan.dreamin.data.local.SavedSong("a2", "Two", "Someone", "")))), listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", "")))
         ins.runOnMainSync { vm.bringBackup(file("b.json", com.shyan.dreamin.data.local.BackupFile.write(saved, 1L))) }; if (has(By.textContains("send you notifications"), 6000)) { shot("v2_question"); tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))) }; shot("v3_restored", 720); assertEquals(listOf("Old phone" to 2), playlists()); log("restored ${playlists()}")
     }
+    /** Songs that only the second source has: they come in, play and download. */
+    @Test fun h_english() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); copy(SHORT); val t = System.currentTimeMillis(); tap(By.text("Paste it"))
+        while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 200_000 && vm.uiState.value.bringProblem == null) { "${vm.uiState.value.bringing} ${vm.uiState.value.bringProblem}" }; Thread.sleep(200) }
+        val done = vm.uiState.value.bringing as SpotifyImportState.Success; Thread.sleep(1500); shot("w1_english", 720); log("english: ${done.matchedCount} of ${done.totalTracks} after ${System.currentTimeMillis() - t} ms, missing ${done.unmatchedTracks.map { it.title }}")
+        tap(By.text("Go to Home")); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); shot("w2_home", 720)
+        val songs = done.matchedSongs.filter { it.id.startsWith("yt_") }.take(3); var played = 0
+        for (s in songs) {
+            log("stream for ${s.title}: ${com.shyan.dreamin.data.service.YtMusicFallbackResolver.fetchAudioStreamUrl(s.id.removePrefix("yt_"))?.take(80)}")
+            ins.runOnMainSync { vm.playSong(s) }; val p0 = System.currentTimeMillis(); var at = 0L
+            while (System.currentTimeMillis() - p0 < 25_000 && at < 4000) { Thread.sleep(500); ins.runOnMainSync { at = vm.position() } }
+            log("plays ${s.title} by ${s.artist}: at $at ms, saved length ${s.duration} ms"); if (at >= 4000) played++; shot("w3_${songs.indexOf(s)}")
+        }
+        val s = songs.first(); ins.runOnMainSync { vm.downloadSong(s) }; val d0 = System.currentTimeMillis(); while (System.currentTimeMillis() - d0 < 60_000 && s.id !in vm.uiState.value.downloads) Thread.sleep(500)
+        val file = runBlocking { vm.downloadRepo.getLocalFilePath(s.id) }; val length = file?.let { f -> runCatching { android.media.MediaMetadataRetriever().run { setDataSource(f); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION) } }.getOrElse { it.toString() } }
+        log("downloaded ${s.title}: ${file?.let { java.io.File(it).length() }} bytes, length $length of ${s.duration}"); log("played $played of ${songs.size}")
+    }
+    private fun MusicPlayerViewModel.position(): Long { val f = MusicPlayerViewModel::class.java.getDeclaredField("controller").apply { isAccessible = true }; return (f.get(this) as? androidx.media3.common.Player)?.currentPosition ?: -1L }
     private companion object { const val LONG = "https://open.spotify.com/playlist/37i9dQZF1DX0XUfTFmNBRM?si=1"; const val SHORT = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" }
 }
