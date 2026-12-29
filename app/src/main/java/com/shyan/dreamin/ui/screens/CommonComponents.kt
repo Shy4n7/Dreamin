@@ -712,7 +712,7 @@ fun CreatePlaylistDialog(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             TextButton(onClick = { onFindMissingAgain(st) }, enabled = !st.isLookingAgain) {
-                                                Text(if (st.isLookingAgain) "Looking" else "Try again", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                                Text(if (st.isLookingAgain) "Looking" else "Try again", color = colors.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                             }
                                         }
 
