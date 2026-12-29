@@ -218,7 +218,8 @@ class NewScreens {
     /** How long the app stands still when Lyrics opens for the first time, and again, and what it does then. */
     @org.junit.Test
     fun lyricsopen() {
-        val label = InstrumentationRegistry.getArguments().getString("label")
+        val label = InstrumentationRegistry.getArguments().getString("label"); val blur = InstrumentationRegistry.getArguments().getString("blur")
+        runCatching { Class.forName("com.shyan.dreamin.ui.screens.LyricsTune").getField("mode").setInt(null, blur?.toInt() ?: 1) }
         start(); play(3); openNowPlaying(); Thread.sleep(3000)
         @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
         val words = listOf("The last bus left an hour ago", "I know your window by its light", "மழை நிற்கும் வரை இங்கே இரு", "Stay a while, let it rain", "ਮੈਂ ਤੇਰੀ ਖਿੜਕੀ ਜਾਣਦਾ ਹਾਂ")

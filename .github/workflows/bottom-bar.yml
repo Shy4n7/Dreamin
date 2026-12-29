@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["lyrics"]' || contains(github.event.head_commit.message, '[pictures]') && '["ownlines"]' || contains(github.event.head_commit.message, '[open]') && '["lyricsopen"]' || '["lyricscost","lyricscostbig"]') }}
+        what: ${{ fromJSON(contains(github.event.head_commit.message, '[device]') && '["lyrics"]' || contains(github.event.head_commit.message, '[pictures]') && '["ownlines"]' || contains(github.event.head_commit.message, '[open]') && '["lyricsopennew","lyricsopennoblur","lyricsopenbefore","lyricscost","lyricscostbig"]' || '["lyricscost","lyricscostbig"]') }}
         gpu: [host]
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +95,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
-      - if: startsWith(matrix.what, 'lyrics') && matrix.what != 'lyrics'
+      - if: startsWith(matrix.what, 'lyricscost') || matrix.what == 'lyricsopenbefore'
         run: |
           mkdir base; git archive HEAD | tar -x -C base; cd base; S=app/src/main/java/com/shyan/dreamin/ui
           git show 7547000:$S/screens/LyricsScreen.kt > $S/screens/LyricsScreen.kt; unlink $S/screens/LineGlide.kt; unlink $S/theme/LyricsFont.kt

@@ -39,7 +39,7 @@ internal fun lineScale(distance: Float): Float = 1f - (1f - RESTING_SCALE) * abs
  * The blur in dp, zero for the sung line. It is costly to redraw and cheap to move, so it changes once on
  * the way to the next line instead of with every picture.
  */
-internal fun lineBlur(distance: Float): Float = (if (distance < 0f) PAST_BLUR else NEXT_BLUR).at(abs(distance).roundToInt().toFloat())
+internal fun lineBlur(distance: Float): Float = (if (distance < 0f) PAST_BLUR else NEXT_BLUR).let { b -> if (LyricsTune.mode == 0) 0f else b.at(if (LyricsTune.mode == 2) abs(distance) else abs(distance).roundToInt().toFloat()) }
 
 /** Where one line is on its way: [shift] pixels from its place, and [distance] lines from the sung one. */
 @Stable
