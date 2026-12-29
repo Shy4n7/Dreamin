@@ -65,7 +65,7 @@ class FirstOpeningReal {
         val vm = open(); assertTrue(has(By.text("Bring your music"))); fun file(name: String, text: String) = android.net.Uri.fromFile(java.io.File(context.cacheDir, name).apply { writeText(text) })
         ins.runOnMainSync { vm.bringBackup(file("a.json", "hello")) }; Thread.sleep(1500); log("not a backup: ${vm.uiState.value.backupProblem}"); shot("v1_not_a_backup"); assertTrue(vm.uiState.value.isFirstOpening)
         val saved = com.shyan.dreamin.data.local.LibraryBackup(listOf(com.shyan.dreamin.data.local.SavedPlaylist("Old phone", 1L, listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", ""), com.shyan.dreamin.data.local.SavedSong("a2", "Two", "Someone", "")))), listOf(com.shyan.dreamin.data.local.SavedSong("a1", "One", "Someone", "")))
-        ins.runOnMainSync { vm.bringBackup(file("b.json", com.shyan.dreamin.data.local.BackupFile.write(saved, 1L))) }; if (has(By.textContains("send you notifications"), 6000)) { shot("v2_question"); tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))) }; shot("v3_restored", 720); assertEquals(listOf("Old phone" to 2), playlists()); log("restored ${playlists()}")
+        ins.runOnMainSync { vm.bringBackup(file("b.json", com.shyan.dreamin.data.local.BackupFile.write(saved, 1L))) }; if (has(By.textContains("send you notifications"), 6000)) { shot("v2_question"); tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))) }; shot("v3_restored", 720); assertEquals(listOf("Old phone" to 2), playlists()); log("restored ${playlists()}"); Thread.sleep(2500); shot("v4_purple"); colour(vm, "restored backup"); assertTrue("$wrong", wrong.isEmpty())
     }
     /** Songs that only the second source has: they come in, play and download. */
     @Test fun h_english() {
@@ -83,6 +83,22 @@ class FirstOpeningReal {
         val s = songs.first(); ins.runOnMainSync { vm.downloadSong(s) }; val d0 = System.currentTimeMillis(); while (System.currentTimeMillis() - d0 < 60_000 && s.id !in vm.uiState.value.downloads) Thread.sleep(500)
         val file = runBlocking { vm.downloadRepo.getLocalFilePath(s.id) }; val length = file?.let { f -> runCatching { android.media.MediaMetadataRetriever().run { setDataSource(f); extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION) } }.getOrElse { it.toString() } }
         log("downloaded ${s.title}: ${file?.let { java.io.File(it).length() }} bytes, length $length of ${s.duration}"); log("played $played of ${songs.size}")
+    }
+    private val PURPLE = 0xFF6C5CE7.toInt()
+    private fun colour(vm: MusicPlayerViewModel, where: String, isOwn: Boolean = true) { val c = vm.uiState.value.dominantColor; log("colour $where: %08X %s".format(c, if ((c == PURPLE) == isOwn) "OK" else "WRONG")); if ((c == PURPLE) != isOwn) wrong += where }
+    private val wrong = mutableListOf<String>()
+    /** Dreamin's own purple stays until a song plays, whatever is brought or opened. */
+    @Test fun i_colours() {
+        val vm = open(); assertTrue(has(By.text("Bring your music"))); Thread.sleep(2500); shot("x1_first", 720); colour(vm, "first page"); copy(LONG); tap(By.text("Paste it")); val t = System.currentTimeMillis()
+        while ((vm.uiState.value.bringing as? SpotifyImportState.MatchingTracks)?.let { it.currentTrackIndex * 5 >= it.totalTracks * 2 } != true) { check(System.currentTimeMillis() - t < 100_000) { "${vm.uiState.value.bringing}" }; if (vm.uiState.value.bringing is SpotifyImportState.Success) break; Thread.sleep(60) }
+        shot("x2_coming", 720); colour(vm, "songs coming in"); while (vm.uiState.value.bringing !is SpotifyImportState.Success) { check(System.currentTimeMillis() - t < 200_000) { "${vm.uiState.value.bringing}" }; Thread.sleep(200) }
+        Thread.sleep(3500); shot("x3_done", 720); colour(vm, "all there"); tap(By.text("Go to Home")); if (has(By.textContains("send you notifications"), 4000)) tap(By.text(java.util.regex.Pattern.compile("(?i)allow"))); Thread.sleep(3500); shot("x4_home", 720); colour(vm, "Home")
+        val list = vm.uiState.value.playlists.first(); ins.runOnMainSync { vm.openPlaylist(list.id) }; Thread.sleep(3500); shot("x5_playlist"); colour(vm, "playlist open"); device.pressBack(); Thread.sleep(2500); colour(vm, "back from the playlist"); shot("x6_back")
+        tap(By.desc("Library")); Thread.sleep(2500); shot("x7_library"); colour(vm, "Library"); tap(By.desc("Home")); Thread.sleep(1500)
+        ins.runOnMainSync { vm.setSearchQuery("Saiyaara") }; val a0 = System.currentTimeMillis(); while (vm.uiState.value.searchAlbumResults.isEmpty() && System.currentTimeMillis() - a0 < 20_000) Thread.sleep(300)
+        vm.uiState.value.searchAlbumResults.firstOrNull()?.let { a -> ins.runOnMainSync { vm.openAlbum(a) }; Thread.sleep(4000); shot("x8_album"); colour(vm, "album open"); device.pressBack(); Thread.sleep(1500) } ?: log("no album to open"); ins.runOnMainSync { vm.clearSearch() }; Thread.sleep(2500); colour(vm, "back from the album"); shot("x9_home_again")
+        val s = runBlocking { AppDatabase.getInstance(context).playlistDao().getSongs(list.id).first() }; ins.runOnMainSync { vm.playSong(com.shyan.dreamin.data.model.Song(id = s.songId, title = s.title, artist = s.artist, artworkUrl = s.artworkUrl)) }; Thread.sleep(9000); shot("y1_playing"); colour(vm, "a song plays", isOwn = false)
+        assertTrue("$wrong", wrong.isEmpty())
     }
     private fun MusicPlayerViewModel.position(): Long { val f = MusicPlayerViewModel::class.java.getDeclaredField("controller").apply { isAccessible = true }; return (f.get(this) as? androidx.media3.common.Player)?.currentPosition ?: -1L }
     private companion object { const val LONG = "https://open.spotify.com/playlist/37i9dQZF1DX0XUfTFmNBRM?si=1"; const val SHORT = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" }

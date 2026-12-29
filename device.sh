@@ -7,7 +7,7 @@ timeout 20 adb logcat -G 16M; timeout 20 adb logcat -c; sleep 8
 : > /tmp/ins.log; bad=0
 run() { echo "## == $1"; timeout 600 adb shell am instrument -w -e class com.shyan.dreamin.FirstOpeningReal#$1 $P.test/androidx.test.runner.AndroidJUnitRunner > /tmp/one.log; sed 's/^/## /' /tmp/one.log | cut -c1-600; grep -q '^OK' /tmp/one.log || bad=1; adb shell am force-stop $P; sleep 2; }
 clean() { adb shell pm clear $P; adb shell settings put secure x 1; }
-run h_english
+run i_colours; clean; run g_backup; clean; run h_english
 sleep 3; grep -v SHOT /tmp/live.log | sed 's/^/## /'; grep SHOT /tmp/live.log
 echo "## crash lines $(timeout 20 adb logcat -b crash -d | wc -l)"; timeout 20 adb logcat -b crash -d | head -60 | sed 's/^/## /'
 pkill -9 -f 'adb logcat'; exit $bad
