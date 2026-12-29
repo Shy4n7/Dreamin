@@ -93,6 +93,8 @@ class SearchReal {
         for (f in com.shyan.dreamin.data.model.SearchFilter.entries.drop(1)) { ins.runOnMainSync { vm.setSearchFilter(f) }; Thread.sleep(3000); shot("r7_${f.name}") }
         search(); type("anirudh", 120); hideKeyboard(); ins.runOnMainSync { vm.setSearchFilter(com.shyan.dreamin.data.model.SearchFilter.Artists) }; Thread.sleep(3000); shot("r8_anirudh_artists")
         tap(w * .4f, h * .2f); Thread.sleep(4000); shot("r9_artist_page"); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500); shot("r9b_back")
+        for ((i, q) in listOf("கத்தி", "ரவுடி பேபி").withIndex()) { val t = SystemClock.uptimeMillis(); ins.runOnMainSync { vm.setSearchFilter(com.shyan.dreamin.data.model.SearchFilter.All); vm.setSearchQuery(q) }
+            while ((vm.uiState.value.isSearching || vm.uiState.value.searchTop.query != q) && SystemClock.uptimeMillis() - t < 12000) Thread.sleep(50); Log.i("GLASS", "TAMIL $i ${SystemClock.uptimeMillis() - t} ms ${vm.uiState.value.searchTop.best}"); Thread.sleep(4000); shot("r10_tamil_$i") }
         ins.runOnMainSync { vm.clearSearch() }; Thread.sleep(2500); shot("r9c_home")
         val s = vm.uiState.value; Log.i("GLASS", "end active=${s.isSearchActive} filter=${s.searchFilter}")
         activity.finish()
