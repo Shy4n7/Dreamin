@@ -224,14 +224,14 @@ class NewScreens {
         @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
         val words = listOf("The last bus left an hour ago", "I know your window by its light", "மழை நிற்கும் வரை இங்கே இரு", "Stay a while, let it rain", "ਮੈਂ ਤੇਰੀ ਖਿੜਕੀ ਜਾਣਦਾ ਹਾਂ")
         val main = android.os.Looper.getMainLooper().thread
-        fun opened(name: String, change: () -> Unit) {
+        fun opened(name: String, ms: Long = 5000, change: () -> Unit) {
             val seen = HashMap<String, Int>(); var longest = 0L; val still = mutableListOf<Long>()
             val beat = java.util.concurrent.atomic.AtomicLong(SystemClock.uptimeMillis()); val handler = Handler(android.os.Looper.getMainLooper())
             var on = true
             val ping = object : Runnable { override fun run() { val now = SystemClock.uptimeMillis(); val gap = now - beat.getAndSet(now); if (gap > longest) longest = gap; if (gap > 100) still += gap; if (on) handler.postDelayed(this, 4) } }
             handler.post(ping); Thread.sleep(300); longest = 0; still.clear()
             ins.runOnMainSync(change)
-            val until = SystemClock.uptimeMillis() + 5000
+            val until = SystemClock.uptimeMillis() + ms
             while (SystemClock.uptimeMillis() < until) {
                 if (SystemClock.uptimeMillis() - beat.get() > 60) main.stackTrace.let { t ->
                     val app = t.firstOrNull { it.className.startsWith("com.shyan") }?.let { "${it.fileName}:${it.lineNumber}" }
@@ -245,7 +245,7 @@ class NewScreens {
             seen.entries.sortedByDescending { it.value }.take(14).forEach { log("OPEN   $label $name ${it.value} x ${it.key}") }
         }
         fun lines(n: Int) = LyricsState.Success(List(n) { i -> com.shyan.dreamin.data.model.LyricLine(5_000L + i * 60_000L, words[i % words.size]) })
-        opened("first time") { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = lines(20)) }
+        opened("first time", 14_000) { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = lines(20)) }
         opened("another song") { ui.value = ui.value.copy(lyricsState = lines(21)) }
         opened("closed") { ui.value = ui.value.copy(isLyricsViewOpen = false) }
         opened("again") { ui.value = ui.value.copy(isLyricsViewOpen = true) }
