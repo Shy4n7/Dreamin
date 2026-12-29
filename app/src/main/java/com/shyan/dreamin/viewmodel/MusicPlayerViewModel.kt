@@ -2466,11 +2466,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             saved = saved.map { it.language },
             charts = state.trendingCharts.map { it.language }
         )
-        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine)
         val found = com.shyan.dreamin.data.search.BestMatch.of(query, ranked, albums, languages, mine)
-        val film = (found as? BestResult.Track)?.let { com.shyan.dreamin.data.search.BestMatch.filmOf(it.song, albums, catalog.albumIdOf(it.song.id)) }
+        val track = (found as? BestResult.Track)?.let { com.shyan.dreamin.data.search.SameSongs.bestCopyOf(it.song, ranked, mine) }
+        val film = track?.let { com.shyan.dreamin.data.search.BestMatch.filmOf(it, albums, catalog.albumIdOf(it.id)) }
         // Out of a collection, the song gets the cover and the name of its film back.
-        val best = if (film == null) found else BestResult.Track((found as BestResult.Track).song.copy(artworkUrl = film.artworkUrl, album = film.title))
+        val best = track?.let { BestResult.Track(if (film == null) it else it.copy(artworkUrl = film.artworkUrl, album = film.title)) } ?: found
+        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine + listOfNotNull(track?.id))
         val top = SearchTop(
             query = query,
             best = best,

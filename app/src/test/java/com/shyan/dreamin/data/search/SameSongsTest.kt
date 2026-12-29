@@ -24,6 +24,16 @@ class SameSongsTest {
     }
 
     @Test
+    fun `a collection named after its artist gives way to the film's album`() {
+        val mix = song("9", "Selfie Pulla (From \"Kaththi\")", "Celebrating Thalapathy Vijay", 291, 4_757_767).copy(artist = "Vijay, Anirudh Ravichander")
+        val own = song("8", "Selfie Pulla", "Kaththi", 291, 4_757_720).copy(artist = "Vijay, Anirudh Ravichander")
+        val live = song("7", "Selfie Pulla (Live)", "Kaththi", 330)
+        assertEquals("8", SameSongs.bestCopyOf(mix, listOf(live, mix, own)).id)
+        assertEquals("9", SameSongs.bestCopyOf(own, listOf(mix, own), mine = setOf("9")).id)
+        assertEquals(own, SameSongs.bestCopyOf(own, listOf(own)))
+    }
+
+    @Test
     fun `versions, languages and lengths stay apart`() {
         val songs = listOf(
             song("1", "Kaathalae Kaathalae (Version 1)", "96", 200),
