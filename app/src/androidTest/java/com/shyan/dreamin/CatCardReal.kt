@@ -27,7 +27,7 @@ class CatCardReal {
         android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(12) }
     }
     private fun has(what: BySelector, wait: Long = 15_000) = device.wait(Until.hasObject(what), wait) == true
-    private fun tap(what: BySelector, wait: Long = 15_000) { val o = device.wait(Until.findObject(what), wait); if (o == null) { log("NOT FOUND $what"); shot("missing"); fail("$what") }; o!!.click(); Thread.sleep(1200) }
+    private fun tap(what: BySelector, wait: Long = 15_000) { val o = device.wait(Until.findObject(what), wait); if (o == null) { log("NOT FOUND $what"); shot("missing"); fail("$what") }; try { o!!.click() } catch (e: StaleObjectException) { device.wait(Until.findObject(what), wait).click() }; Thread.sleep(1200) }
     private fun open(): MusicPlayerViewModel { val a = ins.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity; return ViewModelProvider(a)[MusicPlayerViewModel::class.java] }
     private fun allow() { if (has(By.textContains("send you notifications"), 4000)) tap(By.text(Pattern.compile("(?i)allow"))) }
     private fun texts() = device.findObjects(By.pkg(context.packageName)).mapNotNull { runCatching { it.text ?: it.contentDescription }.getOrNull() }.distinct().take(14).joinToString(" | ")
@@ -56,7 +56,7 @@ class CatCardReal {
         repeat(3) { device.swipe(540, 700, 540, 1700, 20) }; tap(By.text("Get it")); Thread.sleep(3000); log("in front: ${device.currentPackageName}")
     }
     @Test fun e_sleep() {
-        val vm = open(); allow(); val t = System.currentTimeMillis(); while (vm.uiState.value.trendingCharts.size < 3) { check(System.currentTimeMillis() - t < 60_000) { "no songs" }; Thread.sleep(300) }
+        val vm = open(); if (has(By.text("Start without one"), 6000)) tap(By.text("Start without one")); allow(); val t = System.currentTimeMillis(); while (vm.uiState.value.trendingCharts.size < 3) { check(System.currentTimeMillis() - t < 60_000) { "no songs" }; Thread.sleep(300) }
         val songs = vm.uiState.value.trendingCharts; ins.runOnMainSync { vm.playSongFromList(songs[0], songs) }; while (vm.uiState.value.playbackState !is PlaybackState.Playing && System.currentTimeMillis() - t < 90_000) Thread.sleep(300)
         if (has(By.text("Not now"), 5000)) tap(By.text("Not now")); tap(By.text(songs[0].title), 8000); if (!has(By.desc("Sleep timer"), 4000)) { shot("where"); device.click(400, 2150); Thread.sleep(1500) }
         tap(By.desc("Sleep timer")); if (has(By.text("Got it"), 5000)) tap(By.text("Got it")); Thread.sleep(1500); shot("z1_no_timer"); ins.runOnMainSync { vm.setSleepTimer(1) }; for (i in 1..4) { Thread.sleep(12_000); shot("z2_$i") }; Thread.sleep(16_000); shot("z3_done"); log("state ${vm.uiState.value.playbackState} done ${vm.uiState.value.sleepTimerDoneMs}")

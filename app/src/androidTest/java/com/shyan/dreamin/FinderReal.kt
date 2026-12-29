@@ -265,6 +265,24 @@ class FinderReal {
         tap("Library", 3000); shot("d1_library", 720); tap("Tonight", 3000); thereAndBack("a night", "d2_night"); back(); Thread.sleep(800); repeat(2) { drag(.75f, .35f) }; tap("All 2", 3000); thereAndBack("all favourites", "d3_favourites"); back()
         tap("Home", 2500); openNowPlaying(); shot("e1_song", 540); ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(9000); shot("e2_lyrics", 720); activity.finish()
     }
+    private fun findPart(part: String): Rect? {
+        fun look(n: AccessibilityNodeInfo?): Rect? { if (n == null) return null; if (n.text?.contains(part) == true) return Rect().also(n::getBoundsInScreen); for (i in 0 until n.childCount) look(n.getChild(i))?.let { return it }; return null }
+        ins.uiAutomation.clearCache(); return look(ins.uiAutomation.rootInActiveWindow)
+    }
+    private fun where() = vm.uiState.value.let { "playlist ${it.openPlaylistId}, album ${it.selectedAlbum?.title}, artist ${it.selectedArtistProfile?.name}, search ${it.isSearchActive} '${it.searchQuery}' ${it.searchQuery.length}" }
+    /** Pages opened over a search, and the back key from each. Then the pages that the first try missed. */
+    @org.junit.Test
+    fun over() {
+        val s = seed(); ins.runOnMainSync { vm.playSongFromList(s[2], s) }; Thread.sleep(8000); ins.runOnMainSync { vm.toggleFavoriteFor(s[0]); vm.toggleFavoriteFor(s[1]) }
+        val q = "\u0b95\u0ba4\u0bcd\u0ba4\u0bbf"; ins.runOnMainSync { vm.activateSearch(); vm.setSearchQuery(q) }; until(15) { !vm.uiState.value.isSearching && vm.uiState.value.searchTop.query == q }; Thread.sleep(3000); log("0 ${where()}"); back(); log("keyboard away: ${where()}"); shot("a1_search", 540)
+        thereAndBack("the search", "a2_search"); log("1 ${where()}")
+        val r = findPart("All 7 songs") ?: findPart("songs"); if (r != null) tapAt(r.exactCenterX(), r.exactCenterY(), 5000); log("album from the search: ${where()}"); shot("b1_album", 540); back(); log("back from it: ${where()}"); shot("b2_back", 540)
+        ins.runOnMainSync { vm.openPlaylist(vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id) }; Thread.sleep(3500); log("playlist over it: ${where()}"); tap("Search 316 songs", 1500); type("luxury"); log("typed: ${where()}")
+        repeat(4) { back(); log("back ${it + 1}: ${where()}"); if (it > 0) shot("c${it + 1}", 540) }
+        ins.runOnMainSync { vm.closePlaylist(); vm.clearSearch() }; Thread.sleep(1500)
+        tap("Library", 3000); findPart(" songs, until")?.let { tapAt(w * .4f, it.top - h * .035f, 3500) } ?: log("NOT FOUND a night"); thereAndBack("a night", "d2_night"); back(); Thread.sleep(800); repeat(1) { drag(.75f, .5f) }; tap("All 2", 3500); thereAndBack("all favourites", "d3_favourites"); back(); Thread.sleep(1000)
+        tap("Home", 2500); openNowPlaying(); shot("e1_song", 540); ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(9000); shot("e2_lyrics", 720); back(); back(); Thread.sleep(1500); shot("e3_home", 540); log("end ${where()}"); activity.finish()
+    }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 
     private fun measure(label: String, act: () -> Unit) {

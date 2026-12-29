@@ -25,6 +25,8 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   finder) t FinderReal#finder 900;;
   options) t FinderReal#options 1500;;
+  over) t FinderReal#over 900;;
+  sleep) T CatCardReal#e_sleep;;
   together) t FinderReal#together 900;;
   fresh) T FirstOpeningReal#i_colours; C; T FirstOpeningReal#h_english; C; T FirstOpeningReal#g_backup; C; T YourDreaminReal#a_newInstall; T YourDreaminReal#b_needs;;
   cat) T CatCardReal#f_favourites; C; adb shell cmd connectivity airplane-mode enable; sleep 5; T CatCardReal#a_offline; adb shell cmd connectivity airplane-mode disable; sleep 10; T CatCardReal#c_backOnline; T CatCardReal#e_sleep;;
