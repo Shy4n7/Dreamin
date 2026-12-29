@@ -22,8 +22,9 @@ private const val LOOK_SPEED = 11f
 
 private val NEXT_ALPHA = floatArrayOf(1f, 0.5f, 0.43f, 0.36f, 0.29f, 0.26f)
 private val PAST_ALPHA = floatArrayOf(1f, 0.3f)
-private val NEXT_BLUR = floatArrayOf(0f, 0.55f, 1.4f, 2.25f, 3.1f, 3.8f)
-private val PAST_BLUR = floatArrayOf(0f, 1.05f, 1.9f, 2.75f)
+/** Few different ones, because the phone prepares each of them when it is first drawn. */
+private val NEXT_BLUR = floatArrayOf(0f, 0.55f, 1.4f, 2.25f, 3.1f)
+private val PAST_BLUR = floatArrayOf(0f, 1.4f, 2.25f, 3.1f)
 private const val RESTING_SCALE = 0.955f
 
 private fun FloatArray.at(distance: Float): Float {
