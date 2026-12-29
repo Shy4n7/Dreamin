@@ -1,16 +1,26 @@
 set -x
-D=/data/data/com.shyan.dreamin
-adb root; adb wait-for-device; adb logcat -c
-adb install -g v1.5.apk || exit 1; adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 12; adb shell am force-stop com.shyan.dreamin
-adb install -r -g current.apk || exit 1
-adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20
-adb shell am force-stop com.shyan.dreamin
+P=com.shyan.dreamin; D=/data/data/$P; N=Dreamin-test-app-3.apk
+pic() { adb exec-out screencap -p > $1.png; python3 -c "
+from PIL import Image; import base64,io
+i=Image.open('$1.png').convert('RGB'); i=i.resize((540,540*i.height//i.width)); b=io.BytesIO(); i.save(b,'JPEG',quality=86); s=base64.b64encode(b.getvalue()).decode()
+[print('SHOT  : $1 %03d '%k+s[j:j+3000]) for k,j in enumerate(range(0,len(s),3000))]"; }
+go() { adb shell am start -W -n $P/.MainActivity; sleep ${1:-15}; }
+q() { adb shell "sqlite3 $D/databases/dreamin_db \"$1\""; }
+adb root; adb wait-for-device; adb logcat -c; adb shell settings put global hide_error_dialogs 1
+adb install -g $N || exit 1; go 12; pic fresh_install; adb uninstall $P
+adb install -g current.apk || exit 1; go 15; adb shell am force-stop $P
 adb shell "echo keep > $D/files/marker; ls -i $D/databases" | tee before.txt
-adb install -r Dreamin-playlists-2.apk || exit 1
+T=1798500000000
+q "insert into playlists(id,name,createdAt) values(7,'Old one',$T);"
+for i in 1 2 3; do q "insert into favorites values('fav$i','Favourite $i','Someone','',$T); insert into playlist_songs(playlistId,songId,title,artist,artworkUrl,position) values(7,'p$i','Song $i','Someone','',$i); insert into downloaded_songs values('d$i','Download $i','Someone','',200000,'$D/files/downloads/d$i.m4a',3000000,$T);"; done
+U=$(adb shell stat -c %u $D/files); adb shell "mkdir -p $D/files/downloads; for i in 1 2 3; do head -c 3000000 /dev/zero > $D/files/downloads/d\$i.m4a; done; chown -R $U:$U $D/files/downloads $D/databases; restorecon -R $D/files $D/databases"
+c() { q "select (select count(*) from favorites)||' favourites, '||(select count(*) from playlists)||' playlists, '||(select count(*) from playlist_songs)||' songs in them, '||(select count(*) from downloaded_songs)||' downloads'"; }
+echo "## before: $(c), files $(adb shell ls $D/files/downloads | wc -l)"; go 10; adb shell am force-stop $P; echo "## in test app 2: $(c)"
+adb install -r $N || exit 1
 echo "## marker: $(adb shell cat $D/files/marker)"
 adb shell "ls -i $D/databases" > after.txt; diff before.txt after.txt && echo "## DATA KEPT"
-adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20
-echo "## running pid: $(adb shell pidof com.shyan.dreamin)"
+go 25; pic after_update
+echo "## after: $(c), files $(adb shell ls $D/files/downloads | wc -l)"
+W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); adb shell input tap $(( ${W%x*} * 77 / 100 )) $(( ${W#*x} * 94 / 100 )); sleep 5; pic after_library
+echo "## running pid: $(adb shell pidof $P)"
 echo "## crash log lines: $(adb logcat -b crash -d | wc -l)"; adb logcat -b crash -d | head -40
-
-adb logcat -d -s READOUT:I | tail -8 | sed "s/^/## /"
