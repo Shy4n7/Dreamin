@@ -76,7 +76,7 @@ class FinderReal {
     private fun start() {
         activity = ins.startActivitySync(android.content.Intent(ins.targetContext, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
-        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        for (i in 0 until 40) { if (vm.uiState.value.userName != null) break; Thread.sleep(250) }; ins.runOnMainSync { vm.finishFirstOpening(); vm.saveUserName("Shyan") }
         for (i in 0 until 150) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000)
             if (i % 30 == 29) MusicPlayerViewModel::class.java.declaredMethods.first { it.name == "loadChart" }.apply { isAccessible = true }.invoke(vm, true) }
         log("songs ${songs.size}: ${songs.joinToString { it.title }.take(700)}")
@@ -249,6 +249,21 @@ class FinderReal {
         log("LYRICS $lines, open ${vm.uiState.value.isLyricsViewOpen}")
         repeat(7) { ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(2600) }; shot("w2_back", 540); repeat(7) { ins.runOnMainSync { vm.playNext() }; Thread.sleep(1500) }
         log("STILL RUNNING ${now()}, lyrics open ${vm.uiState.value.isLyricsViewOpen}"); shot("w3_end", 540); activity.finish()
+    }
+    /** The parts that were only tried one by one: search, playlists, the page behind the cat, Library's pages and the bar. */
+    @org.junit.Test
+    fun together() {
+        val s = seed(); ins.runOnMainSync { vm.playSongFromList(s[2], s) }; Thread.sleep(8000); ins.runOnMainSync { vm.toggleFavoriteFor(s[0]); vm.toggleFavoriteFor(s[1]) }
+        shot("a1_home", 540); thereAndBack("Home", "a2_home"); lightRuns("home after Now Playing")
+        val q = "\u0b95\u0ba4\u0bcd\u0ba4\u0bbf"; ins.runOnMainSync { vm.activateSearch(); vm.setSearchQuery(q) }; val t = SystemClock.uptimeMillis()
+        until(15) { !vm.uiState.value.isSearching && vm.uiState.value.searchTop.query == q }; log("TAMIL ${SystemClock.uptimeMillis() - t} ms ${vm.uiState.value.searchTop.best}".take(300)); Thread.sleep(4000); shot("b1_tamil", 720)
+        thereAndBack("the search", "b2_search")
+        ins.runOnMainSync { vm.openPlaylist(vm.uiState.value.playlists.first { it.name == "Blue Pill" }.id) }; Thread.sleep(4000); shot("b3_playlist_over_search", 720); tap("Search 316 songs", 1500); type("luxury"); shot("b4_in_playlist", 540); back(); back(); back(); Thread.sleep(2500)
+        log("SEARCH after the playlist: active ${vm.uiState.value.isSearchActive}, same words ${vm.uiState.value.searchQuery == q}, playlist ${vm.uiState.value.openPlaylistId}"); shot("b5_search_again", 720); lightRuns("search again")
+        ins.runOnMainSync { vm.closePlaylist(); vm.clearSearch() }; Thread.sleep(2000); if (find("Your Dreamin") == null) repeat(3) { drag(.35f, .85f) }
+        tap("Your Dreamin", 2500); thereAndBack("Your Dreamin", "c1_page"); repeat(4) { drag(.8f, .3f) }; shot("c2_page_end", 540); back(); Thread.sleep(800)
+        tap("Library", 3000); shot("d1_library", 720); tap("Tonight", 3000); thereAndBack("a night", "d2_night"); back(); Thread.sleep(800); repeat(2) { drag(.75f, .35f) }; tap("All 2", 3000); thereAndBack("all favourites", "d3_favourites"); back()
+        tap("Home", 2500); openNowPlaying(); shot("e1_song", 540); ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(9000); shot("e2_lyrics", 720); activity.finish()
     }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 

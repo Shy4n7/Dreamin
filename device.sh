@@ -15,6 +15,8 @@ timeout 20 adb logcat -G 16M; timeout 20 adb logcat -c; sleep 8
 (adb logcat -s GLASS:I SHOT:I LightRenderer:W AndroidRuntime:E > /tmp/live.log 2>&1 &)
 (for i in $(seq 1 60); do sleep 30; a=$(stat -c %Y /tmp/live.log); [ $(( $(date +%s) - a )) -gt 500 ] && { P=$(timeout 10 adb shell pidof com.shyan.dreamin); echo "## SILENT, pid $P"; timeout 20 adb shell top -b -n 1 | head -14 | sed 's/^/## /'; timeout 40 adb shell su root debuggerd -b $P | grep -A14 -E '"(.*yan.dreamin|main|DreaminLight|RenderThread|Instr.*)"' | head -70 | sed 's/^/## /'; timeout 20 adb shell am force-stop com.shyan.dreamin; break; }; done) &
 t() { timeout -k 5 ${2:-900} adb shell am instrument --no-hidden-api-checks -w $3 -e class com.shyan.dreamin.$1 com.shyan.dreamin.test/androidx.test.runner.AndroidJUnitRunner | sed 's/^/## /'; }
+C() { adb shell pm clear com.shyan.dreamin; adb shell settings put secure x 1; }
+T() { echo "## == $1"; t $1 600; adb shell am force-stop com.shyan.dreamin; sleep 2; }
 case $W in
   speed) for n in 1 2; do put base; t BarSpeed#pausecost 200 "-e label before"; put .; t BarSpeed#pausecost 200 "-e label after"; done;;
   scroll) put base; t BarSpeed#playlist 240 "-e label before"; put .; t BarSpeed#playlist 240 "-e label after";;
@@ -23,6 +25,10 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   finder) t FinderReal#finder 900;;
   options) t FinderReal#options 1500;;
+  together) t FinderReal#together 900;;
+  fresh) T FirstOpeningReal#i_colours; C; T FirstOpeningReal#h_english; C; T FirstOpeningReal#g_backup; C; T YourDreaminReal#a_newInstall; T YourDreaminReal#b_needs;;
+  cat) T CatCardReal#f_favourites; C; adb shell cmd connectivity airplane-mode enable; sleep 5; T CatCardReal#a_offline; adb shell cmd connectivity airplane-mode disable; sleep 10; T CatCardReal#c_backOnline; T CatCardReal#e_sleep;;
+  search) t SearchReal#pages 600;;
   lyricskip) t FinderReal#lyricskip 500;;
   drag) t FinderReal#dragging 500;;
   bar) t FinderReal#bar 900; timeout 20 adb shell am force-stop com.shyan.dreamin; sleep 3; t FinderReal#again 400;;
