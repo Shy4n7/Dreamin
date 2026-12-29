@@ -2019,8 +2019,8 @@ private const val NOT_LOADED = "home_empty_state"
 /** What Home shows in place of songs when none came. */
 @Composable
 private fun NotLoaded(isOnline: Boolean, downloads: Int, onOpenDownloads: () -> Unit, onRetry: () -> Unit) {
-    val retry = CatCardButton("Retry", Icons.Default.Refresh, onRetry)
-    val toDownloads = CatCardButton("Your downloads", Icons.Outlined.Download, onOpenDownloads)
+    val retry = CatCardButton("Retry", Icons.Default.Refresh, onClick = onRetry)
+    val toDownloads = CatCardButton("Your downloads", Icons.Outlined.Download, onClick = onOpenDownloads)
     val canPlay = !isOnline && downloads > 0
     CatCard(
         words = notLoadedWords(isOnline, downloads),

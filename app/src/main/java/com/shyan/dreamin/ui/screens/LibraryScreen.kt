@@ -102,6 +102,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
+import com.shyan.dreamin.ui.components.CatCard
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
@@ -731,7 +732,7 @@ private fun LibraryCard(
 }
 
 @Composable
-private fun NoFavourites() = Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song to save it here")
+private fun NoFavourites() = CatCard("Tap the heart on songs you like.", modifier = Modifier.padding(vertical = 6.dp))
 
 @Composable
 private fun NoDownloads() = Hint(Icons.Outlined.Download, "No downloads yet", "Tap the download icon on any song to listen without internet")
