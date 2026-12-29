@@ -18,7 +18,7 @@ for i in 1 2 3; do q "insert into favorites values('fav$i','Favourite $i','Someo
 for i in 1 2 3 4 5 6 7 8; do q "insert into play_history(songId,title,artist,artworkUrl,durationMs,playedAt) values('h$i','Heard $i','Someone','',200000,$(( ($(date +%s) - 86400 - i * 300) * 1000 )));"; done
 U=$(adb shell stat -c %u $D/files); adb shell "mkdir -p $D/files/downloads; for i in 1 2 3; do head -c 3000000 /dev/zero > $D/files/downloads/d\$i.m4a; done; chown -R $U:$U $D/files/downloads $D/databases; restorecon -R $D/files $D/databases"
 c() { q "select (select count(*) from favorites)||' favourites, '||(select count(*) from playlists)||' playlists, '||(select count(*) from playlist_songs)||' songs in them, '||(select count(*) from downloaded_songs)||' downloads'"; }
-echo "## before: $(c), files $(adb shell ls $D/files/downloads | wc -l)"; go 10; adb shell am force-stop $P; echo "## in the old app: $(c)"
+echo "## before: $(c), files $(adb shell ls $D/files/downloads | wc -l)"; go 20; pic old_app; adb shell uiautomator dump /sdcard/u.xml >/dev/null; echo "## old app says: $(adb shell cat /sdcard/u.xml | grep -oE '(text|content-desc)="[^"]*(1\.6|pdate)[^"]*"' | sort -u | tr '\n' ' ')"; adb shell am force-stop $P; echo "## in the old app: $(c)"
 adb install -r $N || exit 1
 echo "## marker: $(adb shell cat $D/files/marker)"
 adb shell "ls -i $D/databases" > after.txt; diff before.txt after.txt && echo "## DATA KEPT"
