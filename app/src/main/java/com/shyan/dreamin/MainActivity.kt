@@ -24,8 +24,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
@@ -78,7 +82,12 @@ class MainActivity : ComponentActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                // Not over the first opening, which has its own question.
+                lifecycleScope.launch {
+                    playerViewModel.uiState.first { it.userName != null && !it.isFirstOpening }
+                    delay(PERMISSION_WAIT_MS)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
         }
 
@@ -99,5 +108,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val SPLASH_MAX_MS = 700L
+
+        /** Lets Home come up first, so the question doesn't stand over an empty screen. */
+        const val PERMISSION_WAIT_MS = 900L
     }
 }

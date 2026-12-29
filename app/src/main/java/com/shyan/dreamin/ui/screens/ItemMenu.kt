@@ -80,7 +80,7 @@ import com.shyan.dreamin.viewmodel.songsLabel
 import kotlinx.coroutines.launch
 
 internal sealed interface ItemMenuTarget {
-    class SongOptions(val song: Song, val extras: List<SongMenuAction>) : ItemMenuTarget
+    class SongOptions(val song: Song, val extras: List<SongMenuAction>, val canSwipe: Boolean) : ItemMenuTarget
     class AlbumOptions(val album: AlbumItem) : ItemMenuTarget
     class PlaylistOptions(val playlist: Playlist) : ItemMenuTarget
     class PickPlaylist(val title: String, val source: SongSource) : ItemMenuTarget
@@ -98,8 +98,12 @@ class ItemMenu(internal val loadPicks: suspend (songId: String?) -> PlaylistPick
     internal var target by mutableStateOf<ItemMenuTarget?>(null)
         private set
 
-    /** [extras] are options that only make sense where the row is, such as removing it from a playlist. */
-    fun openSong(song: Song, extras: List<SongMenuAction> = emptyList()) = show(ItemMenuTarget.SongOptions(song, extras))
+    /**
+     * [extras] are options that only make sense where the row is, such as removing it from a playlist.
+     * [canSwipe] is for a row that a swipe to the right adds to the queue.
+     */
+    fun openSong(song: Song, extras: List<SongMenuAction> = emptyList(), canSwipe: Boolean = false) =
+        show(ItemMenuTarget.SongOptions(song, extras, canSwipe))
 
     fun openAlbum(album: AlbumItem) = show(ItemMenuTarget.AlbumOptions(album))
 
@@ -151,7 +155,7 @@ fun ItemMenuHost(
     val close = { menu.close(target) }
     key(target) {
         when (target) {
-            is ItemMenuTarget.SongOptions -> SongOptionsSheet(target.song, target.extras, menu, state, vm, onCloseNowPlaying, close)
+            is ItemMenuTarget.SongOptions -> SongOptionsSheet(target.song, target.extras, target.canSwipe, menu, state, vm, onCloseNowPlaying, close)
             is ItemMenuTarget.AlbumOptions -> AlbumOptionsSheet(target.album, menu, vm, onOpenNowPlaying, close)
             is ItemMenuTarget.PlaylistOptions -> PlaylistOptionsSheet(target.playlist, menu, vm, onOpenNowPlaying, close)
             is ItemMenuTarget.PickPlaylist -> {
@@ -196,6 +200,7 @@ fun ItemMenuHost(
 private fun SongOptionsSheet(
     song: Song,
     extras: List<SongMenuAction>,
+    canSwipe: Boolean,
     menu: ItemMenu,
     state: PlayerUiState,
     vm: MusicPlayerViewModel,
@@ -215,7 +220,7 @@ private fun SongOptionsSheet(
         artworkUrl = song.displayArtworkUrl,
         actions = listOfNotNull(
             if (isPlayingNow) null else SongMenuActions.playNext { vm.playNext(song) },
-            if (isPlayingNow) null else SongMenuActions.addToQueue { vm.addToQueue(song) },
+            if (isPlayingNow) null else SongMenuActions.addToQueue { if (canSwipe) vm.addToQueueFromMenu(song) else vm.addToQueue(song) },
             SongMenuActions.favorite(isFavorite) {
                 vm.toggleFavoriteFor(song)
                 vm.showMessage(UiMessage(if (isFavorite) "Removed from favourites" else "Added to favourites"))
