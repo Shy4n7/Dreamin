@@ -151,50 +151,21 @@ fun SongRow(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(DreaminShapes.large)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                colors.primary.copy(alpha = 0.9f),
-                                colors.secondary.copy(alpha = 0.7f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+                    .background(colors.primary.copy(alpha = 0.22f))
                     .padding(start = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.graphicsLayer {
                         scaleX = 0.6f + 0.4f * progress
                         scaleY = 0.6f + 0.4f * progress
                         alpha = progress
                     }
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.25f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "Add to queue",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    if (swipeVal > swipeThreshold * 0.45f) {
-                        Text(
-                            "ADD TO QUEUE",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                    Text("Queue", color = colors.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

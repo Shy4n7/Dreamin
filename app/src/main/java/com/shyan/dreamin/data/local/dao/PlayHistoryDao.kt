@@ -30,7 +30,11 @@ interface PlayHistoryDao {
     @Query("UPDATE play_history SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateArtwork(songId: String, artworkUrl: String)
 
-    @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT :limit")
+    /** The last play of each song, so one song on repeat doesn't push out all the others. */
+    @Query(
+        "SELECT * FROM play_history WHERE id IN (SELECT id FROM (SELECT id, MAX(playedAt) FROM play_history GROUP BY songId)) " +
+            "ORDER BY playedAt DESC LIMIT :limit"
+    )
     fun getRecent(limit: Int = 20): Flow<List<PlayHistoryEntity>>
 
     @Query("""

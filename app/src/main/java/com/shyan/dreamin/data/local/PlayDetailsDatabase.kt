@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
 @Entity(tableName = "play_details")
 data class PlayDetailEntity(@PrimaryKey val historyId: Long, val startedAt: Long, val heardMs: Long)
 
-/** The colour of a cover, so a night can be drawn without loading all its covers again. */
+/** Rewind drew nights in the colours of their covers once. Nothing reads this now, but taking it out would change the database. */
 @Entity(tableName = "cover_colors")
 data class CoverColorEntity(@PrimaryKey val artworkUrl: String, val color: Int)
 
@@ -30,12 +30,6 @@ interface PlayDetailsDao {
 
     @Query("SELECT * FROM play_details")
     fun details(): Flow<List<PlayDetailEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun saveColor(color: CoverColorEntity)
-
-    @Query("SELECT * FROM cover_colors")
-    fun colors(): Flow<List<CoverColorEntity>>
 }
 
 /**

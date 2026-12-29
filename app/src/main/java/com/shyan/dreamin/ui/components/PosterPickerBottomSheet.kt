@@ -205,7 +205,7 @@ fun PosterPickerBottomSheet(
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = com.shyan.dreamin.ui.screens.readableOn(colors.primary),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }

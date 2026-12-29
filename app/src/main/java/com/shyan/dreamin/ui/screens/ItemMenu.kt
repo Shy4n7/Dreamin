@@ -406,7 +406,7 @@ private fun OptionRow(action: SongMenuAction, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         if (action.isBusy) {
-            CircularProgressIndicator(modifier = Modifier.size(22.dp).padding(2.dp), color = colors.secondary, strokeWidth = 2.dp)
+            CircularProgressIndicator(modifier = Modifier.size(22.dp).padding(2.dp), color = colors.primary, strokeWidth = 2.dp)
         } else {
             Icon(action.icon, contentDescription = null, tint = if (action.isDestructive) colors.error else colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
         }
@@ -441,7 +441,7 @@ private fun QuickPlaylistStrip(
                         label = playlist.name,
                         description = if (hasSong) "Already in ${playlist.name}" else "Add to ${playlist.name}",
                         icon = if (hasSong) Icons.Filled.Check else null,
-                        tint = if (hasSong) colors.secondary else colors.onSurface,
+                        tint = if (hasSong) colors.primary else colors.onSurface,
                         coverUrl = playlist.coverUrl,
                         onClick = { onSelect(playlist.id) }
                     )

@@ -207,7 +207,7 @@ internal fun HeaderChip(icon: ImageVector, label: String, tint: Color = LocalDre
 @Composable
 internal fun DownloadAllChip(isDone: Boolean, onDownload: () -> Unit) {
     val colors = LocalDreaminColors.current
-    if (isDone) HeaderChip(Icons.Filled.CheckCircle, "Downloaded", colors.secondary) {}
+    if (isDone) HeaderChip(Icons.Filled.CheckCircle, "Downloaded", colors.primary) {}
     else HeaderChip(Icons.Outlined.Download, "Download all", onClick = onDownload)
 }
 

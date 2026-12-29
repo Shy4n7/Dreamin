@@ -58,7 +58,7 @@ class YourDreaminTest {
 
     @Test fun `the sections of Home`() {
         assertEquals("All 6 sections", sectionsShown(HomeLayout()))
-        assertEquals("5 of 6 sections", sectionsShown(HomeLayout().hide(HomeSection.Trending)))
+        assertEquals("4 of 5 sections", sectionsShown(HomeLayout().hide(HomeSection.Trending)))
     }
 
     @Test fun `the sound that plays`() {

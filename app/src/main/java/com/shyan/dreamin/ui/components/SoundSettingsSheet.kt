@@ -120,7 +120,7 @@ fun SoundSettingsSheet(onDismiss: () -> Unit) {
                     onCheckedChange = { AudioFxManager.setEnabled(it) },
                     modifier = Modifier.semantics { contentDescription = "Sound effects" },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
+                        checkedThumbColor = com.shyan.dreamin.ui.screens.readableOn(colors.primary),
                         checkedTrackColor = accent,
                         uncheckedThumbColor = colors.onSurfaceVariant,
                         uncheckedTrackColor = colors.surfaceHighest
@@ -324,7 +324,7 @@ private fun SoundVolumeBoost(isOn: Boolean, gainMb: Int) {
             onCheckedChange = { AudioFxManager.setLoudnessNormalization(it) },
             modifier = Modifier.semantics { contentDescription = "Volume boost" },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = com.shyan.dreamin.ui.screens.readableOn(colors.primary),
                 checkedTrackColor = colors.primary,
                 uncheckedThumbColor = colors.onSurfaceVariant,
                 uncheckedTrackColor = colors.surfaceHighest

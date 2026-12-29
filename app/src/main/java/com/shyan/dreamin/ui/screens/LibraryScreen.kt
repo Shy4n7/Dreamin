@@ -155,7 +155,7 @@ fun LibraryScreen(
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     openList: LibraryList? = null,
     onOpenList: (LibraryList?) -> Unit = {},
-    rewind: RewindState = RewindState(emptyList(), emptyMap()) {},
+    rewind: RewindState = RewindState(emptyList()),
     openNight: java.time.LocalDate? = null,
     onOpenNight: (java.time.LocalDate?) -> Unit = {},
     onPlaySongs: (List<Song>, Boolean) -> Unit = { _, _ -> },
@@ -249,9 +249,7 @@ fun LibraryScreen(
             if (night != null) {
                 NightPage(
                     night = night,
-                    rewind = rewind,
                     currentSong = state.currentSong,
-                    playColor = Color(state.dominantColor),
                     litHeader = litHeader,
                     isShown = isListShown,
                     bottomPadding = bottomPadding,
@@ -273,6 +271,7 @@ fun LibraryScreen(
                     onOpenList = onOpenList,
                     rewind = rewind,
                     onOpenNight = onOpenNight,
+                    onPlayNight = { onPlaySongs(it.songs, false) },
                     onOpenPlaylist = onOpenPlaylist,
                     onPlayPlaylist = onPlayPlaylist,
                     onSongClickInList = onSongClickInList,
@@ -301,7 +300,8 @@ fun LibraryScreen(
                     isShown = isListShown,
                     bottomPadding = bottomPadding,
                     onBack = { onOpenList(null) },
-                    onOpenNight = onOpenNight
+                    onOpenNight = onOpenNight,
+                    onPlayNight = { onPlaySongs(it.songs, false) }
                 )
                 LibraryList.Playlists -> PlaylistsPage(
                     playlists = state.playlists,
@@ -438,6 +438,7 @@ private fun LibraryPage(
     onOpenList: (LibraryList) -> Unit,
     rewind: RewindState,
     onOpenNight: (java.time.LocalDate) -> Unit,
+    onPlayNight: (com.shyan.dreamin.data.rewind.Night) -> Unit,
     onOpenPlaylist: (Long) -> Unit,
     onPlayPlaylist: (Long) -> Unit,
     onSongClickInList: (Song, List<Song>) -> Unit,
@@ -487,10 +488,10 @@ private fun LibraryPage(
         item(key = "rewind", contentType = "Rewind") {
             val newest = nights?.firstOrNull()
             when {
-                newest != null -> LastNight(newest, rewind) { onOpenNight(newest.date) }
+                newest != null -> Box(Modifier.padding(vertical = 6.dp)) { NightCard(newest, { onOpenNight(newest.date) }, { onPlayNight(newest) }) }
                 nights != null -> NoNights()
                 // Holds the place while the history is being read, so the page does not jump.
-                else -> Spacer(modifier = Modifier.height(LAST_NIGHT_HEIGHT))
+                else -> Spacer(modifier = Modifier.height(NIGHT_CARD_HEIGHT + 12.dp))
             }
         }
 

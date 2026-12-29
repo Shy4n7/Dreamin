@@ -133,7 +133,10 @@ private fun ShuffleButton(hasOwnSongs: Boolean, hasCharts: Boolean, onShuffle: (
     val colors = LocalDreaminColors.current
     val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
     val playRandom = "Play a random trending song"
-    Surface(modifier = modifier, shape = DreaminShapes.medium, color = colors.primary, contentColor = colors.background, shadowElevation = 6.dp) {
+    Surface(
+        modifier = modifier, shape = CircleShape, color = colors.surfaceHighest, contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), shadowElevation = 6.dp
+    ) {
         Box(
             Modifier
                 .size(56.dp)
@@ -180,7 +183,6 @@ fun HomeScreen(
     userName: String,
     playlists: List<com.shyan.dreamin.data.local.Playlist>,
     recentSearches: List<String>,
-    lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
     onSongClick: (Song) -> Unit,
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
     onAlbumClick: (AlbumItem) -> Unit = {},
@@ -197,7 +199,6 @@ fun HomeScreen(
     onPlayPlaylist: (Long) -> Unit = {},
     onEditName: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
-    onResumeLastSession: () -> Unit = {},
     searchError: String? = null,
     onRetrySearch: () -> Unit = {},
     didYouMeanQuery: String? = null,
@@ -237,7 +238,7 @@ fun HomeScreen(
 
     // A list at its top stays there when a section turns up above the first one. The header would
     // otherwise fold away on its own, and its light with it.
-    val sections = listOf(playlists.size, lastSession != null, recentlyPlayed.size, topSongs.size, recommendations.size, trendingCharts.size)
+    val sections = listOf(playlists.size, recentlyPlayed.size, topSongs.size, recommendations.size, trendingCharts.size)
     DisposableEffect(sections) {
         if (!userHasScrolled || !listState.canScrollBackward) listState.requestScrollToItem(0, 0)
         onDispose { }
@@ -340,7 +341,7 @@ fun HomeScreen(
                             Icon(
                                 Icons.Filled.GraphicEq,
                                 contentDescription = "Recognize music",
-                                tint = colors.primary,
+                                tint = colors.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -489,8 +490,6 @@ fun HomeScreen(
                                 playlists = playlists,
                                 onOpenPlaylist = onOpenPlaylist,
                                 onPlayPlaylist = onPlayPlaylist,
-                                lastSession = lastSession,
-                                onResumeLastSession = onResumeLastSession,
                                 layout = homeLayout,
                                 onEditHome = { showHomeLayout = true },
                                 isOnline = isOnline,
@@ -518,13 +517,13 @@ fun HomeScreen(
     }
 
     if (showHomeLayout) {
-        val looks = remember(playlists, lastSession, recentlyPlayed, topSongs, recommendations, trendingCharts, recommendationSeedTitle) {
+        val looks = remember(playlists, recentlyPlayed, topSongs, recommendations, trendingCharts, recommendationSeedTitle) {
             fun songs(title: String, songs: List<Song>) = HomeSectionLook(title, songs.map { it.displayArtworkUrl })
+            val own = HomeSongs.of(recentlyPlayed, topSongs)
             mapOf(
                 HomeSection.Playlists to HomeSectionLook("Playlists", playlists.map { it.coverUrl }),
-                HomeSection.JumpBackIn to songs("Jump back in", listOfNotNull(lastSession?.song)),
-                HomeSection.RecentlyPlayed to songs("Recently played", recentlyPlayed),
-                HomeSection.TopSongs to songs("Your top songs", topSongs),
+                HomeSection.RecentlyPlayed to songs(LAST_PLAYED, own.last),
+                HomeSection.TopSongs to songs(TOP_SONGS, own.top),
                 HomeSection.ForYou to songs(forYouTitle(recommendationSeedTitle), recommendations),
                 HomeSection.Trending to songs("Trending now", trendingCharts)
             )
@@ -1219,132 +1218,6 @@ fun FeaturedHeroCarousel(
 }
 
 @Composable
-fun JumpBackInCard(
-    session: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession,
-    onClick: () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val menu = LocalItemMenu.current
-    val haptic = rememberDreaminHaptics()
-    val progress = if (session.song.duration > 0)
-        (session.positionMs.toFloat() / session.song.duration).coerceIn(0f, 1f)
-    else 0f
-
-    val cardShape = DreaminShapes.large
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        colors.primary.copy(alpha = 0.20f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                ),
-                shape = cardShape
-            )
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        colors.primary.copy(alpha = 0.22f),
-                        colors.surfaceHigh.copy(alpha = 0.65f)
-                    )
-                )
-            )
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = colors.primary),
-                onLongClickLabel = "More options",
-                onLongClick = {
-                    haptic.longPress()
-                    menu.openSong(session.song)
-                },
-                onClick = onClick
-            )
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(session.song.displayArtworkUrl)
-                    .size(coil.size.Size(160, 160))
-                    .crossfade(false)
-                    .build(),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(DreaminShapes.medium),
-                contentScale = ContentScale.Crop
-            )
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(DreaminShapes.medium)
-                    .background(Color.Black.copy(alpha = 0.35f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                "Jump back in",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.primary,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.5.sp
-            )
-            Text(
-                session.song.displayTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                session.song.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (progress > 0f) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(colors.surfaceHighest)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .background(colors.primary)
-                    )
-                }
-            }
-        }
-
-        MoreOptionsButton(onClick = { menu.openSong(session.song) })
-    }
-}
-
-@Composable
 fun SpotifyPlaylistPill(
     playlist: com.shyan.dreamin.data.local.Playlist,
     onClick: () -> Unit,
@@ -1434,8 +1307,6 @@ fun HomeFeedOnlyContent(
     onOpenPlaylist: (Long) -> Unit = {},
     onPlayPlaylist: (Long) -> Unit = {},
     onSongClickFromList: (Song, List<Song>) -> Unit = { song, _ -> onSongClick(song) },
-    lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
-    onResumeLastSession: () -> Unit = {},
     layout: HomeLayout = HomeLayout(),
     onEditHome: () -> Unit = {},
     isOnline: Boolean = true,
@@ -1445,14 +1316,14 @@ fun HomeFeedOnlyContent(
 ) {
     val colors = LocalDreaminColors.current
     val trendingTop = remember(trending) { trending.take(10) }
-    val recsTop = remember(recommendations) { recommendations.take(8) }
 
-    val filled = remember(playlists.isEmpty(), lastSession == null, currentSong == null, recentlyPlayed.isEmpty(), topSongs.isEmpty(), recommendations.isEmpty(), trending.isEmpty()) {
+    val own = remember(recentlyPlayed, topSongs) { HomeSongs.of(recentlyPlayed, topSongs) }
+
+    val filled = remember(playlists.isEmpty(), own.last.isEmpty(), own.top.isEmpty(), recommendations.isEmpty(), trending.isEmpty()) {
         buildSet {
             if (playlists.isNotEmpty()) add(HomeSection.Playlists)
-            if (lastSession != null && currentSong == null) add(HomeSection.JumpBackIn)
-            if (recentlyPlayed.isNotEmpty()) add(HomeSection.RecentlyPlayed)
-            if (topSongs.isNotEmpty()) add(HomeSection.TopSongs)
+            if (own.top.isNotEmpty()) add(HomeSection.TopSongs)
+            if (own.last.isNotEmpty()) add(HomeSection.RecentlyPlayed)
             if (recommendations.isNotEmpty()) add(HomeSection.ForYou)
             if (trending.isNotEmpty()) add(HomeSection.Trending)
         }
@@ -1470,6 +1341,7 @@ fun HomeFeedOnlyContent(
         }
     }
     val sections = if (chosen.isEmpty() && showRest) layout.order.filter { it in filled } else chosen
+    val isJoined = sections.indexOf(HomeSection.TopSongs).let { it > 0 && sections[it - 1] == HomeSection.Playlists }
 
     TellWhenShown(listState, bottomPadding, onNotLoadedShown)
     LazyColumn(
@@ -1485,37 +1357,29 @@ fun HomeFeedOnlyContent(
         sections.forEach { section ->
             when (section) {
                 HomeSection.Playlists -> item(key = "quick_playlists") {
-                    HomePlaylists(playlists = playlists, onOpen = onOpenPlaylist, onPlay = onPlayPlaylist)
+                    HomePlaylists(
+                        playlists = playlists,
+                        onOpen = onOpenPlaylist,
+                        onPlay = onPlayPlaylist,
+                        topSongs = if (isJoined) own.top else emptyList(),
+                        currentSongId = currentSong?.id,
+                        onSongClick = { song -> onSongClickFromList(song, topSongs) }
+                    )
                 }
 
-                HomeSection.JumpBackIn -> if (lastSession != null) {
-                    item(key = "jump_back_in") {
-                        JumpBackInCard(
-                            session = lastSession,
-                            onClick = onResumeLastSession
-                        )
-                    }
-                }
-
-                HomeSection.RecentlyPlayed -> {
-                    item(key = "section_recent") { SectionTitle("Recently played") }
-                    item(key = "row_recent") {
-                        HorizontalSongCardsRow(
-                            songs = recentlyPlayed,
-                            currentSongId = currentSong?.id,
-                            onSongClick = { song -> onSongClickFromList(song, recentlyPlayed) }
-                        )
-                    }
-                }
-
-                HomeSection.TopSongs -> {
-                    item(key = "section_top") { SectionTitle("Your top songs") }
+                HomeSection.TopSongs -> if (!isJoined) {
+                    item(key = "section_top") { SectionTitle(TOP_SONGS) }
                     item(key = "row_top") {
-                        HorizontalSongCardsRow(
-                            songs = topSongs,
-                            currentSongId = currentSong?.id,
-                            onSongClick = { song -> onSongClickFromList(song, topSongs) }
-                        )
+                        TopSongsRow(own.top, currentSong?.id) { song -> onSongClickFromList(song, topSongs) }
+                    }
+                }
+
+                HomeSection.RecentlyPlayed -> item(key = "last_played") {
+                    Column {
+                        SectionTitle(LAST_PLAYED)
+                        own.last.forEach { song ->
+                            LastPlayedRow(song, isPlaying = currentSong?.id == song.id) { onSongClickFromList(song, recentlyPlayed) }
+                        }
                     }
                 }
 
@@ -1523,20 +1387,12 @@ fun HomeFeedOnlyContent(
                     item(key = "section_recs", contentType = "SectionHeader") {
                         SectionTitle(forYouTitle(recommendationSeedTitle))
                     }
-                    itemsIndexed(
-                        items = recsTop,
-                        key = { index, it -> "rec_${it.id}_$index" },
-                        contentType = { _, _ -> "SongRow" }
-                    ) { index, song ->
-                        Box(modifier = Modifier.staggeredEntry(index)) {
-                            SongRow(
-                                song = song,
-                                rank = null,
-                                isPlaying = currentSong?.id == song.id,
-                                onClick = { onSongClick(song) },
-                                onAddToQueue = { onAddToQueue(song) }
-                            )
-                        }
+                    item(key = "row_recs", contentType = "SongCards") {
+                        HorizontalSongCardsRow(
+                            songs = recommendations,
+                            currentSongId = currentSong?.id,
+                            onSongClick = onSongClick
+                        )
                     }
                 }
 
@@ -1584,6 +1440,8 @@ fun HomeFeedOnlyContent(
     }
 }
 
+private const val LAST_PLAYED = "Last played"
+private const val TOP_SONGS = "Your top songs"
 private const val NOT_LOADED = "home_empty_state"
 
 /** What Home shows in place of songs when none came. */

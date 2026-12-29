@@ -169,6 +169,7 @@ internal fun HomeLayoutEditor(
                         section = section,
                         look = looks[section],
                         isShown = section !in layout.hidden,
+                        isNextToPlaylists = section == HomeSection.TopSongs && layout.hasTopSongsNextToPlaylists,
                         isDragged = isDragged,
                         onShownChange = { show ->
                             when {
@@ -216,6 +217,7 @@ private fun HomeSectionRow(
     section: HomeSection,
     look: HomeSectionLook?,
     isShown: Boolean,
+    isNextToPlaylists: Boolean,
     isDragged: Boolean,
     onShownChange: (Boolean) -> Unit,
     onDragStart: () -> Unit,
@@ -254,8 +256,8 @@ private fun HomeSectionRow(
             Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val note = when {
-                    section == HomeSection.JumpBackIn -> "Only while nothing plays"
                     isEmpty -> "Nothing in it yet"
+                    isNextToPlaylists -> "Covers next to your playlist"
                     else -> null
                 }
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
