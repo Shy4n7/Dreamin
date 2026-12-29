@@ -527,8 +527,8 @@ fun PlaylistDetailScreen(
                                 } else {
                                     if (playlist.spotifyPlaylistId != null) {
                                         IconButton(onClick = onSyncSpotify, enabled = !isSyncingSpotify, modifier = Modifier.size(44.dp)) {
-                                            com.shyan.dreamin.ui.components.ActionPhaseIcon(phase = syncPhase, tint = colors.primary, errorTint = colors.error) {
-                                                Icon(Icons.Filled.Sync, contentDescription = "Sync with Spotify", tint = colors.primary, modifier = Modifier.size(22.dp))
+                                            com.shyan.dreamin.ui.components.ActionPhaseIcon(phase = syncPhase, tint = colors.onSurface, errorTint = colors.error) {
+                                                Icon(Icons.Filled.Sync, contentDescription = "Sync with Spotify", tint = colors.onSurface, modifier = Modifier.size(22.dp))
                                             }
                                         }
                                     }
