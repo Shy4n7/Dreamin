@@ -2557,12 +2557,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             show(SearchList())
             return null
         }
-        show(shown.copy(isLoading = true, hasFailed = false))
+        // While typing, the last answer stays until the next one is there. A tap on the filter starts empty.
+        show(if (pauseMs > 0L) shown.copy(isLoading = true, hasFailed = false) else SearchList(isLoading = true))
         return viewModelScope.launch {
             delay(pauseMs)
             try {
                 val items = find(query)
-                known.put(key, items)
+                if (items.isNotEmpty()) known.put(key, items)
                 show(SearchList(query, items))
             } catch (e: CancellationException) {
                 throw e
@@ -2576,6 +2577,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** Films and other albums. The catalog lists every single as an album too, and those are left out. */
     private suspend fun findMovies(query: String): List<AlbumItem> {
         val albums = catalog.searchAlbumsOnDevice(query, limit = MOVIES_LISTED).distinctBy { it.id }
+        if (albums.isEmpty() && getApplication<Application>().isOffline()) throw java.io.IOException("No connection")
         return albums.filter { it.songCount >= SMALLEST_MOVIE }.ifEmpty { albums }
     }
 
