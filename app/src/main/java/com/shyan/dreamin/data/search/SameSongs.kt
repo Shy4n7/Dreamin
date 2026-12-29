@@ -42,6 +42,9 @@ object SameSongs {
         return order.map { (name, at) -> kept.getValue(name)[at] }
     }
 
+    /** The copy of [song] in [songs] that [merge] would keep. */
+    fun bestCopyOf(song: Song, songs: List<Song>, mine: Set<String> = emptySet()): Song = merge(listOf(song) + songs, mine).first()
+
     /** Puts the songs of the next page behind [songs], which stay as they are. */
     fun append(songs: List<Song>, next: List<Song>): List<Song> {
         val names = songs.groupBy { nameOf(it.title) }
