@@ -116,11 +116,11 @@ fun FirstOpeningScreen(state: PlayerUiState, vm: MusicPlayerViewModel) {
         onMessage = vm::showBackupProblem
     )
     val bringing = state.bringing
-    val cover = (bringing as? SpotifyImportState.MatchingTracks)?.coverUrl ?: (bringing as? SpotifyImportState.Success)?.coverUrl
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
-        songId = cover,
-        artworkUrl = cover,
+        // Dreamin's own colours: only a song that plays changes them.
+        songId = null,
+        artworkUrl = null,
         dominantColor = Color(state.dominantColor),
         secondaryColor = Color(state.secondaryColor),
         backgroundColor = LocalDreaminColors.current.background,

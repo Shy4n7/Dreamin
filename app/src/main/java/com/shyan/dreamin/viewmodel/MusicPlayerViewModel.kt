@@ -674,7 +674,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             importFromSpotify(link) { state ->
                 last = state
                 _uiState.update { it.copy(bringing = state) }
-                if (state is SpotifyImportState.MatchingTracks && _uiState.value.currentSong == null) extractDominantColor(state.coverUrl)
             }
             val result = last
             val isOffline = app.isOffline()
