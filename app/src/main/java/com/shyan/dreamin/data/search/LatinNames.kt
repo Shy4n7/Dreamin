@@ -1,6 +1,5 @@
 package com.shyan.dreamin.data.search
 
-import android.util.LruCache
 import com.shyan.dreamin.data.recommendation.IntelliMatchEngine
 
 /**
@@ -10,19 +9,22 @@ import com.shyan.dreamin.data.recommendation.IntelliMatchEngine
  * is spelled out by [TamilSpelling].
  */
 class LatinNames(private val lookUp: suspend (String) -> List<String>) {
-    private val known = LruCache<String, String>(30)
+    private val known = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: Map.Entry<String, String>) = size > MOST_KNOWN
+    }
 
     /** [name] itself when it is in English letters already, or when nobody knows how to spell it. */
     suspend fun of(name: String): String {
         if (name.none(SoundKey::isIndic)) return name
-        known.get(name)?.let { return it }
+        synchronized(known) { known[name] }?.let { return it }
         val titles = lookUp(name)
         val spelled = pick(name, titles) ?: TamilSpelling.of(name) ?: name
-        if (titles.isNotEmpty()) known.put(name, spelled)
+        if (titles.isNotEmpty()) synchronized(known) { known[name] = spelled }
         return spelled
     }
 
     companion object {
+        private const val MOST_KNOWN = 30
         private const val SAME_NAME = 0.86
         /** A name that is shorter or longer by more than this is another one. */
         private const val SAME_LENGTH = 0.87
