@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -33,6 +34,7 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.data.model.ArtistProfile
 import com.shyan.dreamin.data.model.Song
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArtistDetailScreen(
     profile: ArtistProfile,
@@ -40,9 +42,12 @@ fun ArtistDetailScreen(
     onBack: () -> Unit,
     onSongClick: (Song) -> Unit,
     onShuffleAll: (List<Song>) -> Unit,
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
     androidx.activity.compose.BackHandler(onBack = onBack)
 
     Box(
@@ -52,7 +57,7 @@ fun ArtistDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)
         ) {
             // Hero Banner
             item {
@@ -128,27 +133,13 @@ fun ArtistDetailScreen(
                             .align(Alignment.BottomStart)
                             .padding(horizontal = 20.dp, vertical = 16.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(DreaminShapes.small)
-                                .background(colors.primary.copy(alpha = 0.8f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                "ARTIST",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = profile.name,
+                            text = profile.name.uppercase(),
                             color = Color.White,
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
+                            letterSpacing = 2.5.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -157,59 +148,12 @@ fun ArtistDetailScreen(
 
             // Shuffle & Play Action Buttons Row
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            if (profile.topSongs.isNotEmpty()) {
-                                onShuffleAll(profile.topSongs.shuffled())
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary
-                        )
-                    ) {
-                        Icon(
-                            Icons.Filled.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Shuffle play",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    if (profile.topSongs.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSongClick(profile.topSongs.first()) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(colors.surfaceHighest)
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = "Play",
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
+                PlayAndShuffle(
+                    isEnabled = profile.topSongs.isNotEmpty(),
+                    onPlay = { onSongClick(profile.topSongs.first()) },
+                    onShuffle = { onShuffleAll(profile.topSongs.shuffled()) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
 
             // Popular Songs Header
@@ -231,7 +175,7 @@ fun ArtistDetailScreen(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = colors.onSurface, strokeWidth = 3.dp)
                     }
                 }
             } else if (profile.topSongs.isEmpty()) {
@@ -254,8 +198,15 @@ fun ArtistDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
-                            .clickable { onSongClick(song) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                            .combinedClickable(
+                                onLongClickLabel = "More options",
+                                onLongClick = {
+                                    haptic.longPress()
+                                    menu.openSong(song)
+                                },
+                                onClick = { onSongClick(song) }
+                            )
+                            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -302,6 +253,15 @@ fun ArtistDetailScreen(
                         if (isPlaying) {
                             com.shyan.dreamin.ui.components.NowPlayingIndicator()
                         }
+                        IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                contentDescription = "Add to playlist",
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        MoreOptionsButton(onClick = { menu.openSong(song) })
                     }
                 }
             }

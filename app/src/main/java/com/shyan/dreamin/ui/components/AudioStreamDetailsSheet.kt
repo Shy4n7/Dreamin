@@ -5,15 +5,11 @@ import com.shyan.dreamin.ui.theme.DreaminShapes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
@@ -21,8 +17,6 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SurroundSound
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,13 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.shyan.dreamin.data.model.AudioFormatInfo
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
-import com.shyan.dreamin.service.AudioFxManager
 
 /**
  * 🎧 SpotiFLAC-Grade Live Audio Stream & Decoder Inspector Sheet.
@@ -46,7 +37,6 @@ import com.shyan.dreamin.service.AudioFxManager
  * Displays:
  * 1. Current active audio codec, sample rate, bit depth/bitrate, and channels.
  * 2. Origin streaming source (JioSaavn CDN vs YouTube Music InnerTube vs Local).
- * 3. Real-time Hardware Loudness Normalization switch and gain level.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,21 +46,9 @@ fun AudioStreamDetailsSheet(
     onDismiss: () -> Unit
 ) {
     val colors = LocalDreaminColors.current
-    val eqState by AudioFxManager.uiState.collectAsStateWithLifecycle()
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    LaunchedEffect(Unit) { com.shyan.dreamin.service.PreBufferManager.loadSettings(appContext) }
-    val preBufferOnMetered by com.shyan.dreamin.service.PreBufferManager.preBufferOnMetered.collectAsStateWithLifecycle()
     val sheetShape = DreaminShapes.sheet
 
     val fmt = state.currentAudioFormat ?: AudioFormatInfo()
-    val isYt = state.currentSongStreamSource == "youtube" || song?.id?.startsWith("yt_") == true
-    val isLossless = fmt.isLossless
-    val primaryAccent = when {
-        isLossless -> colors.success
-        isYt -> colors.error
-        else -> colors.primary
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceHigh.copy(alpha = 0.94f),
@@ -91,7 +69,6 @@ fun AudioStreamDetailsSheet(
             brush = Brush.verticalGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.30f),
-                    primaryAccent.copy(alpha = 0.15f),
                     Color.Transparent
                 )
             ),
@@ -114,21 +91,20 @@ fun AudioStreamDetailsSheet(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(DreaminShapes.medium)
-                        .background(primaryAccent.copy(alpha = 0.16f))
-                        .border(1.dp, primaryAccent.copy(alpha = 0.35f), DreaminShapes.medium),
+                        .background(Color.White.copy(alpha = 0.06f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isLossless) Icons.Outlined.GraphicEq else if (isYt) Icons.Filled.PlayArrow else Icons.Outlined.HighQuality,
+                        imageVector = Icons.Outlined.GraphicEq,
                         contentDescription = null,
-                        tint = primaryAccent,
+                        tint = colors.onSurface,
                         modifier = Modifier.size(24.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Audio stream specs",
+                        text = "Stream details",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -188,11 +164,10 @@ fun AudioStreamDetailsSheet(
 
             // Technical Grid
             Text(
-                text = "STREAM PROPERTIES",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                letterSpacing = 1.sp
+                text = "What is playing now",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -230,152 +205,6 @@ fun AudioStreamDetailsSheet(
                     label = "Source",
                     value = fmt.source
                 )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Mobile data: pre-buffering the next song
-            Text(
-                text = "MOBILE DATA",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                letterSpacing = 1.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                shape = DreaminShapes.large,
-                color = colors.surfaceHighest.copy(alpha = 0.55f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Pre-load next song on mobile data",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        )
-                        Text(
-                            "Starts the next song instantly but uses more data",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = preBufferOnMetered,
-                        onCheckedChange = { com.shyan.dreamin.service.PreBufferManager.setPreBufferOnMetered(appContext, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = primaryAccent,
-                            uncheckedThumbColor = colors.onSurfaceVariant,
-                            uncheckedTrackColor = colors.surfaceHighest
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Loudness Normalization Control
-            Text(
-                text = "VOLUME HARMONIZATION",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                letterSpacing = 1.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                shape = DreaminShapes.large,
-                color = colors.surfaceHighest.copy(alpha = 0.55f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.VolumeUp,
-                                contentDescription = null,
-                                tint = primaryAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    "Loudness normalizer",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    "Auto-levels unmastered tracks",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = eqState.isLoudnessNormalizationEnabled,
-                            onCheckedChange = { AudioFxManager.setLoudnessNormalization(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = primaryAccent,
-                                uncheckedThumbColor = colors.onSurfaceVariant,
-                                uncheckedTrackColor = colors.surfaceHighest
-                            )
-                        )
-                    }
-
-                    if (eqState.isLoudnessNormalizationEnabled) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "Target level",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant
-                            )
-                            val gainDb = eqState.loudnessGainMb / 100f
-                            Text(
-                                String.format(java.util.Locale.US, "+%.1f dB", gainDb),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = primaryAccent
-                            )
-                        }
-                        Slider(
-                            value = eqState.loudnessGainMb.toFloat(),
-                            onValueChange = { AudioFxManager.setLoudnessGain(it.toInt()) },
-                            valueRange = 0f..600f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = primaryAccent,
-                                activeTrackColor = primaryAccent,
-                                inactiveTrackColor = colors.surfaceHighest
-                            )
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(28.dp))

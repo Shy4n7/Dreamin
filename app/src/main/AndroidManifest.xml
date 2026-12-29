@@ -26,6 +26,7 @@
     <application
         android:name=".DreaminApplication"
         android:allowBackup="true"
+        android:appCategory="audio"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
@@ -68,6 +69,12 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Goes on with downloads in the background, once the connection is right -->
+        <service
+            android:name=".service.DownloadJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
 
         <!-- Cover art for car screens, which can't load web links for list covers -->
         <provider

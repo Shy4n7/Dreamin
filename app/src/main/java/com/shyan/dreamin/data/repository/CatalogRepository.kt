@@ -29,6 +29,11 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
     private val noiseRegex = Regex("(?i)\\b(remix|8d|8d audio|bass boosted|slowed|reverb|cover|lofi|status|dialogue|teaser|trailer|jukebox|mashup|bgm|ringtone|sped up)\\b")
     private val compilationRegex = com.shyan.dreamin.data.service.OfficialArtworkService.COMPILATION_REGEX
 
+    private val albumIds = android.util.LruCache<String, String>(ALBUM_IDS_KEPT)
+
+    /** The catalog's id of the album that a song from [searchOnDevice] is on, or null when it is not known. */
+    fun albumIdOf(songId: String): String? = albumIds.get(songId)
+
     fun cleanArtworkUrl(url: String): String {
         if (url.isBlank()) return ""
         val highRes = url.replace(CATALOG_RE_1, "_500x500.")
@@ -177,6 +182,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                         )
                         if (OfficialSongFilter.isOfficial(songItem, rejectHindi = rejectHindi)) {
                             songs.add(songItem)
+                            more.optString("album_id").takeIf { it.isNotBlank() }?.let { albumIds.put(songItem.id, it) }
                         }
                     }
                     if (songs.isNotEmpty()) {
@@ -257,7 +263,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                 val rawImage = it.optString("image")
                 val cleanImage = cleanArtworkUrl(rawImage)
 
-                val dedupeKey = "${rawTitle.lowercase()}_$year"
+                val dedupeKey = "${rawTitle.lowercase()}_${year}_$language"
                 if (seenKeys.add(dedupeKey)) {
                     albums.add(
                         AlbumItem(
@@ -418,6 +424,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
     }
 
     companion object {
+        private const val ALBUM_IDS_KEPT = 300
         /** Drops cached radio candidates (used by pull-to-refresh). */
         fun clearRadioCache() = radioCache.clear()
 

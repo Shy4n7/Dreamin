@@ -19,6 +19,35 @@ class QueueOpsTest {
     private val reverse: (List<Song>) -> List<Song> = { it.reversed() }
 
     @Test
+    fun `upcoming follows the play order and stops at the current song`() {
+        fun ids(index: Int, repeat: TrackRepeatMode) = QueueOps.upcoming(abcd, index, repeat, false, 3).map { it.id }
+        assertEquals(listOf("b", "c", "d"), ids(0, TrackRepeatMode.OFF))
+        assertEquals(listOf("d"), ids(2, TrackRepeatMode.OFF))
+        assertEquals(listOf("d", "a", "b"), ids(2, TrackRepeatMode.ALL))
+        assertEquals(listOf("b"), QueueOps.upcoming(listOf(a, b), 0, TrackRepeatMode.ALL, false, 3).map { it.id })
+    }
+
+    @Test
+    fun `offline the nearest downloaded song plays and the queue stays whole`() {
+        fun play(index: Int, repeat: TrackRepeatMode = TrackRepeatMode.OFF) =
+            AutoEndAction.Play(QueueSnapshot(items = abcd, currentIndex = index, repeatMode = repeat), abcd[index])
+        val saved: (Song) -> Boolean = { it.id == "a" || it.id == "d" }
+        assertEquals("d", QueueTransitions.skipToPlayable(play(1), backward = false, saved)?.song?.id)
+        assertEquals("a", QueueTransitions.skipToPlayable(play(2), backward = true, saved)?.song?.id)
+        assertEquals("a", QueueTransitions.skipToPlayable(play(3, TrackRepeatMode.ALL), backward = false) { it.id == "a" }?.song?.id)
+        assertEquals(null, QueueTransitions.skipToPlayable(play(1), backward = false) { it.id == "a" })
+        assertEquals(abcd, QueueTransitions.skipToPlayable(play(1), backward = false, saved)?.snapshot?.items)
+    }
+
+    @Test
+    fun `around gives the nearest songs first and wraps`() {
+        assertEquals(listOf("b", "a", "c", "d"), QueueOps.around(abcd, 1, behind = 1, ahead = 2).map { it.id })
+        assertEquals(listOf("d", "c", "a", "b"), QueueOps.around(abcd, 3, behind = 1, ahead = 2).map { it.id })
+        assertEquals(listOf(a, b), QueueOps.around(listOf(a, b), 0, behind = 2, ahead = 4))
+        assertEquals(emptyList<Song>(), QueueOps.around(abcd, -1, behind = 1, ahead = 2))
+    }
+
+    @Test
     fun `resolveCurrentIndex prefers hint when it matches`() {
         val items = listOf(a, b, a, c)
         assertEquals(2, QueueOps.resolveCurrentIndex(items, "a", 2))

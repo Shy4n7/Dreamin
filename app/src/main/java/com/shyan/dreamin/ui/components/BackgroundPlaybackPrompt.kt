@@ -40,6 +40,10 @@ fun shouldAskForBackgroundPlayback(
     isPlaying: Boolean
 ): Boolean = isPlaying && !isUnrestricted && !alreadyAsked
 
+/** True once the question about running in the background was asked. */
+fun wasAskedForBackgroundPlayback(context: Context): Boolean =
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_ASKED, false)
+
 /** True when Android already lets Dreamin run in the background without battery limits. */
 fun isRunningUnrestricted(context: Context): Boolean {
     val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
@@ -121,7 +125,7 @@ fun BackgroundPlaybackPrompt(isPlaying: Boolean) {
             TextButton(onClick = {
                 markAsked()
                 openBackgroundPlaybackSettings(context)
-            }) { Text("Allow", color = colors.primary) }
+            }) { Text("Allow", color = colors.onSurface, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = markAsked) { Text("Not now", color = colors.onSurfaceVariant) }

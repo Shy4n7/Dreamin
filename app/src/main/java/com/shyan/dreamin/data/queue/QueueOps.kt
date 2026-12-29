@@ -2,6 +2,7 @@ package com.shyan.dreamin.data.queue
 
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.TrackRepeatMode
+import kotlin.math.abs
 
 sealed interface QueueAdvance {
     data object ReplayCurrent : QueueAdvance
@@ -19,6 +20,12 @@ object QueueOps {
         if (currentSongId == null) return -1
         if (hint in items.indices && items[hint].id == currentSongId) return hint
         return items.indexOfFirst { it.id == currentSongId }
+    }
+
+    /** The song at [currentIndex] and those next to it, nearest first. The queue counts as a ring. */
+    fun around(items: List<Song>, currentIndex: Int, behind: Int, ahead: Int): List<Song> {
+        if (currentIndex !in items.indices) return emptyList()
+        return (-behind..ahead).sortedBy(::abs).map { items[(currentIndex + it).mod(items.size)] }.distinct()
     }
 
     fun next(
@@ -63,6 +70,18 @@ object QueueOps {
         if (currentIndex >= 0 && currentIndex + 1 < items.size) return currentIndex + 1
         if (repeatMode != TrackRepeatMode.ALL || items.size <= 1 || isShuffle) return null
         return 0
+    }
+
+    /** The next [count] songs in the order they will play. */
+    fun upcoming(items: List<Song>, currentIndex: Int, repeatMode: TrackRepeatMode, isShuffle: Boolean, count: Int): List<Song> {
+        val songs = mutableListOf<Song>()
+        var index = currentIndex
+        while (songs.size < count) {
+            index = upcomingIndex(items, index, repeatMode, isShuffle) ?: break
+            if (index == currentIndex) break
+            songs += items[index]
+        }
+        return songs
     }
 
     fun removeById(items: List<Song>, currentIndex: Int, songId: String): QueuePosition {

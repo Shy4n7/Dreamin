@@ -23,14 +23,21 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.WbIridescent
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +64,7 @@ import com.shyan.dreamin.data.local.Playlist
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.ui.theme.DreaminShapes
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
+import com.shyan.dreamin.viewmodel.songsLabel
 
 data class SongMenuAction(
     val label: String,
@@ -68,10 +76,21 @@ data class SongMenuAction(
 )
 
 object SongMenuActions {
+    val PLAYLIST_ICON: ImageVector = Icons.Outlined.LibraryMusic
+
+    fun play(onClick: () -> Unit) = SongMenuAction("Play", Icons.Filled.PlayArrow, onClick)
+    fun shuffle(onClick: () -> Unit) = SongMenuAction("Shuffle", Icons.Filled.Shuffle, onClick)
     fun playNext(onClick: () -> Unit) = SongMenuAction("Play next", Icons.Filled.SkipNext, onClick)
     fun addToQueue(onClick: () -> Unit) = SongMenuAction("Add to queue", Icons.AutoMirrored.Outlined.QueueMusic, onClick)
     fun addToPlaylist(onClick: () -> Unit) = SongMenuAction("Add to playlist", Icons.AutoMirrored.Outlined.PlaylistAdd, onClick)
+    fun addToAnotherPlaylist(onClick: () -> Unit) = SongMenuAction("Add to another playlist", Icons.AutoMirrored.Outlined.PlaylistAdd, onClick)
+    fun favorite(isFavorite: Boolean, onClick: () -> Unit) =
+        if (isFavorite) SongMenuAction("Remove from favourites", Icons.Filled.Favorite, onClick)
+        else SongMenuAction("Add to favourites", Icons.Outlined.FavoriteBorder, onClick)
     fun goToAlbum(onClick: () -> Unit) = SongMenuAction("Go to album", Icons.Filled.Album, onClick)
+    fun goToArtist(onClick: () -> Unit) = SongMenuAction("Go to artist", Icons.Outlined.Person, onClick)
+    fun rename(onClick: () -> Unit) = SongMenuAction("Rename", Icons.Outlined.Edit, onClick)
+    fun deletePlaylist(onClick: () -> Unit) = SongMenuAction("Delete playlist", Icons.Outlined.DeleteOutline, onClick, isDestructive = true, isRemoval = true)
     fun changePoster(onClick: () -> Unit) = SongMenuAction("Change poster", Icons.Outlined.Image, onClick)
     fun streamDetails(onClick: () -> Unit) = SongMenuAction("Stream details", Icons.Outlined.Info, onClick)
     fun soundSettings(onClick: () -> Unit) = SongMenuAction("Sound and EQ", Icons.Outlined.GraphicEq, onClick)
@@ -122,7 +141,7 @@ private fun SongMenuItem(action: SongMenuAction, onDismiss: () -> Unit) {
         },
         leadingIcon = {
             if (action.isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = colors.secondary, strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = colors.primary, strokeWidth = 2.dp)
             } else {
                 Icon(action.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
@@ -142,7 +161,6 @@ fun AddToPlaylistSheet(
     onDismiss: () -> Unit,
     onSelect: (Long) -> Unit
 ) {
-    val colors = LocalDreaminColors.current
     val createPlaylistWithSong = LocalCreatePlaylistWithSong.current
     var showCreatePlaylist by remember { mutableStateOf(false) }
 
@@ -154,12 +172,38 @@ fun AddToPlaylistSheet(
                 onDismiss()
             }
         )
-        return
+    } else {
+        PlaylistPickerSheet(
+            title = song.displayTitle,
+            songId = song.id,
+            playlists = playlists,
+            onDismiss = onDismiss,
+            onSelect = onSelect,
+            onNewPlaylist = { showCreatePlaylist = true }
+        )
     }
+}
+
+/** Every playlist, the one used last on top. With a [songId], playlists that already have it are ticked. */
+@Composable
+internal fun PlaylistPickerSheet(
+    title: String,
+    songId: String?,
+    playlists: List<Playlist>,
+    onDismiss: () -> Unit,
+    onSelect: (Long) -> Unit,
+    onNewPlaylist: () -> Unit
+) {
+    val colors = LocalDreaminColors.current
+    // A sheet takes its height from its first content, so it opens once the list is there.
+    val picks = rememberPlaylistPicks(songId) ?: return
+    val sorted = remember(playlists, picks) { picks.sort(playlists) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val run = rememberSheetRunner(sheetState, onDismiss)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         containerColor = colors.surfaceHigh,
         contentColor = colors.onSurface,
         shape = DreaminShapes.sheet
@@ -173,7 +217,7 @@ fun AddToPlaylistSheet(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
             Text(
-                text = song.displayTitle,
+                text = title,
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
@@ -182,21 +226,28 @@ fun AddToPlaylistSheet(
             )
             Spacer(modifier = Modifier.padding(top = 8.dp))
             PlaylistSheetRow(
-                icon = Icons.Filled.Add,
                 label = "New playlist",
                 tint = colors.primary,
-                onClick = { showCreatePlaylist = true }
+                leading = {
+                    Box(
+                        modifier = Modifier.size(40.dp).background(colors.surfaceHighest, DreaminShapes.small),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                    }
+                },
+                onClick = onNewPlaylist
             )
             LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                items(playlists, key = { it.id }) { playlist ->
+                items(sorted, key = { it.id }) { playlist ->
+                    val hasSong = playlist.id in picks.containing
                     PlaylistSheetRow(
-                        icon = Icons.Outlined.LibraryMusic,
                         label = playlist.name,
                         tint = colors.onSurface,
-                        onClick = {
-                            onSelect(playlist.id)
-                            onDismiss()
-                        }
+                        detail = if (hasSong) "Already added" else songsLabel(playlist.songCount),
+                        isTicked = hasSong,
+                        leading = { SheetArtwork(playlist.coverUrl, size = 40.dp) },
+                        onClick = { run { onSelect(playlist.id) } }
                     )
                 }
             }
@@ -205,30 +256,43 @@ fun AddToPlaylistSheet(
 }
 
 @Composable
-private fun PlaylistSheetRow(icon: ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun PlaylistSheetRow(
+    label: String,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    detail: String? = null,
+    isTicked: Boolean = false,
+    leading: @Composable () -> Unit
+) {
     val colors = LocalDreaminColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 24.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(colors.surfaceHighest, DreaminShapes.small),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        leading()
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isTicked) colors.primary else colors.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (isTicked) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        }
     }
 }

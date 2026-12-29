@@ -1,6 +1,8 @@
 package com.shyan.dreamin.service
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -8,11 +10,14 @@ import com.shyan.dreamin.data.local.DownloadRepository
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.queue.AutoEndAction
 import com.shyan.dreamin.data.queue.PlaybackQueueStore
+import com.shyan.dreamin.data.queue.QueueOps
+import com.shyan.dreamin.data.queue.QueueSnapshot
 import com.shyan.dreamin.data.queue.QueueTransitions
 import com.shyan.dreamin.data.queue.SkipDirection
 import com.shyan.dreamin.data.queue.SkipEvent
 import com.shyan.dreamin.data.repository.CatalogRepository
 import com.shyan.dreamin.data.service.AudioStreamResolver
+import com.shyan.dreamin.util.isOffline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,10 +42,15 @@ class QueueController(
 
     private var advanceJob: Job? = null
     private var preloadJob: Job? = null
+    private var aheadJob: Job? = null
+    private var downloadsJob: Job? = null
+    private var stallJob: Job? = null
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private var extendJob: Job? = null
     private var storeJob: Job? = null
     private var consecutiveFailures = 0
     private var pendingPreloadId: String? = null
+    private var pendingAheadIds: List<String> = emptyList()
     private var retriedSongId: String? = null
     private var retriedAtMs: Long = 0L
     private var isRetryReload = false
@@ -52,16 +62,79 @@ class QueueController(
         player.addListener(this)
         storeJob = scope.launch {
             store.state
-                .map { it.currentSong?.id to QueueTransitions.upcomingSong(it)?.id }
+                .map { state -> state.currentSong?.id to QueueTransitions.upcomingSongs(state, SONGS_AHEAD).map { it.id } }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { syncPreload(delayMs = 0L) }
         }
+        downloadsJob = scope.launch { downloadRepo.index.collect { preferDownloadedNext() } }
+        watchConnection()
+    }
+
+    private val connectionCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = onConnectionChanged()
+        override fun onLost(network: Network) = onConnectionChanged()
+    }
+
+    private fun watchConnection() {
+        try {
+            connectivity?.registerDefaultNetworkCallback(connectionCallback)
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "Can't watch the connection: ${e.message}")
+        }
+    }
+
+    /** Looks for the next songs again right away, instead of when the next retry is due. */
+    private fun onConnectionChanged() {
+        scope.launch {
+            preloadJob?.cancel()
+            aheadJob?.cancel()
+            syncPreload(delayMs = 0L)
+            watchOfflineStall(restart = true)
+        }
+    }
+
+    /** A song that was downloaded after it was lined up plays from the phone, not from its link. */
+    private fun preferDownloadedNext() {
+        val nextIndex = player.currentMediaItemIndex + 1
+        if (nextIndex >= player.mediaItemCount) return
+        val next = player.getMediaItemAt(nextIndex)
+        val song = store.state.value.items.firstOrNull { it.id == next.mediaId } ?: return
+        if (next.localConfiguration?.uri?.scheme?.startsWith("http") != true || !isDownloaded(song)) return
+        clearItemsAfterCurrent()
+        syncPreload(delayMs = 0L)
+    }
+
+    private fun isDownloaded(song: Song): Boolean = downloadRepo.index.value?.contains(song) == true
+
+    private fun playsOffline(song: Song): Boolean {
+        if (isDownloaded(song)) return true
+        val url = AudioStreamResolver.getCachedStreamUrl(song.id) ?: return false
+        val key = MediaCacheKeys.forStream(song.id, url) ?: return false
+        return ExoPlayerCacheManager.isFullyCached(context, key)
+    }
+
+    /** [action] itself, or without a connection the nearest song that is on the phone. */
+    private fun reachable(action: AutoEndAction, backward: Boolean = false): AutoEndAction {
+        if (action !is AutoEndAction.Play || !context.isOffline()) return action
+        return QueueTransitions.skipToPlayable(action, backward, ::playsOffline) ?: action
+    }
+
+    private fun nextSong(snapshot: QueueSnapshot): Song? {
+        val next = QueueTransitions.upcomingSong(snapshot) ?: return null
+        val index = QueueOps.upcomingIndex(snapshot.items, snapshot.currentIndex, snapshot.repeatMode, snapshot.isShuffle) ?: return next
+        val play = reachable(AutoEndAction.Play(snapshot.copy(currentIndex = index), next)) as AutoEndAction.Play
+        return play.song.takeIf { it.id != snapshot.currentSong?.id } ?: next
     }
 
     fun release() {
         player.removeListener(this)
-        listOf(storeJob, advanceJob, preloadJob, extendJob).forEach { it?.cancel() }
+        listOf(storeJob, advanceJob, preloadJob, aheadJob, stallJob, downloadsJob, extendJob).forEach { it?.cancel() }
+        try {
+            connectivity?.unregisterNetworkCallback(connectionCallback)
+        } catch (_: IllegalArgumentException) {
+            // It was never registered.
+        }
     }
 
     fun skipToNext() {
@@ -71,7 +144,7 @@ class QueueController(
         }
         consecutiveFailures = 0
         val snapshot = store.state.value
-        val action = QueueTransitions.onUserNext(snapshot)
+        val action = reachable(QueueTransitions.onUserNext(snapshot))
         store.emitSkip(SkipEvent(SkipDirection.NEXT, changesTrack(action)))
         val isPreloaded = action is AutoEndAction.Play &&
             action.snapshot.items == snapshot.items &&
@@ -91,7 +164,7 @@ class QueueController(
             return
         }
         consecutiveFailures = 0
-        val action = QueueTransitions.onUserPrevious(store.state.value, player.currentPosition)
+        val action = reachable(QueueTransitions.onUserPrevious(store.state.value, player.currentPosition), backward = true)
         store.emitSkip(SkipEvent(SkipDirection.PREVIOUS, changesTrack(action)))
         perform(action)
     }
@@ -101,12 +174,31 @@ class QueueController(
         AutoEndAction.ReplayCurrent, AutoEndAction.Stop -> false
     }
 
+    /**
+     * When the connection goes while a song still needs it, the player can wait a minute before it gives
+     * up, and looking up a new link can take another. If a downloaded song is next, go there sooner.
+     */
+    private fun watchOfflineStall(restart: Boolean = false) {
+        if (restart || !isStalled()) stallJob?.cancel()
+        if (!isStalled() || stallJob?.isActive == true) return
+        stallJob = scope.launch {
+            delay(OFFLINE_STALL_MS)
+            if (!isStalled() || !player.playWhenReady || !context.isOffline()) return@launch
+            val snapshot = store.state.value
+            if (nextSong(snapshot)?.let(::playsOffline) == true) perform(reachable(QueueTransitions.onUserNext(snapshot)))
+        }
+    }
+
+    private fun isStalled(): Boolean = player.playbackState == Player.STATE_BUFFERING ||
+        (player.playbackState == Player.STATE_IDLE && player.playerError != null)
+
     override fun onPlaybackStateChanged(playbackState: Int) {
+        watchOfflineStall()
         when (playbackState) {
             Player.STATE_ENDED -> {
                 consecutiveFailures = 0
                 val hold = shouldHoldAtEnd()
-                perform(QueueTransitions.onAutoEnd(store.state.value), autoplay = !hold)
+                perform(reachable(QueueTransitions.onAutoEnd(store.state.value)), autoplay = !hold)
                 if (hold) onHeldAtEnd?.invoke()
             }
         }
@@ -251,6 +343,13 @@ class QueueController(
             return
         }
         val snapshot = store.state.value
+        if (context.isOffline()) {
+            // Not the song's fault, so it stays in the queue.
+            val next = nextSong(snapshot)
+            if (next != null && playsOffline(next)) perform(reachable(QueueTransitions.onUserNext(snapshot)))
+            else store.halt(HALT_OFFLINE)
+            return
+        }
         val action = QueueTransitions.skipFailed(snapshot, song.id)
         if (action == AutoEndAction.Stop && snapshot.currentSong?.id == song.id) {
             store.halt(HALT_UNPLAYABLE)
@@ -328,13 +427,46 @@ class QueueController(
     }
 
     private fun syncPreload(delayMs: Long) {
+        syncNextItem(delayMs)
+        loadSongsAhead()
+    }
+
+    /**
+     * Gets the start of the next few songs ready, one after the other and after the playing song has a
+     * comfortable buffer, so that it never competes with them for a slow connection.
+     */
+    private fun loadSongsAhead() {
+        val snapshot = store.state.value
+        val songs = QueueTransitions.upcomingSongs(snapshot, SONGS_AHEAD)
+        val ids = songs.map { it.id }
+        if (aheadJob?.isActive == true && pendingAheadIds == ids) return
+        aheadJob?.cancel()
+        if (snapshot.currentSong == null || context.isOffline()) return
+        pendingAheadIds = ids
+        aheadJob = scope.launch {
+            preloadJob?.join()
+            while (player.isLoading && player.totalBufferedDuration < COMFORTABLE_BUFFER_MS) delay(BUFFER_POLL_MS)
+            for ((position, song) in songs.withIndex()) {
+                val url = resolveOrNull(song) ?: continue
+                if (PreBufferManager.loadStart(context, song.id, url) != PreBufferManager.Result.FILE_MISSING) continue
+                if (position == 0) {
+                    pendingAheadIds = emptyList()
+                    replaceMissingUpcoming(song, url)
+                } else if (AudioStreamResolver.giveUpOnFile(song.id, url)) {
+                    resolveOrNull(song)?.let { PreBufferManager.loadStart(context, song.id, it) }
+                }
+            }
+        }
+    }
+
+    private fun syncNextItem(delayMs: Long) {
         val snapshot = store.state.value
         val current = snapshot.currentSong
         if (current == null || player.currentMediaItem?.mediaId != current.id) {
             preloadJob?.cancel()
             return
         }
-        val next = QueueTransitions.upcomingSong(snapshot)
+        val next = nextSong(snapshot)
         if (preloadJob?.isActive == true && pendingPreloadId == next?.id) return
         preloadJob?.cancel()
         val preloadedId = preloadedIdAfterCurrent()
@@ -345,24 +477,42 @@ class QueueController(
         preloadJob = scope.launch {
             try {
                 if (delayMs > 0L) delay(delayMs)
-                val url = streamResolver.resolve(next)
-                if (url.isBlank()) return@launch
+                val url = resolveUpcoming(next)
+                if (url.isNullOrBlank()) return@launch
                 val latest = store.state.value
                 if (latest.currentSong?.id != current.id) return@launch
-                if (QueueTransitions.upcomingSong(latest)?.id != next.id) return@launch
+                if (nextSong(latest)?.id != next.id) return@launch
                 if (player.currentMediaItem?.mediaId != current.id) return@launch
                 if (preloadedIdAfterCurrent() == next.id) return@launch
                 clearItemsAfterCurrent()
                 player.addMediaItem(MediaItemFactory.build(next, url))
-                PreBufferManager.preBufferUpcomingStream(context, next.id, url, scope) {
-                    scope.launch { replaceMissingUpcoming(next, url) }
-                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "Failed to preload '${next.title}': ${e.message}")
             }
         }
+    }
+
+    /**
+     * Tries again after a failed lookup, because the network can be away for a moment. A song that ends
+     * with nothing after it in the player lets Android stop the app while the screen is off.
+     */
+    private suspend fun resolveUpcoming(next: Song): String? {
+        repeat(PRELOAD_TRIES) { attempt ->
+            if (attempt > 0) delay(PRELOAD_RETRY_MS)
+            resolveOrNull(next)?.let { return it }
+        }
+        return null
+    }
+
+    private suspend fun resolveOrNull(song: Song): String? = try {
+        streamResolver.resolve(song).ifBlank { null }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w(TAG, "Failed to preload '${song.title}': ${e.message}")
+        null
     }
 
     private fun pruneItemsBeforeCurrent() {
@@ -384,10 +534,17 @@ class QueueController(
     private companion object {
         const val TAG = "QueueController"
         const val PRELOAD_SETTLE_MS = 1_200L
+        const val PRELOAD_TRIES = 5
+        const val SONGS_AHEAD = 3
+        const val OFFLINE_STALL_MS = 6_000L
+        const val COMFORTABLE_BUFFER_MS = 15_000L
+        const val BUFFER_POLL_MS = 500L
+        const val PRELOAD_RETRY_MS = 20_000L
         const val EXTENSION_WAIT_MS = 2_500L
         const val MAX_CONSECUTIVE_FAILURES = 3
         const val SKIP_DEBOUNCE_MS = 350L
         const val HALT_UNPLAYABLE = "Couldn't play the next songs"
+        const val HALT_OFFLINE = "You're offline. Only downloaded songs play now"
         const val HALT_NO_RADIO = "Couldn't find another song to play"
         const val RETRY_PROGRESS_MS = 15_000L
     }

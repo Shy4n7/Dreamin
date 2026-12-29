@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.MediaItem
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -29,7 +30,8 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import coil.ImageLoader
+import coil.Coil
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.google.common.collect.ImmutableList
@@ -39,6 +41,8 @@ import com.google.common.util.concurrent.SettableFuture
 import com.shyan.dreamin.MainActivity
 import com.shyan.dreamin.data.local.AppDatabase
 import com.shyan.dreamin.data.local.DownloadRepository
+import com.shyan.dreamin.data.local.PlayDetailsDatabase
+import com.shyan.dreamin.data.local.PlayHistoryRepository
 import com.shyan.dreamin.data.local.UserPreferencesDataStore
 import com.shyan.dreamin.data.queue.PlaybackQueueStore
 import com.shyan.dreamin.data.queue.QueueTransitions
@@ -59,7 +63,6 @@ import okhttp3.OkHttpClient
 @UnstableApi
 class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoader {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val imageLoader = ImageLoader(context)
 
     override fun supportsMimeType(mimeType: String): Boolean = true
 
@@ -82,8 +85,11 @@ class CoilBitmapLoader(private val context: android.content.Context) : BitmapLoa
                     .data(uri.toString())
                     .allowHardware(false) // Software bitmap required for RemoteViews/Notification
                     .size(512) // Notification and lock screen art never need the full-size image
+                    .allowRgb565(false)
+                    // Kept out of the memory cache, where this copy would replace the full cover.
+                    .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
-                val result = (imageLoader.execute(request) as? SuccessResult)?.drawable
+                val result = (Coil.imageLoader(context).execute(request) as? SuccessResult)?.drawable
                 val bitmap = (result as? BitmapDrawable)?.bitmap
                 if (bitmap != null) {
                     future.set(bitmap)
@@ -109,6 +115,7 @@ class MusicService : MediaLibraryService() {
     private var queueController: QueueController? = null
     private var queuePersistence: QueuePersistence? = null
     private var streamResolver: StreamResolver? = null
+    private var playRecorder: PlayRecorder? = null
 
     companion object {
 
@@ -117,8 +124,16 @@ class MusicService : MediaLibraryService() {
         const val CUSTOM_COMMAND_SET_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_SET_SLEEP_TIMER"
         const val CUSTOM_COMMAND_CANCEL_SLEEP_TIMER = "com.shyan.dreamin.COMMAND_CANCEL_SLEEP_TIMER"
         const val CUSTOM_COMMAND_SLEEP_END_OF_SONG = "com.shyan.dreamin.COMMAND_SLEEP_END_OF_SONG"
+        /**
+         * The app's own skips. The player's next command is refused while the song after this one
+         * isn't lined up yet, so a second quick skip did nothing.
+         */
+        const val CUSTOM_COMMAND_NEXT = "com.shyan.dreamin.COMMAND_NEXT"
+        const val CUSTOM_COMMAND_PREVIOUS = "com.shyan.dreamin.COMMAND_PREVIOUS"
         const val EXTRA_SLEEP_TIMER_END_MS = "sleep_timer_end_ms"
         const val EXTRA_SLEEP_TIMER_END_OF_SONG = "sleep_timer_end_of_song"
+        const val EXTRA_SLEEP_TIMER_START_MS = "sleep_timer_start_ms"
+        const val EXTRA_SLEEP_TIMER_DONE_MS = "sleep_timer_done_ms"
     }
 
     private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
@@ -242,6 +257,17 @@ class MusicService : MediaLibraryService() {
             scope = serviceScope
         ).also { it.start() }
 
+        playRecorder = PlayRecorder(
+            player = player,
+            queuedSong = { PlaybackQueueStore.state.value.currentSong },
+            log = PlayHistoryRepository(
+                AppDatabase.getInstance(applicationContext).playHistoryDao(),
+                PlayDetailsDatabase.getInstance(applicationContext).dao()
+            ),
+            // Not the scope of the service: the last song is still being saved while the service goes away.
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        ).also { it.start() }
+
         val forwardingPlayer = object : ForwardingPlayer(player) {
             override fun getAvailableCommands(): Player.Commands {
                 return super.getAvailableCommands().buildUpon()
@@ -291,6 +317,8 @@ class MusicService : MediaLibraryService() {
                     .add(SessionCommand(CUSTOM_COMMAND_SET_SLEEP_TIMER, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_CANCEL_SLEEP_TIMER, Bundle.EMPTY))
                     .add(SessionCommand(CUSTOM_COMMAND_SLEEP_END_OF_SONG, Bundle.EMPTY))
+                    .add(SessionCommand(CUSTOM_COMMAND_NEXT, Bundle.EMPTY))
+                    .add(SessionCommand(CUSTOM_COMMAND_PREVIOUS, Bundle.EMPTY))
                     .build()
 
                 val availablePlayerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
@@ -319,6 +347,8 @@ class MusicService : MediaLibraryService() {
                     CUSTOM_COMMAND_SET_SLEEP_TIMER -> sleepTimer?.setEndTime(args.getLong(EXTRA_SLEEP_TIMER_END_MS, 0L))
                     CUSTOM_COMMAND_CANCEL_SLEEP_TIMER -> sleepTimer?.cancel()
                     CUSTOM_COMMAND_SLEEP_END_OF_SONG -> sleepTimer?.setEndOfSong()
+                    CUSTOM_COMMAND_NEXT -> queueController?.skipToNext()
+                    CUSTOM_COMMAND_PREVIOUS -> queueController?.skipToPrevious()
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
@@ -442,7 +472,7 @@ class MusicService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         mediaSession = MediaLibrarySession.Builder(this, forwardingPlayer, sessionCallback)
-            .setBitmapLoader(CoilBitmapLoader(this))
+            .setBitmapLoader(CacheBitmapLoader(CoilBitmapLoader(this)))
             .setSessionActivity(sessionActivity)
             .build()
 
@@ -615,7 +645,7 @@ class MusicService : MediaLibraryService() {
 
     private fun buildFavoriteButton(isFavorite: Boolean): CommandButton {
         return CommandButton.Builder()
-            .setDisplayName(if (isFavorite) "Favorited" else "Favorite")
+            .setDisplayName(if (isFavorite) "Favourited" else "Favourite")
             .setIconResId(
                 if (isFavorite) com.shyan.dreamin.R.drawable.ic_heart
                 else com.shyan.dreamin.R.drawable.ic_heart_outline
@@ -693,6 +723,8 @@ class MusicService : MediaLibraryService() {
         queuePersistence?.saveBlocking()
         queuePersistence?.release()
         queuePersistence = null
+        playRecorder?.release()
+        playRecorder = null
         sleepTimer?.release()
         sleepTimer = null
         queueController?.release()

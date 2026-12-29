@@ -55,13 +55,12 @@ fun AlbumDetailScreen(
     onSongClick: (Song) -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
-    onAddToPlaylist: (Song, Long) -> Unit = { _, _ -> },
-    onAddToQueue: (Song) -> Unit = {},
-    onPlayNext: (Song) -> Unit = {},
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = true) { onBack() }
     val colors = LocalDreaminColors.current
+    val menu = LocalItemMenu.current
     val listState = rememberLazyListState()
 
     Box(
@@ -72,7 +71,7 @@ fun AlbumDetailScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp),
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Hero Header Section
@@ -143,6 +142,32 @@ fun AlbumDetailScreen(
                                 tint = Color.White
                             )
                         }
+                        Spacer(modifier = Modifier.weight(1f))
+                        // Without an id the album is still being looked up.
+                        if (album.id.isNotBlank()) {
+                            IconButton(
+                                onClick = {
+                                    menu.openAlbum(
+                                        AlbumItem(
+                                            id = album.id,
+                                            title = album.title,
+                                            artworkUrl = album.artworkUrl,
+                                            year = album.year,
+                                            songCount = album.songs.size.takeIf { it > 0 } ?: album.songCount,
+                                            artist = album.artist,
+                                            language = album.language
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.50f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                            ) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Album options", tint = Color.White)
+                            }
+                        }
                     }
 
                     // Album Artwork Card + Title & Metadata
@@ -177,28 +202,10 @@ fun AlbumDetailScreen(
 
                         // Title, Year, Artist, Track count
                         Column(modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(DreaminShapes.small)
-                                    .background(colors.primary.copy(alpha = 0.85f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    "MOVIE ALBUM",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
                             Text(
-                                text = album.title,
+                                text = album.title.uppercase(),
                                 color = Color.White,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = titleStyle(album.title),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -217,10 +224,10 @@ fun AlbumDetailScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "${if (album.year.isNotBlank()) "${album.year} • " else ""}${if (album.songs.isNotEmpty()) "${album.songs.size} tracks" else "${album.songCount} tracks"}",
-                                color = colors.secondary,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                text = listOf(album.year, songCount(if (album.songs.isNotEmpty()) album.songs.size else album.songCount))
+                                    .filter { it.isNotBlank() }.joinToString(", "),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -229,68 +236,13 @@ fun AlbumDetailScreen(
 
             // Action Buttons: Play All & Shuffle
             item(key = "album_action_buttons", contentType = "ActionButtons") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = onPlayAll,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                    ) {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "Play all",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Play all",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onShuffleAll,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.surfaceHighest.copy(alpha = 0.40f)
-                        )
-                    ) {
-                        Icon(
-                            Icons.Filled.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Shuffle",
-                            color = colors.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                PlayAndShuffle(album.songs.isNotEmpty(), onPlayAll, onShuffleAll, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
 
             // Tracklist Header
             item(key = "album_tracklist_header", contentType = "TracklistHeader") {
                 Text(
-                    text = "Tracklist",
+                    text = "Songs",
                     color = colors.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -307,7 +259,7 @@ fun AlbumDetailScreen(
                             .height(180.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = colors.onSurface, strokeWidth = 3.dp)
                     }
                 }
             } else if (album.songs.isEmpty()) {
@@ -338,8 +290,6 @@ fun AlbumDetailScreen(
                         index = index + 1,
                         isPlaying = isPlaying,
                         onClick = { onSongClick(song) },
-                        onAddToQueue = { onAddToQueue(song) },
-                        onPlayNext = { onPlayNext(song) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -353,18 +303,18 @@ fun AlbumDetailScreen(
  * Styled with rounded glassmorphic background bars, specular top border,
  * and highlighted cyan index numbers matching PlaylistDetailScreen.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumSongRow(
     song: Song,
     index: Int,
     isPlaying: Boolean,
     onClick: () -> Unit,
-    onAddToQueue: () -> Unit,
-    onPlayNext: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDreaminColors.current
-    var showMenu by remember { mutableStateOf(false) }
+    val menu = LocalItemMenu.current
+    val haptic = com.shyan.dreamin.ui.theme.rememberDreaminHaptics()
 
     Row(
         modifier = modifier
@@ -408,7 +358,14 @@ private fun AlbumSongRow(
                     )
                 }
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onLongClickLabel = "More options",
+                onLongClick = {
+                    haptic.longPress()
+                    menu.openSong(song)
+                },
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -473,29 +430,7 @@ private fun AlbumSongRow(
             )
         }
 
-        // More Options Button
-        Box {
-            IconButton(
-                onClick = { showMenu = true },
-                modifier = Modifier.size(44.dp)
-            ) {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    contentDescription = "Options",
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            SongOptionsMenu(
-                expanded = showMenu,
-                onDismiss = { showMenu = false },
-                actions = listOf(
-                    SongMenuActions.playNext(onPlayNext),
-                    SongMenuActions.addToQueue(onAddToQueue)
-                )
-            )
-        }
+        MoreOptionsButton(onClick = { menu.openSong(song) }, size = 44.dp)
     }
 }
 

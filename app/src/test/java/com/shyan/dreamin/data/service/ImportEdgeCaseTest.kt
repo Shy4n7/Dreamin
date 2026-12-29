@@ -80,6 +80,17 @@ class ImportEdgeCaseTest {
             listOf(s("Kannaana Kanne", "Sid Sriram, D. Imman"))))
     }
 
+    @Test
+    fun aPreparedPlaylistAnswersForEveryTrackLikeASingleLookup() {
+        val songs = listOf(s("Believer", "Imagine Dragons"), s("Kannaana Kanne", "Sid Sriram, D. Imman"), s("Love", "Taylor Swift"), s("Kadhal", ""))
+        val tracks = listOf("Believer (Remastered)" to "Imagine Dragons", "Kannaana Kanney" to "D. Imman, Sid Sriram",
+            "Love Story" to "Taylor Swift", "Kadhal Rojave" to "A.R. Rahman", "Hello" to "Adele")
+        val known = IntelliMatchEngine.KnownSongs(songs)
+        assertEquals(listOf(true, true, false, false, false), tracks.map { (title, artist) -> known.contains(title, artist) })
+        assertEquals(tracks.map { (title, artist) -> IntelliMatchEngine.isSameSongAsAny(title, artist, songs) },
+            tracks.map { (title, artist) -> known.contains(title, artist) })
+    }
+
     // ---------- learning memory ----------
     @Test
     fun learningKeyUsesTheSpotifyTitleAndPrimaryArtist() {

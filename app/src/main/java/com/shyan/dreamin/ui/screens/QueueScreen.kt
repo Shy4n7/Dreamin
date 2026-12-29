@@ -236,9 +236,6 @@ fun QueueScreen(
                                     dragOffsetY = { 0f },
                                     onClick = { onSongClick(row.index, row.song) },
                                     onRemove = { removeWithUndo(row, false, false) },
-                                    onPlayNext = { onPlayNext(row.song) },
-                                    onAddToPlaylist = { pid -> onAddToPlaylist(row.song, pid) },
-                                    playlists = state.playlists,
                                     onDragStart = null,
                                     onDrag = {},
                                     onDragEnd = {},
@@ -261,9 +258,6 @@ fun QueueScreen(
                                 dragOffsetY = { 0f },
                                 onClick = onTogglePlayPause,
                                 onRemove = null,
-                                onPlayNext = null,
-                                onAddToPlaylist = { pid -> onAddToPlaylist(current.song, pid) },
-                                playlists = state.playlists,
                                 onDragStart = null,
                                 onDrag = {},
                                 onDragEnd = {},
@@ -287,11 +281,8 @@ fun QueueScreen(
                                 wasUserQueued = localIndex < fromYouCount,
                                 isDragging = dragSession?.key == row.key,
                                 dragOffsetY = { if (dragSession?.key == row.key) dragOffsetY else 0f },
-                                playlists = state.playlists,
                                 onSongClick = onSongClick,
                                 onRemove = removeWithUndo,
-                                onPlayNext = onPlayNext,
-                                onAddToPlaylist = onAddToPlaylist,
                                 onDragStart = {
                                     dragSession = DragSession(row.key, latestSections.upcoming, latestSections.upcoming.map { it.key })
                                     dragOffsetY = 0f
@@ -327,11 +318,8 @@ private fun LazyItemScope.UpcomingRow(
     wasUserQueued: Boolean,
     isDragging: Boolean,
     dragOffsetY: () -> Float,
-    playlists: List<com.shyan.dreamin.data.local.Playlist>,
     onSongClick: (Int, Song) -> Unit,
     onRemove: (QueueRow, Boolean, Boolean) -> Unit,
-    onPlayNext: (Song) -> Unit,
-    onAddToPlaylist: (Song, Long) -> Unit,
     onDragStart: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragEnd: () -> Unit
@@ -355,9 +343,6 @@ private fun LazyItemScope.UpcomingRow(
         dragOffsetY = dragOffsetY,
         onClick = { onSongClick(row.index, row.song) },
         onRemove = { onRemove(row, wasUserQueued, true) },
-        onPlayNext = { onPlayNext(row.song) },
-        onAddToPlaylist = { pid -> onAddToPlaylist(row.song, pid) },
-        playlists = playlists,
         onDragStart = onDragStart,
         onDrag = onDrag,
         onDragEnd = onDragEnd,
@@ -479,7 +464,7 @@ private fun QueueNowPlayingBar(
             ) { fav ->
                 Icon(
                     imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
+                    contentDescription = if (fav) "Remove from favourites" else "Add to favourites",
                     tint = favIconColor,
                     modifier = Modifier.size(22.dp)
                 )

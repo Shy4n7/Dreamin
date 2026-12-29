@@ -1,6 +1,7 @@
 package com.shyan.dreamin.data.model
 
 import androidx.compose.runtime.Immutable
+import com.shyan.dreamin.data.local.DownloadIndex
 import com.google.gson.annotations.SerializedName
 
 private val FROM_SUFFIX_REGEX = Regex("""\s*[\(\[]?\s*[Ff][Rr][Oo][Mm]\s+.+[\)\]]?\s*$""")
@@ -198,6 +199,10 @@ data class PlayerUiState(
     val currentQueueIndex: Int = -1,
     val searchResults: List<Song> = emptyList(),
     val searchAlbumResults: List<AlbumItem> = emptyList(),
+    val searchTop: SearchTop = SearchTop(),
+    val searchFilter: SearchFilter = SearchFilter.All,
+    val searchMovies: SearchList<AlbumItem> = SearchList(),
+    val searchArtists: SearchList<ArtistItem> = SearchList(),
     val selectedAlbum: AlbumDetail? = null,
     val trendingCharts: List<Song> = emptyList(),
     val recommendations: List<Song> = emptyList(),
@@ -209,7 +214,17 @@ data class PlayerUiState(
     val lightBackgroundEnabled: Boolean = true,
     val recommendationSeedTitle: String? = null,
     val isLoadingChart: Boolean = true,
-    val userName: String? = null,  // null = DataStore not yet loaded; "" = first launch
+    val userName: String? = null,  // null = DataStore not yet loaded; "" = no name given
+    val homeLayout: HomeLayout = HomeLayout(),
+    /** The [Need.key]s that the person has seen on the page behind Home's cat. Null until they were read. */
+    val seenNeeds: Set<String>? = null,
+    val lastBackupAt: Long? = null,
+    /** True on a new install until someone brings their music or starts without it. */
+    val isFirstOpening: Boolean = false,
+    /** The playlist that comes in from the first opening. The import in Library has its own state. */
+    val bringing: SpotifyImportState = SpotifyImportState.Idle,
+    val bringProblem: String? = null,
+    val backupProblem: String? = null,
     val isShuffle: Boolean = false,
     val repeatMode: TrackRepeatMode = TrackRepeatMode.OFF,
     val recentlyPlayed: List<Song> = emptyList(),
@@ -219,6 +234,9 @@ data class PlayerUiState(
     val listeningStats: ListeningStats = ListeningStats(),
     val sleepTimerEndMs: Long? = null,
     val sleepTimerEndOfSong: Boolean = false,
+    val sleepTimerStartMs: Long? = null,
+    /** When the sleep timer stopped the music, until it plays again. */
+    val sleepTimerDoneMs: Long? = null,
     val lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession? = null,
     val recentSearches: List<String> = emptyList(),
     val searchPage: Int = 1,
@@ -236,6 +254,7 @@ data class PlayerUiState(
     val lyricsState: LyricsState = LyricsState.Idle,
     val isLyricsViewOpen: Boolean = false,
     val downloadedSongs: List<Song> = emptyList(),
+    val downloads: DownloadIndex = DownloadIndex.EMPTY,
     val downloadingSongIds: Set<String> = emptySet(),
     val selectedArtistProfile: ArtistProfile? = null,
     val spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
@@ -249,7 +268,9 @@ data class PlayerUiState(
     val spotifySyncAlerts: List<SpotifySyncAlert> = emptyList(),
     /** "youtube" while the current song streams from YouTube, otherwise null. See [currentAudioFormat] for the real source. */
     val currentSongStreamSource: String? = null,
-    val currentAudioFormat: AudioFormatInfo? = null
+    val currentAudioFormat: AudioFormatInfo? = null,
+    /** The version to update to, or null while the app is up to date. */
+    val updateVersion: String? = null
 )
 
 @Immutable
@@ -344,7 +365,10 @@ sealed class SpotifyImportState {
         val coverUrl: String = "",
         val matchedSongs: List<Song> = emptyList(),
         val unmatchedTracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack> = emptyList(),
-        val spotifyPlaylistId: String? = null
+        val spotifyPlaylistId: String? = null,
+        val isLookingAgain: Boolean = false,
+        /** Said in place of the missing songs' names: how looking again went, or that the rest has to wait. */
+        val secondLook: String? = null
     ) : SpotifyImportState()
     data class Error(val message: String) : SpotifyImportState()
 }
@@ -354,5 +378,7 @@ data class SpotifySyncResult(
     val id: Long,
     val playlistId: Long,
     val added: Int,
-    val failed: Boolean
+    val failed: Boolean,
+    /** Songs on Spotify that weren't found. */
+    val missing: Int = 0
 )

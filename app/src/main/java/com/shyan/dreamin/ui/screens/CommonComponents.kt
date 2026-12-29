@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -50,10 +49,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.HorizontalPager
@@ -83,13 +78,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.blur
-import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,458 +93,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
-import com.shyan.dreamin.ui.components.sharedArtwork
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
-import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.selection.selectable
-
-
-
-
-
-
-@OptIn(ExperimentalHazeMaterialsApi::class)
-@Composable
-fun BottomNavBar(
-    currentScreen: Screen,
-    onScreenChange: (Screen) -> Unit,
-    dominantColor: Color? = null,
-    hazeState: HazeState? = null
-) {
-    val colors = LocalDreaminColors.current
-    val screens = Screen.entries
-    val selectedIndex = screens.indexOf(currentScreen).coerceAtLeast(0)
-
-    val dynamicDominant = dominantColor ?: colors.primary
-    val animatedDominant by animateColorAsState(
-        targetValue = dynamicDominant,
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "nav_dominant_color"
-    )
-
-    val hazeModifier = if (hazeState != null) {
-        Modifier.hazeEffect(
-            state = hazeState,
-            style = HazeMaterials.ultraThin()
-        )
-    } else Modifier
-
-    val navShape = DreaminShapes.sheet
-    Surface(
-        color = if (hazeState != null) colors.surfaceContainer.copy(alpha = 0.55f) else colors.surfaceContainer,
-        tonalElevation = 0.dp,
-        shape = navShape,
-        modifier = hazeModifier
-            .clip(navShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        animatedDominant.copy(alpha = 0.08f),
-                        animatedDominant.copy(alpha = 0.22f),
-                        animatedDominant.copy(alpha = 0.35f)
-                    )
-                )
-            )
-            .drawBehind {
-                // Top-edge 1dp specular rim highlight with dominant tint
-                val strokeWidth = 1.dp.toPx()
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            animatedDominant.copy(alpha = 0.12f),
-                            Color.White.copy(alpha = 0.30f),
-                            animatedDominant.copy(alpha = 0.12f)
-                        )
-                    ),
-                    start = Offset(0f, strokeWidth / 2),
-                    end = Offset(size.width, strokeWidth / 2),
-                    strokeWidth = strokeWidth
-                )
-            }
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            val totalWidth = maxWidth
-            val tabWidth = totalWidth / screens.size
-            val pillWidth = tabWidth * 0.68f
-
-            val animatedPillOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex + (tabWidth - pillWidth) / 2,
-                animationSpec = DreaminMotion.standard(),
-                label = "nav_pill_slide"
-            )
-
-            // 🔘 Smooth Sliding Background Frosted Glass Pill
-            Box(
-                modifier = Modifier
-                    .offset(x = animatedPillOffset)
-                    .width(pillWidth)
-                    .height(42.dp)
-                    .clip(DreaminShapes.large)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                animatedDominant.copy(alpha = 0.28f),
-                                animatedDominant.copy(alpha = 0.14f)
-                            )
-                        )
-                    )
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                animatedDominant.copy(alpha = 0.12f)
-                            )
-                        ),
-                        shape = DreaminShapes.large
-                    )
-            )
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                screens.forEach { screen ->
-                    val isSelected = screen == currentScreen
-                    val tint by animateColorAsState(
-                        targetValue   = if (isSelected) animatedDominant else colors.onSurfaceVariant,
-                        animationSpec = tween(DreaminMotion.DurationMedium),
-                        label         = "nav_tint_${screen.name}"
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue   = if (isSelected) 1.15f else 1f,
-                        animationSpec = DreaminMotion.bouncy(),
-                        label         = "nav_scale_${screen.name}"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .selectable(
-                                selected = isSelected,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = androidx.compose.ui.semantics.Role.Tab
-                            ) { onScreenChange(screen) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) when (screen) {
-                                Screen.Home    -> Icons.Filled.Home
-                                Screen.Library -> Icons.Filled.LibraryMusic
-                            } else screen.icon,
-                            contentDescription = screen.title,
-                            tint               = tint,
-                            modifier           = Modifier
-                                .size(24.dp)
-                                .scale(iconScale)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-
-
-
-@Composable
-fun MiniPlayerProgressBar(
-    progressFlow: StateFlow<PlaybackProgress>,
-    accentColor: Color? = null
-) {
-    val colors = LocalDreaminColors.current
-    val barColor = accentColor ?: colors.primary
-    val trackColor = colors.surfaceHighest.copy(alpha = 0.45f)
-    val progressState = progressFlow.collectAsStateWithLifecycle()
-    Spacer(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(2.5.dp)
-            .drawBehind {
-                val current = progressState.value
-                val progress = if (current.durationMs > 0) {
-                    (current.currentPositionMs.toFloat() / current.durationMs).coerceIn(0f, 1f)
-                } else 0f
-                drawRect(trackColor)
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            barColor.copy(alpha = 0.75f),
-                            barColor,
-                            Color.White.copy(alpha = 0.9f)
-                        )
-                    ),
-                    size = size.copy(width = size.width * progress)
-                )
-            }
-    )
-}
-
-@OptIn(ExperimentalHazeMaterialsApi::class)
-@Composable
-fun MiniPlayer(
-    song: Song?,
-    playbackState: PlaybackState,
-    progressFlow: StateFlow<PlaybackProgress>,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit = {},
-    onExpand: () -> Unit,
-    dominantColor: Color? = null,
-    hazeState: HazeState? = null
-) {
-    val s = song ?: return
-    val colors = LocalDreaminColors.current
-    val dynamicAura = dominantColor ?: colors.primary
-    val animatedAura by animateColorAsState(
-        targetValue = dynamicAura,
-        animationSpec = tween(DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "mini_aura_color"
-    )
-    val isPlaying = playbackState is PlaybackState.Playing
-    val clock = com.shyan.dreamin.ui.components.rememberPlaybackClock(isPlaying, rampMillis = 1100)
-
-    val expandInteraction = remember { MutableInteractionSource() }
-    val isPressed by expandInteraction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = DreaminMotion.standard(),
-        label = "mini_press_scale"
-    )
-
-    val gleamIntensity by animateFloatAsState(
-        targetValue = if (isPlaying) 1.0f else 0.0f,
-        animationSpec = tween(durationMillis = DreaminMotion.DurationAmbient, easing = FastOutSlowInEasing),
-        label = "mini_shimmer_gleam_intensity"
-    )
-
-    val cardShape = DreaminShapes.large
-
-    // The whole floating card scales on press. The aura and the border gleam each draw in their own
-    // layer, so their per-frame updates never re-render the blurred glass surface underneath.
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-    ) {
-        // Ambient diffused artwork glow aura behind the floating island (no GPU blur)
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(horizontal = 4.dp)
-                .graphicsLayer()
-                .drawWithCache {
-                    val outline = cardShape.createOutline(size, layoutDirection, this)
-                    val glowBrush = Brush.radialGradient(
-                        colors = listOf(
-                            animatedAura.copy(alpha = 0.38f),
-                            animatedAura.copy(alpha = 0.18f),
-                            animatedAura.copy(alpha = 0.04f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width / 2f, size.height / 2f),
-                        radius = 200.dp.toPx()
-                    )
-                    onDrawBehind {
-                        val glowAlpha = 0.16f + 0.18f * clock.intensity * clock.wave(periodSeconds = 5.6f)
-                        drawOutline(outline = outline, brush = glowBrush, alpha = glowAlpha)
-                    }
-                }
-        )
-
-        // Floating glassmorphic pill surface
-        Surface(
-            color = colors.surfaceContainer.copy(alpha = 0.58f),
-            tonalElevation = 0.dp,
-            shape = cardShape,
-            modifier = (if (hazeState != null) Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin()) else Modifier)
-                .clip(cardShape)
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            animatedAura.copy(alpha = 0.20f),
-                            animatedAura.copy(alpha = 0.08f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        ) {
-            Column {
-                MiniPlayerProgressBar(
-                    progressFlow = progressFlow,
-                    accentColor = animatedAura
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(68.dp)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = expandInteraction,
-                            indication = null
-                        ) { onExpand() },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(s.displayArtworkUrl)
-                            .size(coil.size.Size(160, 160))
-                            .crossfade(150)
-                            .build(),
-                        contentDescription = "Artwork for ${s.displayTitle}",
-                        modifier = Modifier
-                            .sharedArtwork(s.id)
-                            .size(48.dp)
-                            .clip(DreaminShapes.small),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            s.displayTitle,
-                            color = colors.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            when {
-                                playbackState is PlaybackState.Error -> "Network error • Tap to retry"
-                                else -> s.artist
-                            },
-                            color = if (playbackState is PlaybackState.Error) colors.error else colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                IconButton(onClick = onPrevious, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipPrevious,
-                        contentDescription = "Previous track",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                IconButton(onClick = onPlayPause, modifier = Modifier.size(44.dp)) {
-                    if (playbackState is PlaybackState.Error) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "Retry playback",
-                            tint = colors.error,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    } else {
-                        val showsPause = playbackState == PlaybackState.Playing || playbackState == PlaybackState.Loading
-                        Box(contentAlignment = Alignment.Center) {
-                            if (playbackState == PlaybackState.Loading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(38.dp),
-                                    color = colors.primary,
-                                    strokeWidth = 2.dp
-                                )
-                            }
-                            Icon(
-                                imageVector = if (showsPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (showsPause) "Pause" else "Play",
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
-                }
-
-                IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.SkipNext,
-                        contentDescription = "Skip to next track",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        }
-    }
-
-        // Specular border and light refraction gleam, in a layer of its own above the glass.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(cardShape)
-                .drawWithCache {
-                    val outline = cardShape.createOutline(size, layoutDirection, this)
-                    val stroke = Stroke(width = 1.dp.toPx())
-                    val k = density / com.shyan.dreamin.ui.components.DESIGN_DENSITY
-                    val staticBorderBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            animatedAura.copy(alpha = 0.18f),
-                            Color.White.copy(alpha = 0.06f)
-                        )
-                    )
-                    // The gleam fades out with playback and its gradient is built once; each frame
-                    // only moves it with a local matrix.
-                    val gleam = gleamIntensity
-                    val gleamShader = LinearGradientShader(
-                        from = Offset(0f, -50f * k),
-                        to = Offset(400f * k, 150f * k),
-                        colors = listOf(
-                            Color.Transparent,
-                            animatedAura.copy(alpha = 0.50f * gleam),
-                            Color.White.copy(alpha = 0.80f * gleam),
-                            animatedAura.copy(alpha = 0.50f * gleam),
-                            Color.Transparent
-                        )
-                    )
-                    val gleamBrush = ShaderBrush(gleamShader)
-                    val gleamMatrix = android.graphics.Matrix()
-                    onDrawBehind {
-                        drawOutline(outline = outline, brush = staticBorderBrush, style = stroke)
-                        if (gleam > 0.01f) {
-                            val gleamX = (clock.cycle(periodSeconds = 5f) * 1800f - 400f) * k
-                            gleamMatrix.setTranslate(gleamX, 0f)
-                            gleamShader.setLocalMatrix(gleamMatrix)
-                            drawOutline(outline = outline, brush = gleamBrush, style = stroke)
-                        }
-                    }
-                }
-        )
-    }
-}
 
 @Composable
 fun SectionTitle(title: String) {
@@ -568,9 +114,16 @@ fun SectionTitle(title: String) {
     )
 }
 
+/** Black or white, whichever can be read on a button in a song's colour. */
+internal fun readableOn(button: Color): Color {
+    val luminance = 0.2126f * button.red + 0.7152f * button.green + 0.0722f * button.blue
+    return if (luminance > 0.45f) Color.Black else Color.White
+}
+
 /**
  * Renders an individual song item with album art, title, artist, playback indicator,
  * queue action, and an overflow menu (Add to playlist, Add to queue, Go to album, Download).
+ * With a [size], which is how large its file is, that takes the place of the playlist button.
  */
 @Composable
 fun SongRow(
@@ -578,26 +131,17 @@ fun SongRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onAddToQueue: () -> Unit,
-    onPlayNext: () -> Unit = {},
     rank: Int? = null,
-    onAddToPlaylist: (Long) -> Unit = {},
-    onGoToAlbum: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
-    isDownloaded: Boolean = false,
-    isDownloading: Boolean = false,
-    showMoreOptions: Boolean = true
+    size: String? = null
 ) {
     val colors = LocalDreaminColors.current
-    val playlists = LocalPlaylists.current
+    val menu = LocalItemMenu.current
     val swipeOffset = remember { Animatable(0f) }
     val swipeThreshold = 110f
-    var showPlaylistPicker by remember { mutableStateOf(false) }
-    val createPlaylistWithSong = LocalCreatePlaylistWithSong.current
     val scope = rememberCoroutineScope()
     val haptic = rememberDreaminHaptics()
 
     val onAddToQueueRef = rememberUpdatedState(onAddToQueue)
-    var showQuickActions by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {
         val swipeVal = swipeOffset.value
@@ -607,50 +151,21 @@ fun SongRow(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(DreaminShapes.large)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                colors.primary.copy(alpha = 0.9f),
-                                colors.secondary.copy(alpha = 0.7f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+                    .background(colors.primary.copy(alpha = 0.22f))
                     .padding(start = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.graphicsLayer {
                         scaleX = 0.6f + 0.4f * progress
                         scaleY = 0.6f + 0.4f * progress
                         alpha = progress
                     }
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.25f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "Add to queue",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    if (swipeVal > swipeThreshold * 0.45f) {
-                        Text(
-                            "ADD TO QUEUE",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                    Text("Queue", color = colors.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -738,9 +253,10 @@ fun SongRow(
                     interactionSource = rowInteraction,
                     indication = ripple(bounded = true, color = colors.primary),
                     onClick = onClick,
+                    onLongClickLabel = "More options",
                     onLongClick = {
                         haptic.longPress()
-                        showQuickActions = true
+                        menu.openSong(song, canSwipe = true)
                     }
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -749,7 +265,7 @@ fun SongRow(
             if (rank != null) {
                 Text(
                     text = String.format("%02d", rank),
-                    color = if (rank <= 3) colors.secondary else colors.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = if (rank <= 3) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(28.dp)
@@ -809,211 +325,17 @@ fun SongRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                IconButton(onClick = onAddToQueue, modifier = Modifier.size(36.dp)) {
+                if (size != null) SizeText(size)
+                else IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.AutoMirrored.Outlined.PlaylistAdd,
-                        contentDescription = "Add to queue",
+                        contentDescription = "Add to playlist",
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
-
-                if (showMoreOptions) {
-                    var showOverflowMenu by remember { mutableStateOf(false) }
-
-                    Box {
-                        IconButton(
-                            onClick = { showOverflowMenu = true },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.MoreVert,
-                                contentDescription = "More options",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        SongOptionsMenu(
-                            expanded = showOverflowMenu,
-                            onDismiss = { showOverflowMenu = false },
-                            actions = listOfNotNull(
-                                SongMenuActions.playNext(onPlayNext),
-                                SongMenuActions.addToQueue(onAddToQueue),
-                                SongMenuActions.addToPlaylist { showPlaylistPicker = true },
-                                onGoToAlbum?.let { SongMenuActions.goToAlbum(it) },
-                                onDownload?.let { SongMenuActions.download(isDownloaded, isDownloading, it) }
-                            )
-                        )
-                    }
-                }
+                MoreOptionsButton(onClick = { menu.openSong(song, canSwipe = true) })
             }
-        }
-    }
-
-    if (showQuickActions) {
-        SongQuickActionsBottomSheet(
-            song = song,
-            onDismiss = { showQuickActions = false },
-            onPlayNext = {
-                onPlayNext()
-                showQuickActions = false
-            },
-            onAddToQueue = {
-                onAddToQueue()
-                showQuickActions = false
-            },
-            onAddToPlaylist = {
-                showQuickActions = false
-                showPlaylistPicker = true
-            }
-        )
-    }
-
-    if (showPlaylistPicker) {
-        AddToPlaylistSheet(
-            song = song,
-            playlists = playlists,
-            onDismiss = { showPlaylistPicker = false },
-            onSelect = onAddToPlaylist
-        )
-    }
-}
-
-@Composable
-fun SongQuickActionsBottomSheet(
-    song: Song,
-    onDismiss: () -> Unit,
-    onPlayNext: () -> Unit = {},
-    onAddToQueue: () -> Unit = {},
-    onAddToPlaylist: () -> Unit = {}
-) {
-    val colors = LocalDreaminColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val sheetShape = DreaminShapes.sheet
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surfaceHighest.copy(alpha = 0.85f),
-        contentColor = colors.onSurface,
-        shape = sheetShape,
-        modifier = Modifier.border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.35f),
-                    colors.primary.copy(alpha = 0.15f),
-                    Color.Transparent
-                )
-            ),
-            shape = sheetShape
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(song.displayArtworkUrl)
-                        .crossfade(200)
-                        .build(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(DreaminShapes.medium),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        song.displayTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = colors.outlineVariant)
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Action Item 1: Play Next (Insert right after current track)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onPlayNext() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Play next", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Insert right after current song", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onAddToQueue() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Add to queue", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                    Text("Plays after your other queued songs", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            // Action Item 3: Add to Playlist
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DreaminShapes.medium)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(bounded = true, color = colors.primary)
-                    ) { onAddToPlaylist() }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.FolderSpecial, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Add to playlist", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = colors.onSurface)
-                    Text("Save to your personalized library", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -1023,10 +345,12 @@ fun CreatePlaylistDialog(
     onDismiss: () -> Unit,
     onCreate: (String, android.net.Uri?) -> Unit,
     spotifyImportState: SpotifyImportState = SpotifyImportState.Idle,
-    onImportSpotify: (String) -> Unit = {},
+    // Without it the dialog only makes an empty playlist, so the import tab is left out.
+    onImportSpotify: ((String) -> Unit)? = null,
     onResetSpotifyImport: () -> Unit = {},
     onSearchOnline: ((String) -> Unit)? = null,
     onAddSuggestedTrack: ((Long, Song, String) -> Unit)? = null,
+    onFindMissingAgain: (SpotifyImportState.Success) -> Unit = {},
     onDownloadAllOffline: ((List<Song>) -> Unit)? = null,
     initialSpotifyUrl: String? = null
 ) {
@@ -1066,48 +390,50 @@ fun CreatePlaylistDialog(
                     style = MaterialTheme.typography.titleMedium
                 )
                 // 2-Tab Switcher
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DreaminShapes.medium)
-                        .background(colors.surfaceHighest)
-                        .padding(3.dp)
-                ) {
-                    Box(
+                if (onImportSpotify != null) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(DreaminShapes.small)
-                            .background(if (selectedTab == 0) colors.primary else Color.Transparent)
-                            .clickable { selectedTab = 0 }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(DreaminShapes.medium)
+                            .background(colors.surfaceHighest)
+                            .padding(3.dp)
                     ) {
-                        Text(
-                            "Manual",
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (selectedTab == 0) Color.White else colors.onSurfaceVariant
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(DreaminShapes.small)
-                            .background(if (selectedTab == 1) colors.primary else Color.Transparent)
-                            .clickable { selectedTab = 1 }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(DreaminShapes.small)
+                                .background(if (selectedTab == 0) Color.White else Color.Transparent)
+                                .clickable { selectedTab = 0 }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Spotify import",
+                                "New",
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (selectedTab == 1) Color.White else colors.onSurfaceVariant
+                                color = if (selectedTab == 0) colors.background else colors.onSurfaceVariant
                             )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(DreaminShapes.small)
+                                .background(if (selectedTab == 1) Color.White else Color.Transparent)
+                                .clickable { selectedTab = 1 }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "From Spotify",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selectedTab == 1) colors.background else colors.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -1150,7 +476,7 @@ fun CreatePlaylistDialog(
                                 Icon(
                                     Icons.Outlined.PhotoCamera,
                                     contentDescription = "Add cover",
-                                    tint = colors.primary,
+                                    tint = colors.onSurface,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Text("Cover", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -1166,7 +492,7 @@ fun CreatePlaylistDialog(
                         singleLine = true,
                         shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.primary,
+                            focusedBorderColor = colors.onSurface,
                             unfocusedBorderColor = colors.surfaceHigh,
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface,
@@ -1183,11 +509,11 @@ fun CreatePlaylistDialog(
                             spotifyUrl = it
                             spotifyLinkError = null
                         },
-                        label = { Text("Spotify playlist URL") },
+                        label = { Text("Link to a Spotify playlist") },
                         isError = spotifyLinkError != null,
                         supportingText = spotifyLinkError?.let { errorHint(it) }
                             ?: missingHint(if (spotifyUrl.isBlank()) "Paste a Spotify playlist link" else null),
-                        placeholder = { Text("https://open.spotify.com/playlist/...") },
+                        placeholder = { Text("open.spotify.com/playlist") },
                         singleLine = true,
                         trailingIcon = {
                             if (spotifyUrl.isEmpty()) {
@@ -1200,7 +526,7 @@ fun CreatePlaylistDialog(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Bold)
+                                    Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 IconButton(onClick = {
@@ -1213,7 +539,7 @@ fun CreatePlaylistDialog(
                         },
                         shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.primary,
+                            focusedBorderColor = colors.onSurface,
                             unfocusedBorderColor = colors.surfaceHigh,
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface,
@@ -1239,10 +565,10 @@ fun CreatePlaylistDialog(
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = colors.primary,
+                                    color = colors.onSurface,
                                     strokeWidth = 2.5.dp
                                 )
-                                Text("Connecting to Spotify...", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Connecting to Spotify", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                         is SpotifyImportState.MatchingTracks -> {
@@ -1276,7 +602,7 @@ fun CreatePlaylistDialog(
                                         modifier = Modifier
                                             .size(52.dp)
                                             .clip(DreaminShapes.small)
-                                            .border(2.dp, colors.primary.copy(alpha = pulseAlpha), DreaminShapes.small)
+                                            .border(2.dp, colors.onSurface.copy(alpha = pulseAlpha), DreaminShapes.small)
                                     ) {
                                         if (displayArt.isNotBlank()) {
                                             AsyncImage(
@@ -1290,10 +616,10 @@ fun CreatePlaylistDialog(
                                             )
                                         } else {
                                             Box(
-                                                modifier = Modifier.fillMaxSize().background(colors.primary.copy(alpha = 0.2f)),
+                                                modifier = Modifier.fillMaxSize().background(colors.onSurface.copy(alpha = 0.2f)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary)
+                                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.onSurface)
                                             }
                                         }
                                     }
@@ -1314,9 +640,9 @@ fun CreatePlaylistDialog(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             Text(
-                                                "${st.currentTrackIndex}/${st.totalTracks}",
+                                                "${st.currentTrackIndex} of ${st.totalTracks}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = colors.primary,
+                                                color = colors.onSurface,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1326,11 +652,11 @@ fun CreatePlaylistDialog(
                                                 .fillMaxWidth()
                                                 .height(5.dp)
                                                 .clip(RoundedCornerShape(3.dp)),
-                                            color = colors.primary,
+                                            color = colors.onSurface,
                                             trackColor = colors.surfaceHigh
                                         )
                                         Text(
-                                            "Matching: ${st.currentTrackName}",
+                                            st.currentTrackName,
                                             color = colors.onSurface,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
@@ -1358,11 +684,11 @@ fun CreatePlaylistDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.primary, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(34.dp))
 
-                                Text("Import Complete!", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+                                Text("Playlist added", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Imported ${st.matchedCount} of ${st.totalTracks} songs",
+                                    "${st.matchedCount} of ${st.totalTracks} songs found",
                                     color = colors.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center
@@ -1377,12 +703,18 @@ fun CreatePlaylistDialog(
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text(
-                                            "${st.unmatchedTracks.size} songs not found",
-                                            color = colors.secondary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                st.secondLook ?: "${com.shyan.dreamin.data.queue.QueueSections.songCountLabel(st.unmatchedTracks.size)} not found",
+                                                color = colors.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { onFindMissingAgain(st) }, enabled = !st.isLookingAgain) {
+                                                Text(if (st.isLookingAgain) "Looking" else "Try again", color = colors.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
 
                                         LazyColumn(
                                             modifier = Modifier
@@ -1439,7 +771,7 @@ fun CreatePlaylistDialog(
                                                                 Icon(
                                                                     Icons.Outlined.Search,
                                                                     contentDescription = "Search",
-                                                                    tint = colors.primary,
+                                                                    tint = colors.onSurface,
                                                                     modifier = Modifier.size(15.dp)
                                                                 )
                                                             }
@@ -1459,8 +791,8 @@ fun CreatePlaylistDialog(
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
                                                             Text(
-                                                                "Match: ${track.suggestedCandidate.title}",
-                                                                color = colors.primary,
+                                                                "Maybe ${track.suggestedCandidate.title}",
+                                                                color = colors.onSurface,
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Medium,
                                                                 maxLines = 1,
@@ -1468,11 +800,11 @@ fun CreatePlaylistDialog(
                                                                 modifier = Modifier.weight(1f)
                                                             )
                                                             if (isAdded) {
-                                                                Text("Added", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                                Text("Added", color = colors.onSurface, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                             } else {
                                                                 Text(
-                                                                    "+ Add",
-                                                                    color = colors.primary,
+                                                                    "Add",
+                                                                    color = colors.onSurface,
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     fontWeight = FontWeight.Bold,
                                                                     modifier = Modifier
@@ -1514,7 +846,7 @@ fun CreatePlaylistDialog(
                     },
                     enabled = name.isNotBlank()
                 ) {
-                    Text("Create", color = if (name.isNotBlank()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
+                    Text("Create", color = if (name.isNotBlank()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
                 }
             } else {
                 when (val st = spotifyImportState) {
@@ -1523,7 +855,7 @@ fun CreatePlaylistDialog(
                             onClick = {
                                 val problem = com.shyan.dreamin.data.service.SpotifyImportService.linkProblem(spotifyUrl)
                                 if (problem == null) {
-                                    onImportSpotify(spotifyUrl)
+                                    onImportSpotify?.invoke(spotifyUrl)
                                 } else {
                                     spotifyLinkError = problem
                                     haptic.reject()
@@ -1532,7 +864,7 @@ fun CreatePlaylistDialog(
                             },
                             enabled = spotifyUrl.isNotBlank()
                         ) {
-                            Text("Import", color = if (spotifyUrl.isNotBlank()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
+                            Text("Import", color = if (spotifyUrl.isNotBlank()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
                         }
                     }
                     is SpotifyImportState.Success -> {
@@ -1547,14 +879,14 @@ fun CreatePlaylistDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primary)
-                                Text("Download all offline", color = colors.primary, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.onSurface)
+                                Text("Download all", color = colors.onSurface, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     is SpotifyImportState.Error -> {
                         TextButton(onClick = onResetSpotifyImport) {
-                            Text("Try again", color = colors.primary, fontWeight = FontWeight.Bold)
+                            Text("Try again", color = colors.onSurface, fontWeight = FontWeight.Bold)
                         }
                     }
                     else -> {}
@@ -1589,7 +921,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save Queue as Playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
+        title = { Text("Save queue as a playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -1598,9 +930,9 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 supportingText = missingHint(if (name.isBlank()) "Add a name to save the queue" else null),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -1613,7 +945,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 onClick = { if (name.isNotBlank()) onSave(name) },
                 enabled = name.isNotBlank()
             ) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = colors.onSurface)
             }
         },
         dismissButton = {
@@ -1624,24 +956,27 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     )
 }
 
+/** The name in Home's greeting. It is optional, so saving an empty field takes it away again. */
 @Composable
 fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     val colors = LocalDreaminColors.current
     var name by remember { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change name", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
+        title = { Text(if (currentName.isBlank()) "Add your name" else "Change name", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 placeholder = { Text("Your name", color = colors.onSurfaceVariant) },
-                supportingText = missingHint(if (name.isBlank()) "Your name can't be empty" else null),
+                supportingText = missingHint(
+                    if (name.isBlank() && currentName.isNotBlank()) "Save it empty to be greeted without a name" else null
+                ),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -1651,10 +986,10 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
         },
         confirmButton = {
             TextButton(
-                onClick = { if (name.isNotBlank()) onSave(name) },
-                enabled = name.isNotBlank()
+                onClick = { onSave(name) },
+                enabled = name.trim() != currentName
             ) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = if (name.trim() != currentName) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f))
             }
         },
         dismissButton = {
@@ -1663,59 +998,6 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
         containerColor = colors.surfaceHigh,
         titleContentColor = colors.onSurface
     )
-}
-
-@Composable
-fun DreaminInfoSheet(onDismiss: () -> Unit) {
-    val colors = LocalDreaminColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceHigh,
-        titleContentColor = colors.onSurface,
-        title = {
-            Text("Tips & tricks", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                InfoFeatureRow(Icons.Outlined.SwipeRight, "Swipe right on a song", "Adds it to the end of your queue")
-                InfoFeatureRow(Icons.Outlined.TouchApp, "Long-press a song", "Quickly add it to a playlist")
-                InfoFeatureRow(Icons.Outlined.Person, "Long-press your name", "Change what the app calls you")
-                InfoFeatureRow(Icons.Outlined.Favorite, "Double-tap artwork", "Instantly favourites the playing song")
-                InfoFeatureRow(Icons.Outlined.Timer, "Sleep timer", "In Now Playing — auto-pauses after set time")
-                InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
-                InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close now playing", "Tap the arrow at the top to go back")
-            }
-        },
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    "DREAMIN · made by Shyan",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.5f),
-                    letterSpacing = 0.5.sp
-                )
-                TextButton(onClick = onDismiss) {
-                    Text("Got it", color = colors.primary, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    )
-}
-
-@Composable
-fun InfoFeatureRow(icon: ImageVector, title: String, description: String) {
-    val colors = LocalDreaminColors.current
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-        Column {
-            Text(title, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }
 
 /**

@@ -106,7 +106,6 @@ import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
-import com.shyan.dreamin.ui.components.SyncedLyricsView
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -115,7 +114,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 
 
-val LocalPlaylists = staticCompositionLocalOf<List<com.shyan.dreamin.data.local.Playlist>> { emptyList() }
 val LocalCreatePlaylistWithSong = staticCompositionLocalOf<(String, android.net.Uri?, com.shyan.dreamin.data.model.Song) -> Unit> { { _, _, _ -> } }
 
 fun blendDominantTint(base: Color, tint: Color, alpha: Float): Color = Color(

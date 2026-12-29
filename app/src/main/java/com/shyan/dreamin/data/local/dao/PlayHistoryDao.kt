@@ -15,16 +15,26 @@ data class SongSummary(
     @ColumnInfo(name = "artworkUrl") val artworkUrl: String
 )
 
+/** How often a song was played. */
+data class PlayCount(val songId: String, val plays: Int)
+
 @Dao
 interface PlayHistoryDao {
 
     @Insert
-    suspend fun insert(entry: PlayHistoryEntity)
+    suspend fun insert(entry: PlayHistoryEntity): Long
+
+    @Query("SELECT * FROM play_history ORDER BY playedAt, id")
+    fun getAll(): Flow<List<PlayHistoryEntity>>
 
     @Query("UPDATE play_history SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateArtwork(songId: String, artworkUrl: String)
 
-    @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT :limit")
+    /** The last play of each song, so one song on repeat doesn't push out all the others. */
+    @Query(
+        "SELECT * FROM play_history WHERE id IN (SELECT id FROM (SELECT id, MAX(playedAt) FROM play_history GROUP BY songId)) " +
+            "ORDER BY playedAt DESC LIMIT :limit"
+    )
     fun getRecent(limit: Int = 20): Flow<List<PlayHistoryEntity>>
 
     @Query("""
@@ -35,6 +45,9 @@ interface PlayHistoryDao {
         LIMIT :limit
     """)
     fun getMostPlayed(limit: Int = 20): Flow<List<SongSummary>>
+
+    @Query("SELECT songId, COUNT(*) AS plays FROM play_history GROUP BY songId")
+    suspend fun countPlays(): List<PlayCount>
 
     @Query("SELECT COUNT(*) FROM play_history WHERE playedAt >= :since")
     fun countSinceFlow(since: Long): Flow<Int>

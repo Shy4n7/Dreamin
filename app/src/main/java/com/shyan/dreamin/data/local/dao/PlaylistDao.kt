@@ -47,6 +47,10 @@ interface PlaylistDao {
     """)
     fun observePlaylists(): Flow<List<PlaylistWithCount>>
 
+    /** The newest first, as in the app. */
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getPlaylists(): List<PlaylistEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSong(song: PlaylistSongEntity)
 
@@ -75,6 +79,16 @@ interface PlaylistDao {
     @Transaction
     @Query("SELECT * FROM playlist_songs WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun getSongs(playlistId: Long): List<PlaylistSongEntity>
+
+    @Query("SELECT * FROM playlist_songs ORDER BY playlistId DESC, position ASC")
+    suspend fun getAllSongs(): List<PlaylistSongEntity>
+
+    @Query("SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = :songId")
+    suspend fun playlistsContaining(songId: String): List<Long>
+
+    /** The playlist that got a song last comes first. Playlists without songs are left out. */
+    @Query("SELECT playlistId FROM playlist_songs GROUP BY playlistId ORDER BY MAX(id) DESC")
+    suspend fun playlistsByLastAddition(): List<Long>
 
     @Query("UPDATE playlist_songs SET artworkUrl = :artworkUrl WHERE songId = :songId")
     suspend fun updateSongArtwork(songId: String, artworkUrl: String)

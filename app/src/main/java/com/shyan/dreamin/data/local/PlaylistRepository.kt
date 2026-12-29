@@ -18,6 +18,18 @@ data class Playlist(
     val spotifyPlaylistId: String? = null
 )
 
+@Immutable
+data class PlaylistPicks(
+    val lastUsedFirst: List<Long> = emptyList(),
+    val containing: Set<Long> = emptySet()
+) {
+    /** The playlists the person added to last come first; the others keep their order after them. */
+    fun sort(playlists: List<Playlist>): List<Playlist> {
+        val rank = lastUsedFirst.withIndex().associate { (index, id) -> id to index }
+        return playlists.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    }
+}
+
 class PlaylistRepository(private val dao: PlaylistDao) {
 
     fun observePlaylists(): Flow<List<Playlist>> =
@@ -25,6 +37,8 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     suspend fun createPlaylist(name: String, coverUrl: String? = null, spotifyPlaylistId: String? = null): Long =
         dao.insertPlaylist(PlaylistEntity(name = name, coverUrl = coverUrl, spotifyPlaylistId = spotifyPlaylistId))
+
+    suspend fun hasSpotifyPlaylist(spotifyId: String): Boolean = dao.getPlaylists().any { it.spotifyPlaylistId == spotifyId }
 
     suspend fun getSpotifyPlaylistId(playlistId: Long): String? =
         dao.getSpotifyPlaylistId(playlistId)
@@ -70,6 +84,20 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     suspend fun nextPosition(playlistId: Long): Int = dao.nextPosition(playlistId)
 
+    /** Adds the songs the playlist doesn't have yet, after its last song. Returns how many that were. */
+    suspend fun addMissingSongs(playlistId: Long, songs: List<Song>): Int {
+        val existingIds = dao.getSongs(playlistId).mapTo(HashSet()) { it.songId }
+        val missing = songs.distinctBy { it.id }.filterNot { it.id in existingIds }
+        if (missing.isNotEmpty()) addSongs(playlistId, missing, dao.nextPosition(playlistId))
+        return missing.size
+    }
+
+    /** Which playlists to offer first for a song, and which of them already have it. */
+    suspend fun playlistPicks(songId: String?): PlaylistPicks = PlaylistPicks(
+        lastUsedFirst = dao.playlistsByLastAddition(),
+        containing = songId?.let { dao.playlistsContaining(it).toSet() }.orEmpty()
+    )
+
     suspend fun removeSong(playlistId: Long, songId: String) =
         dao.removeSong(playlistId, songId)
 
@@ -86,6 +114,10 @@ class PlaylistRepository(private val dao: PlaylistDao) {
 
     suspend fun getSongs(playlistId: Long): List<Song> =
         dao.getSongs(playlistId).map { it.toSong() }
+
+    /** The songs of all playlists, by the id of their playlist. */
+    suspend fun getAllSongs(): Map<Long, List<Song>> =
+        dao.getAllSongs().groupBy({ it.playlistId }) { it.toSong() }
 
     suspend fun updateSongArtwork(songId: String, artworkUrl: String) =
         dao.updateSongArtwork(songId, artworkUrl)
