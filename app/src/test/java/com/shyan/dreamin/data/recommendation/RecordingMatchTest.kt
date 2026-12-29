@@ -108,6 +108,19 @@ class RecordingMatchTest {
     }
 
     @Test
+    fun `an English song's Hindi cover of the same length is not it`() {
+        val sunflower = RecordingMatch.wanted("Sunflower - Spider-Man: Into the Spider-Verse", "Post Malone, Swae Lee", 157_000L, "english")
+        assertNull(RecordingMatch.pick(sunflower, listOf(tamil("a", "SUNFLOWER (HINDI VERSION)", "HELLKINGMUXIC", 156, language = "hindi")), anyLanguage = true, anyCut = true))
+    }
+
+    @Test
+    fun `another cut may be a quarter longer, not half`() {
+        fun any(seconds: Int, found: Int) = RecordingMatch.pick(RecordingMatch.wanted("Theme Music 1", "Yuvan Shankar Raja", seconds * 1000L, "tamil"), listOf(tamil("a", "Theme Music 1", "Yuvan Shankar Raja", found)), anyCut = true)
+        assertNull(any(66, 102))
+        assertEquals("a", any(300, 360)?.id)
+    }
+
+    @Test
     fun `the film in the name is read and the labels behind it are not`() {
         val name = "Nattu Sarakku - Language:Tamil; Film:Pudhukotaiyilirundu Saravanan; Film Artiest: Dhanush, Abarna"
         assertEquals("Nattu Sarakku", RecordingMatch.wanted(name, "", 0L, "tamil").title)

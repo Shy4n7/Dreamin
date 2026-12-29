@@ -29,7 +29,7 @@ object RecordingMatch {
      * unless [anyCut], since a film song's other cut is better than none.
      */
     fun pick(wanted: WantedRecording, candidates: List<Song>, anyLanguage: Boolean = false, anyCut: Boolean = false): Song? = candidates
-        .filter { (anyLanguage || !isOtherLanguage(wanted, it)) && isRecording(wanted, it, if (anyCut) OTHER_CUT_MS else CLOSE_CUT_MS) }
+        .filter { (anyLanguage || !isOtherLanguage(wanted, it)) && isRecording(wanted, it, if (anyCut) otherCutMs(wanted) else CLOSE_CUT_MS) }
         .maxWithOrNull(
             compareBy<Song> { !isOtherLanguage(wanted, it) }
                 .thenBy { isSameLength(wanted, it) }
@@ -40,7 +40,7 @@ object RecordingMatch {
     /** False when [saved], found earlier under the same name and artist, is another version or cut of it. */
     fun canStandIn(wanted: WantedRecording, savedTitle: String, savedDurationMs: Long): Boolean {
         val saved = Song(id = "", title = savedTitle, artist = "", duration = savedDurationMs)
-        return isSameVersion(wanted, saved) && gapMs(wanted, saved).let { it == null || it <= OTHER_CUT_MS }
+        return isSameVersion(wanted, saved) && gapMs(wanted, saved).let { it == null || it <= otherCutMs(wanted) }
     }
 
     private fun isRecording(wanted: WantedRecording, song: Song, longestGapMs: Long): Boolean {
@@ -53,7 +53,8 @@ object RecordingMatch {
             null -> isSameTitle(wanted.title, song.title, isSameLength, SIMILARITY) && (isSameLength || gap == null)
             // Indian film songs are credited to the composer here and to the singers there. Other songs
             // are not, and theirs have covers of exactly the same length.
-            false -> isSameLength && song.language.lowercase() in FILM_LANGUAGES && isSameTitle(wanted.title, song.title, true, SIMILARITY)
+            false -> isSameLength && wanted.language in FILM_LANGUAGES && song.language.lowercase() == wanted.language &&
+                isSameTitle(wanted.title, song.title, true, SIMILARITY)
         }
     }
 
@@ -129,6 +130,9 @@ object RecordingMatch {
         .map { IntelliMatchEngine.normalizePhonetics(it) }
         .filter { it.length >= 2 && it != UNKNOWN_ARTIST }
         .toSet()
+
+    /** A film song's other cut is up to a quarter longer or shorter. More than that is another piece. */
+    private fun otherCutMs(wanted: WantedRecording): Long = minOf(OTHER_CUT_MS, wanted.durationMs / 4)
 
     private fun gapMs(wanted: WantedRecording, song: Song): Long? =
         if (wanted.durationMs <= 0L || song.duration <= 0L) null else abs(wanted.durationMs - song.duration)
