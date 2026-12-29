@@ -7,6 +7,7 @@ import com.shyan.dreamin.data.service.SpotifyImportedTrack
 import com.shyan.dreamin.data.service.TooManyQuestionsException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,7 +70,9 @@ class TrackMatcherTest {
         assertEquals(2, asked.size)
 
         turnsAway = 10
+        assertFalse(matcher.needsRest)
         assertNull(matcher.match(track.copy(title = "Taste"), "english").song)
+        assertTrue(matcher.needsRest)
         assertEquals(4, asked.size)
         assertNull(matcher.match(track.copy(title = "Juno"), "english").song)
         assertEquals(4, asked.size)

@@ -119,6 +119,7 @@ class RecordingMatchTest {
     @Test
     fun `spelling differs from one place to the next`() {
         assertEquals("a", pick("Pachai Kili Paadum Paattu", "Shahul Hameed, Minmini", 281, tamil("a", "Pacha Kili Paadum", "A.R. Rahman, Shahul Hameed, Minmini", 282)))
+        assertEquals("a", pick("Valaiyosai Kalakala", "Lata Mangeshkar", 268, tamil("a", "Valaiyosai", "Ilaiyaraaja, S.P. Balasubrahmanyam & Lata Mangeshkar", 275)))
         assertEquals("a", pick("Yeai Durai", "Vidyasagar, Tippu, Saindhavi", 256, tamil("a", "Yeau Durra", "Vidyasagar, Tippu, Saindhavi", 257)))
         assertEquals("a", pick("Narumugaiyeh Narumugaiyeh", "Unnikrishnan, Bombay Jayashri", 387, tamil("a", "Narumugaye (From \"Iruvar\")", "Unnikrishnan, Bombay Jayashree", 387)))
         assertEquals("a", pick("நறுமுகையே", "உன்னிகிருஷ்ணன்", 387, tamil("a", "Narumugaye", "Unnikrishnan, Bombay Jayashree", 387)))

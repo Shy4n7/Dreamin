@@ -30,6 +30,10 @@ class TrackMatcher(
 ) {
     /** Until then the second source is left alone, because it turned a question away. */
     @Volatile private var restsUntil = 0L
+
+    /** True while the second source answers nothing because it was asked for too many songs in a row. */
+    val needsRest: Boolean get() = restsUntil - System.currentTimeMillis() > shortRestMs
+
     private val secondSourceGate = Semaphore(SECOND_SOURCE_AT_ONCE)
 
     suspend fun match(
@@ -50,9 +54,14 @@ class TrackMatcher(
             }
         }
 
-        val found = inSecondSource(wanted)
+        val elsewhere = linkedMapOf<String, Song>()
+        val found = inSecondSource(wanted, elsewhere)
             ?: RecordingMatch.pick(wanted, inCatalog.values.toList(), anyLanguage = true, anyCut = true)
-        if (found != null) return@withContext TrackMatch(remember(signature, track, found, SECOND_CHOICE_SCORE))
+            ?: RecordingMatch.pick(wanted, elsewhere.values.toList(), anyLanguage = true, anyCut = true)
+        if (found != null) {
+            // A better one may turn up once the second source answers again.
+            return@withContext TrackMatch(if (needsRest) found.dressedAs(track) else remember(signature, track, found, SECOND_CHOICE_SCORE))
+        }
         val closest = IntelliMatchEngine.findBestMatch(wanted.title, track.artist, track.durationMs, inCatalog.values.toList(), language)
         TrackMatch(suggestion = closest?.song?.dressedAs(track))
     }
@@ -63,7 +72,8 @@ class TrackMatcher(
         return listOf("$base ${wanted.firstArtist}".trim(), byFilm, full).distinct()
     }
 
-    private suspend fun inSecondSource(wanted: WantedRecording): Song? {
+    /** What it answers is also put in [answers]. */
+    private suspend fun inSecondSource(wanted: WantedRecording, answers: MutableMap<String, Song>): Song? {
         val (base, _) = IntelliMatchEngine.decomposeTitle(wanted.title)
         val queries = listOf(
             "${wanted.title} ${wanted.firstArtist}".trim(),
@@ -74,6 +84,7 @@ class TrackMatcher(
         for (query in queries) {
             // It now and then answers with an empty page and has the songs a moment later.
             val found = askSecondSource(query).ifEmpty { delay(EMPTY_ANSWER_WAIT_MS); askSecondSource(query) }
+            found.forEach { answers.putIfAbsent(it.id, it) }
             RecordingMatch.pick(wanted, found, anyLanguage = true)?.let { return it }
         }
         return null
@@ -86,7 +97,7 @@ class TrackMatcher(
     private suspend fun askSecondSource(query: String): List<Song> = secondSourceGate.withPermit {
         repeat(QUESTIONS_BEFORE_GIVING_UP) {
             val rest = restsUntil - System.currentTimeMillis()
-            if (rest > shortRestMs) return@withPermit emptyList()
+            if (needsRest) return@withPermit emptyList()
             if (rest > 0) delay(rest)
             try {
                 return@withPermit secondSource(query)
@@ -153,7 +164,7 @@ class TrackMatcher(
         private const val SECOND_CHOICE_SCORE = 1_500
         private const val SECOND_SOURCE_AT_ONCE = 3
         private const val QUESTIONS_BEFORE_GIVING_UP = 2
-        private const val LONG_REST_MS = 120_000L
+        private const val LONG_REST_MS = 180_000L
         private const val EMPTY_ANSWER_WAIT_MS = 300L
         private val DOUBLED = Regex("([a-z])\\1")
         private val NOT_LETTERS = Regex("[^a-z0-9]")

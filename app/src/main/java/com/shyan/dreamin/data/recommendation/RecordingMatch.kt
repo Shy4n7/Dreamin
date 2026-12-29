@@ -48,7 +48,7 @@ object RecordingMatch {
         val isSameLength = isSameLength(wanted, song)
         if (!isSameVersion(wanted, song) || (gap != null && gap > longestGapMs)) return false
         return when (isArtistShared(wanted.artist, song.artist)) {
-            true -> isSameTitle(wanted.title, song.title, isSameLength, SAME_LENGTH_SIMILARITY) && (isSameLength || !isOtherFilm(wanted, song))
+            true -> (isSameTitle(wanted.title, song.title, isSameLength, SAME_LENGTH_SIMILARITY) || isLongerName(wanted.title, song.title, gap)) && (isSameLength || !isOtherFilm(wanted, song))
             // A name in Tamil or another script can't be compared, and then the length has to be the same.
             null -> isSameTitle(wanted.title, song.title, isSameLength, SIMILARITY) && (isSameLength || gap == null)
             // Indian film songs are credited to the composer here and to the singers there. Other songs
@@ -101,6 +101,10 @@ object RecordingMatch {
         }
     }
 
+    /** "Valaiyosai" and "Valaiyosai Kalakala": one name goes on where the other stops, at nearly the same length. */
+    private fun isLongerName(a: String, b: String, gapMs: Long?): Boolean = gapMs != null && gapMs <= CLOSE_CUT_MS &&
+        titleKeys(a).any { x -> titleKeys(b).any { y -> minOf(x.length, y.length) >= LONG_START && (x.startsWith(y) || y.startsWith(x)) } }
+
     private fun titleKeys(title: String): Set<String> {
         val (base, full) = IntelliMatchEngine.decomposeTitle(title)
         return setOf(base, full).map { IntelliMatchEngine.normalizePhonetics(it) }.filter { it.isNotBlank() }.toSet()
@@ -134,6 +138,7 @@ object RecordingMatch {
     private const val SIMILARITY = 0.92
     private const val SAME_LENGTH_SIMILARITY = 0.84
     private const val SHORTEST_START = 6
+    private const val LONG_START = 8
     private const val SHORTEST_NAME = 5
     private const val SAME_LENGTH_MS = 3_000L
     private const val CLOSE_CUT_MS = 10_000L

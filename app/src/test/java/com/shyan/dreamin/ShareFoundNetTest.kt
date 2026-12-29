@@ -27,7 +27,7 @@ class ShareFoundNetTest {
             val c = listOf("$base $first".trim(), base, full).firstNotNullOfOrNull { cache[it]?.takeIf { l -> l.isNotEmpty() } }.orEmpty()
             IntelliMatchEngine.findBestMatch(t.title, t.artist, t.durationMs, c, Regex("(?i)\\b(tamil|telugu|hindi|malayalam|kannada|punjabi|english)\\b").find(t.title)?.value?.lowercase() ?: language)?.takeIf { it.confidence != IntelliMatchEngine.MatchConfidence.LOW }?.let { before[i] = it.song }
         } } } }
-        println("NET == $name '${d.title}' language $language: ${d.tracks.size} of ${d.totalTracks} read, before ${before.size}, after ${after.size}, second source ${after.values.count { it.id.startsWith("yt_") }}, ${(System.currentTimeMillis() - t0) / 1000}s")
+        println("NET == $name '${d.title}' language $language: ${d.tracks.size} of ${d.totalTracks} read, before ${before.size}, after ${after.size}, second source ${after.values.count { it.id.startsWith("yt_") }}, ${(System.currentTimeMillis() - t0) / 1000}s, needs rest ${matcher.needsRest}")
         d.tracks.forEachIndexed { i, t ->
             val a = after[i]; val b = before[i]; val off = if (a != null && t.durationMs > 0 && a.duration > 0) (a.duration - t.durationMs) / 1000 else 0
             println("ROW $name $i | ${t.title} | ${t.artist} | ${t.durationMs / 1000} => ${a?.let { "${if (it.id.startsWith("yt_")) "YT" else "JS"} ${it.title} | ${it.artist} | ${it.album} | ${it.language} | ${it.duration / 1000} | off $off" } ?: ("MISSING maybe " + s(maybe[i]))} <= ${b?.let { if (it.id == a?.id) "same" else s(it) + " " + it.album } ?: "-"}")

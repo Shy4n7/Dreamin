@@ -7,7 +7,7 @@ permissions:
 jobs:
   frames:
     if: "contains(github.event.head_commit.message, '[frames]')"
-    strategy: { fail-fast: false, matrix: { part: ['--tests *ShareFoundNetTest --tests *RecordingMatchTest --tests *TrackMatcherTest'], lists: ['hits=37i9dQZF1DX1i3hvzHpcQV,gaana=4g16hFaNXMv8srGApriOWP,nineties=37i9dQZF1DWTgirUMN05o2,raja=4cDKsIxnTwq22RyoCixd9M', 'rahman=08WfqPClo5WgJN1GMNz0RK,harris=4xHneIit9XOLBxOvKNBev3,yuvan=5fqa5fLBVROxzdJCdGm9w3', 'indie=37i9dQZF1DWVPZhZJQP9HE,script=6UAJLPTNXiWfNS57887WmE,oldscript=4wUAe81sYXLi3hjtaXjVTB,hindi=37i9dQZF1DX0XUfTFmNBRM', 'english=37i9dQZF1DXcBWIGoYBM5M,rock=37i9dQZF1DWXRqgorJj26U,long=37i9dQZF1DX5Ejj0EkURtP'] } }
+    strategy: { fail-fast: false, matrix: { part: ['--tests *ShareFoundNetTest --tests *RecordingMatchTest --tests *TrackMatcherTest'], lists: ['hits=37i9dQZF1DX1i3hvzHpcQV,gaana=4g16hFaNXMv8srGApriOWP,nineties=37i9dQZF1DWTgirUMN05o2,raja=4cDKsIxnTwq22RyoCixd9M,rahman=08WfqPClo5WgJN1GMNz0RK', 'harris=4xHneIit9XOLBxOvKNBev3,yuvan=5fqa5fLBVROxzdJCdGm9w3,indie=37i9dQZF1DWVPZhZJQP9HE,script=6UAJLPTNXiWfNS57887WmE,oldscript=4wUAe81sYXLi3hjtaXjVTB', 'english=37i9dQZF1DXcBWIGoYBM5M,hindi=37i9dQZF1DX0XUfTFmNBRM', 'long=37i9dQZF1DX5Ejj0EkURtP', 'rock=37i9dQZF1DWXRqgorJj26U'] } }
     env: { LISTS: '${{ matrix.lists }}' }
     runs-on: ubuntu-latest
     timeout-minutes: 20
