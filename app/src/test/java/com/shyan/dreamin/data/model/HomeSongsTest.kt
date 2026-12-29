@@ -21,6 +21,13 @@ class HomeSongsTest {
     }
 
     @Test
+    fun `two covers that look the same are not next to each other when others can be shown`() {
+        val top = songs("x", "y", "z", "w", "v").map { if (it.id in "xy") it.copy(album = "96") else it }
+        assertEquals("xzwv", names(HomeSongs.of(emptyList(), top).top))
+        assertEquals("xzwy", names(HomeSongs.of(emptyList(), top.dropLast(1)).top))
+    }
+
+    @Test
     fun `with few songs the covers stay away and the last ones are still there`() {
         val home = HomeSongs.of(songs("a", "b"), songs("a", "b", "x", "y", "z"))
         assertEquals("ab", names(home.last))

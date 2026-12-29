@@ -565,7 +565,7 @@ private fun YourDreaminButton(hasNews: Boolean, onClick: () -> Unit) {
 /** How long Home waits for songs in the parts that are shown before it shows the hidden ones. */
 private const val EMPTY_HOME_WAIT_MS = 1_500L
 
-private fun forYouTitle(seed: String?): String = if (seed != null) "More like $seed" else "Recommended for you"
+private fun forYouTitle(seed: String?): String = if (!seed.isNullOrBlank()) "More like ${primaryArtistOf(seed)}" else "Recommended for you"
 
 /** "Good evening, Maya", or just "Good evening" for someone who gave no name. */
 internal fun greeting(timeOfDay: String, name: String): String =
