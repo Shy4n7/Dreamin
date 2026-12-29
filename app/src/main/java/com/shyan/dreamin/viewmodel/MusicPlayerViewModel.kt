@@ -153,7 +153,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val songs: List<Song>,
         val albums: List<AlbumItem>,
         val hasMore: Boolean,
-        val top: SearchTop
+        val top: SearchTop,
+        /** The film at the top, or the one that the song at the top is from. */
+        val film: AlbumItem? = null
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
     private val lyricLines = com.shyan.dreamin.data.search.LyricLineSearch(catalog)
@@ -2454,8 +2456,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** Puts the best result on top and takes out the songs that are there twice. */
-    private fun sortSearch(query: String, found: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
-        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, found)
+    private fun sortSearch(query: String, answer: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
+        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, answer)
         val state = _uiState.value
         val saved = state.favorites + state.downloadedSongs
         val mine = (saved + state.recentlyPlayed + state.topSongs).mapTo(HashSet()) { it.id }
@@ -2464,30 +2466,23 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             saved = saved.map { it.language },
             charts = state.trendingCharts.map { it.language }
         )
-        val best = com.shyan.dreamin.data.search.BestMatch.of(query, ranked, albums, languages, mine)
-        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine + listOfNotNull((best as? BestResult.Track)?.song?.id))
+        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine)
+        val found = com.shyan.dreamin.data.search.BestMatch.of(query, ranked, albums, languages, mine)
+        val film = (found as? BestResult.Track)?.let { com.shyan.dreamin.data.search.BestMatch.filmOf(it.song, albums, catalog.albumIdOf(it.song.id)) }
+        // Out of a collection, the song gets the cover and the name of its film back.
+        val best = if (film == null) found else BestResult.Track((found as BestResult.Track).song.copy(artworkUrl = film.artworkUrl, album = film.title))
         val top = SearchTop(
             query = query,
             best = best,
             isMovieLoading = when (best) {
                 is BestResult.Movie -> true
-                is BestResult.Track -> movieOf(best.song) != null
+                is BestResult.Track -> film != null
                 null -> false
             },
             lyrics = if (best == null && lyricLines.isWorthLookingUp(query, songs)) LyricLookup.Looking else LyricLookup.None,
             didYouMean = didYouMean
         )
-        return SearchCacheEntry(songs, albums, hasMore = songs.isNotEmpty(), top = top)
-    }
-
-    /** The film that [song] is from, or null when it is a single or was found on a collection. */
-    private fun movieOf(song: Song): AlbumItem? {
-        val id = catalog.albumIdOf(song.id) ?: return null
-        val isSingle = song.album.contains("(From", ignoreCase = true) || song.album.equals(song.title, ignoreCase = true) ||
-            song.album.contains("single", ignoreCase = true)
-        val isMix = com.shyan.dreamin.data.service.OfficialArtworkService.COMPILATION_REGEX.containsMatchIn(song.album)
-        return if (song.album.isBlank() || isSingle || isMix) null
-        else AlbumItem(id = id, title = song.album, artworkUrl = song.artworkUrl, language = song.language)
+        return SearchCacheEntry(songs, albums, hasMore = songs.isNotEmpty(), top = top, film = film ?: (best as? BestResult.Movie)?.album)
     }
 
     /**
@@ -2496,13 +2491,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
      */
     private suspend fun completeSearch(entry: SearchCacheEntry) {
         val top = entry.top
-        val movie = when (val best = top.best) {
-            is BestResult.Movie -> best.album
-            is BestResult.Track -> movieOf(best.song)
-            null -> null
-        }
         if (top.isMovieLoading) {
-            val loaded = movie?.let { withContext(Dispatchers.IO) { fetchAlbumOrNull(it) } }?.takeIf { it.songs.size > 1 || top.best is BestResult.Movie }
+            val loaded = entry.film?.let { withContext(Dispatchers.IO) { fetchAlbumOrNull(it) } }?.takeIf { it.songs.size > 1 || top.best is BestResult.Movie }
             val songs = com.shyan.dreamin.data.search.SameSongs.merge(loaded?.songs.orEmpty()).sortedByDescending { it.playCount }
             showSearchTop(entry, top.copy(movie = loaded?.takeIf { songs.isNotEmpty() }?.copy(songs = songs), isMovieLoading = false), isFinal = loaded != null)
         } else if (top.lyrics == LyricLookup.Looking) {
@@ -2557,12 +2547,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             show(SearchList())
             return null
         }
-        show(shown.copy(isLoading = true, hasFailed = false))
+        // While typing, the last answer stays until the next one is there. A tap on the filter starts empty.
+        show(if (pauseMs > 0L) shown.copy(isLoading = true, hasFailed = false) else SearchList(isLoading = true))
         return viewModelScope.launch {
             delay(pauseMs)
             try {
                 val items = find(query)
-                known.put(key, items)
+                if (items.isNotEmpty()) known.put(key, items)
                 show(SearchList(query, items))
             } catch (e: CancellationException) {
                 throw e
@@ -2576,6 +2567,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** Films and other albums. The catalog lists every single as an album too, and those are left out. */
     private suspend fun findMovies(query: String): List<AlbumItem> {
         val albums = catalog.searchAlbumsOnDevice(query, limit = MOVIES_LISTED).distinctBy { it.id }
+        if (albums.isEmpty() && getApplication<Application>().isOffline()) throw java.io.IOException("No connection")
         return albums.filter { it.songCount >= SMALLEST_MOVIE }.ifEmpty { albums }
     }
 

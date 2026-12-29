@@ -54,6 +54,15 @@ class SearchPageTest {
     }
 
     @Test
+    fun `one film has one year on the whole page`() {
+        val put = film.copy(year = "2025")
+        val top = SearchTop("kaththi", movie = AlbumDetail(id = film.id, title = film.title, year = "2014"))
+        assertEquals("2014", top.withKnownYear(put).year)
+        assertEquals("2025", top.withKnownYear(put.copy(id = "other")).year)
+        assertEquals("2025", SearchTop("kaththi").withKnownYear(put).year)
+    }
+
+    @Test
     fun `says what the card is`() {
         assertEquals("Movie, A.R. Rahman", movieLine(film, ""))
         assertEquals("Movie, Anirudh Ravichander, 2023", movieLine(film.copy(artist = "Various Artists, Anirudh Ravichander"), "2023"))
