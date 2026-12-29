@@ -51,7 +51,7 @@ class NewLookReal {
         runBlocking {
             val id = repo.createPlaylist("Blue Pill", songs[0].artworkUrl, "37i9dQZF1DX"); repo.addSongs(id, songs)
             suspend fun heard(day: LocalDate, hour: Int, min: Int, s: Song) = db.playHistoryDao().insert(PlayHistoryEntity(songId = s.id, title = s.title, artist = s.artist, artworkUrl = s.artworkUrl, durationMs = 240_000, playedAt = day.atTime(hour, min).atZone(zone).toInstant().toEpochMilli()))
-            for ((back, n) in listOf(1 to 25, 2 to 9, 3 to 1, 5 to 14, 8 to 5)) for (i in 0 until n) heard(today.minusDays(back.toLong()), 20 + i * 5 / 60, i * 5 % 60, songs[(i * back + i / 6) % minOf(songs.size, 12)])
+            for ((back, n) in listOf(1 to 25, 2 to 9, 3 to 1, 5 to 14, 8 to 5)) for (i in 0 until n) heard(today.minusDays(back.toLong()), 20 + i * 5 / 60, i * 5 % 60, songs[(i * back + i / 6) % songs.size])
             songs.take(4).forEach { s -> main { vm.toggleFavoriteFor(s) } }
         }
         Thread.sleep(6000); shot("a1_home", 1080); log("last three: ${vm.uiState.value.recentlyPlayed.take(3).joinToString { it.title }}; top: ${vm.uiState.value.topSongs.joinToString { it.title }}")
