@@ -87,7 +87,7 @@ class SearchReal {
     @org.junit.Test
     fun pages() {
         open(isPlaying = true); val w = activity.window.decorView.width.toFloat(); val h = activity.window.decorView.height.toFloat()
-        search(); type("96", 150); Thread.sleep(3500); shot("r1_typing_96"); hideKeyboard(); shot("r2_96")
+        search(); type("96", 150); Thread.sleep(3500); shot("r1_typing_96"); Thread.sleep(4000); shot("r1b_96_keyboard"); hideKeyboard(); shot("r2_96")
         val d = SystemClock.uptimeMillis(); touch(MotionEvent.ACTION_DOWN, w * .5f, h * .6f, d); for (i in 1..15) { touch(MotionEvent.ACTION_MOVE, w * .5f, h * (.6f - .02f * i), d); Thread.sleep(16) }; Thread.sleep(200); touch(MotionEvent.ACTION_UP, w * .5f, h * .3f, d); Thread.sleep(1500); shot("r3_96_scrolled")
         for ((i, q) in listOf("selfie pulla", "nee", "kaththi").withIndex()) { search(); type(q, 120); Thread.sleep(3000); hideKeyboard(); shot("r${4 + i}_${q.replace(' ', '_')}") }
         for (f in com.shyan.dreamin.data.model.SearchFilter.entries.drop(1)) { ins.runOnMainSync { vm.setSearchFilter(f) }; Thread.sleep(3000); shot("r7_${f.name}") }
