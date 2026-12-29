@@ -38,8 +38,9 @@ class ShareFoundNetTest {
             println("NET PLAY ${s(y)} length in stream ${url?.let { Regex("[?&/]dur[=/]([\\d.]+)").find(it)?.groupValues?.get(1) }} $code")
         }
     }
-    @Test fun english() = share("english", "37i9dQZF1DXcBWIGoYBM5M")
-    @Test fun hindi() = share("hindi", "37i9dQZF1DX0XUfTFmNBRM")
-    @Test fun tamil() = share("tamil", "37i9dQZF1DX1i3hvzHpcQV")
-    @Test fun long() = share("long", "37i9dQZF1DX5Ejj0EkURtP")
+    private fun ask(q: String) = runBlocking(Dispatchers.IO) { val r = YouTubeTrackResolver.searchYouTubeMusic(q); println("NET ASK $q: ${r.size}"); r.take(8).forEach { println("NET   ${s(it)}") } }
+    @Test fun a_ask() { org.robolectric.shadows.ShadowLog.stream = System.out; listOf("One Dance Drake", "Hotline Bling Drake", "Veezha Veera (From \"O.M: Operation Mole\") Sai Abhyankkar", "Veezha Veera Sai Abhyankkar", "FA FA FA Sai Abhyankkar", "Vari Vari (Unna Kaadhaliche) Dhee", "Aasa Pulla G. V. Prakash", "Kannukulla Sai Abhyankkar").forEach(::ask)
+        listOf("w1Smzzw_w7Q", "LJzp_mDxaT0").forEach { println("NET STREAM $it ${YtMusicFallbackResolver.fetchAudioStreamUrl(it)?.take(120)}") } }
+    @Test fun b_tamil() = share("tamil", "37i9dQZF1DX1i3hvzHpcQV")
+    @Test fun c_trending() = share("tamil 2", "37i9dQZF1DX4Im4BTs2WMg")
 }
