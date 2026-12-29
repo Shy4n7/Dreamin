@@ -40,8 +40,10 @@ import com.shyan.dreamin.service.MusicService
 import androidx.media3.common.C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import com.shyan.dreamin.data.recommendation.*
@@ -69,8 +71,6 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONObject
 
-private val VM_RE_1 = Regex("[^a-z0-9]")
-private val VM_RE_2 = Regex("(?i)\\b(tamil|telugu|hindi|malayalam|kannada|punjabi|english)\\b")
 private val VM_RE_3 = Regex("""\s*[\(\[].*?[\)\]]""")
 
 /** Returns this same list when no song needs the new poster, so callers can skip rebuilding state. */
@@ -87,13 +87,22 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val PAUSED_POLL_EXTRA_DELAY_MS = 400L
         const val COVERS_AHEAD = 4
         const val COVERS_BEHIND = 2
+        const val LYRIC_LOOKUP_PAUSE_MS = 400L
+        const val SEARCH_PAUSE_MS = 220L
+        /** A filter waits a little longer than the search, so it never competes with typing. */
+        const val FILTER_PAUSE_MS = 450L
+        const val MOVIES_LISTED = 30
+        const val SMALLEST_MOVIE = 2
+        const val MOST_SEARCH_PAGES = 8
         const val POSTER_WAIT_MS = 150L
         const val MESSAGE_BUFFER = 4
         const val NIGHTS_KEPT_MS = 5_000L
-        const val REMOVED_SETTLE_MS = 600L
-        const val OWN_SONGS_LISTED = 100
         /** Leaves the start of the app to the songs and covers. */
         const val UPDATE_CHECK_DELAY_MS = 6_000L
+        const val MATCHES_AT_ONCE = 5
+        const val OFFLINE_TO_BRING = "You're offline. Connect to the internet, then"
+        const val REMOVED_SETTLE_MS = 600L
+        const val OWN_SONGS_LISTED = 100
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -138,6 +147,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** Downloads that were just removed. Their files stay until it is too late for Undo. */
     private val removedDownloads = MutableStateFlow<Set<String>>(emptySet())
     private val importMatchDao = db.importMatchDao()
+    private val trackMatcher = com.shyan.dreamin.data.recommendation.TrackMatcher(
+        importMatchDao,
+        catalog = { query, language -> catalog.searchOnDevice(query, limit = 15, targetLanguage = language, rejectHindi = false) }
+    )
     private val backupRepo = BackupRepository(getApplication(), db)
 
     private var isListenerAttached = false
@@ -149,6 +162,19 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     )
     val messages: kotlinx.coroutines.flow.SharedFlow<UiMessage> = _messages
     private var searchJob: Job? = null
+    /** The link from the first opening. Library doesn't offer the same one again. */
+    private var broughtLink: String? = null
+    private var bringJob: Job? = null
+    /** Each import since the app was opened, by its playlist, to look for what is missing again. */
+    private val imports = java.util.concurrent.ConcurrentHashMap<Long, Import>()
+
+    /** [songs] are in the order of [tracks], with a null for each one that wasn't found. */
+    private class Import(
+        val tracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack>,
+        val songs: Array<Song?>,
+        val language: String
+    )
+
     private var openPlaylistJob: Job? = null
     private var colorExtractJob: Job? = null
     private var artworkJob: Job? = null
@@ -165,9 +191,19 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     data class SearchCacheEntry(
         val songs: List<Song>,
         val albums: List<AlbumItem>,
-        val hasMore: Boolean
+        val hasMore: Boolean,
+        val top: SearchTop,
+        /** The film at the top, or the one that the song at the top is from. */
+        val film: AlbumItem? = null
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
+    private val lyricLines = com.shyan.dreamin.data.search.LyricLineSearch(catalog)
+    private val latinNames = com.shyan.dreamin.data.search.LatinNames(lyricLines::titlesFor)
+    private val artists = com.shyan.dreamin.data.repository.ArtistCatalog(catalog)
+    private val heardLanguages = com.shyan.dreamin.data.local.HeardLanguages(getApplication<Application>())
+    private val movieLists = android.util.LruCache<String, List<AlbumItem>>(20)
+    private val artistLists = android.util.LruCache<String, List<ArtistItem>>(20)
+    private var filterJob: Job? = null
 
     private fun PlayerUiState.resolvedCurrentIndex(): Int =
         QueueOps.resolveCurrentIndex(queue, currentSong?.id, currentQueueIndex)
@@ -208,18 +244,25 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val session = userPrefs.lastSession.first()
             val searches = userPrefs.recentSearches.first()
             val lightBackground = userPrefs.lightBackground.first()
+            val homeLayout = userPrefs.homeLayout.first()
+            val isFirstOpening = isFirstOpening(hasUsedApp = name.isNotBlank() || session != null || searches.isNotEmpty())
             _uiState.update {
                 it.copy(
                     userName = name,
                     lastSession = session,
                     recentSearches = searches,
-                    lightBackgroundEnabled = lightBackground
+                    lightBackgroundEnabled = lightBackground,
+                    homeLayout = homeLayout,
+                    isFirstOpening = isFirstOpening
                 )
             }
+            userPrefs.linkToBring()?.let { bring(it, isCarryingOn = true) }
             // Continue collecting for changes
             launch { userPrefs.userName.distinctUntilChanged().collect { n -> _uiState.update { it.copy(userName = n) } } }
             launch { userPrefs.lastSession.distinctUntilChanged().collect { s -> if (_uiState.value.currentSong == null) _uiState.update { it.copy(lastSession = s) } } }
             launch { userPrefs.recentSearches.distinctUntilChanged().collect { r -> _uiState.update { it.copy(recentSearches = r) } } }
+            launch { userPrefs.seenNeeds.distinctUntilChanged().collect { seen -> _uiState.update { it.copy(seenNeeds = seen) } } }
+            launch { userPrefs.lastBackupAt.distinctUntilChanged().collect { at -> _uiState.update { it.copy(lastBackupAt = at) } } }
             launch { userPrefs.lightBackground.distinctUntilChanged().collect { on -> _uiState.update { it.copy(lightBackgroundEnabled = on) } } }
         }
 
@@ -269,6 +312,18 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleLightBackground() {
         val enabled = !_uiState.value.lightBackgroundEnabled
         viewModelScope.launch { userPrefs.saveLightBackground(enabled) }
+    }
+
+    /** What the person has just seen on the page behind Home's cat. */
+    fun saveSeenNeeds(needs: List<Need>) {
+        val keys = needs.map { it.key }.toSet()
+        if (keys != _uiState.value.seenNeeds) viewModelScope.launch { userPrefs.saveSeenNeeds(keys) }
+    }
+
+    /** Moves, hides or brings back the parts of Home. */
+    fun setHomeLayout(layout: HomeLayout) {
+        _uiState.update { it.copy(homeLayout = layout) }
+        viewModelScope.launch { userPrefs.saveHomeLayout(layout) }
     }
 
     /** Saves the name for Home's greeting. An empty one takes it away. */
@@ -503,7 +558,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val text = clip.getItemAt(0)?.text?.toString()?.trim()
                 if (!text.isNullOrBlank() && com.shyan.dreamin.data.service.SpotifyImportService.looksLikePlaylistLink(text)) {
                     if (text != _uiState.value.detectedSpotifyClipboardUrl) {
-                        _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
+                        viewModelScope.launch {
+                            val service = com.shyan.dreamin.data.service.SpotifyImportService
+                            val link = service.linkIn(text)
+                            if (link == broughtLink) return@launch
+                            val id = if (service.isShortLink(link)) null else service.resolvePlaylistId(link)
+                            if (id == null || !playlistRepo.hasSpotifyPlaylist(id)) _uiState.update { it.copy(detectedSpotifyClipboardUrl = text) }
+                        }
                     }
                 }
             }
@@ -566,7 +627,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun importSpotifyPlaylist(url: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(spotifyImportState = SpotifyImportState.FetchingMetadata(url), detectedSpotifyClipboardUrl = null) }
+            _uiState.update { it.copy(detectedSpotifyClipboardUrl = null) }
+            importFromSpotify(url) { state -> _uiState.update { it.copy(spotifyImportState = state) } }
+        }
+    }
+
+    /** Runs until the playlist is there or can't be, and tells [publish] how it goes. */
+    private suspend fun importFromSpotify(url: String, publish: (SpotifyImportState) -> Unit) {
+        withContext(Dispatchers.IO) {
+            publish(SpotifyImportState.FetchingMetadata(url))
 
             val playlistId = com.shyan.dreamin.data.service.SpotifyImportService.resolvePlaylistId(url)
             if (playlistId == null) {
@@ -576,29 +645,142 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 } else {
                     "Invalid Spotify playlist URL. Please check the link."
                 }
-                _uiState.update {
-                    it.copy(spotifyImportState = SpotifyImportState.Error(message))
-                }
-                return@launch
+                publish(SpotifyImportState.Error(message))
+                return@withContext
             }
 
             val details = com.shyan.dreamin.data.service.SpotifyImportService.fetchPlaylistDetails(playlistId, getApplication())
             if (details == null || details.tracks.isEmpty()) {
-                _uiState.update {
-                    it.copy(spotifyImportState = SpotifyImportState.Error("Could not fetch playlist tracks. Make sure the Spotify playlist is public."))
-                }
-                return@launch
+                publish(SpotifyImportState.Error("Could not fetch playlist tracks. Make sure the Spotify playlist is public."))
+                return@withContext
             }
 
-            processTrackMatching(details.title, details.coverUrl, details.tracks, spotifyPlaylistId = playlistId)
+            processTrackMatching(details.title, details.coverUrl, details.tracks, spotifyPlaylistId = playlistId, publish = publish)
         }
+    }
+
+    /** True on a new install. Whoever updates, or has music here already, never sees the first opening. */
+    private suspend fun isFirstOpening(hasUsedApp: Boolean): Boolean = try {
+        if (userPrefs.isFirstOpeningDone()) {
+            false
+        } else {
+            val app = getApplication<Application>()
+            val installed = app.packageManager.getPackageInfo(app.packageName, 0)
+            val isNew = isNewInstall(installed.firstInstallTime, installed.lastUpdateTime, hasUsedApp) {
+                db.playlistDao().getPlaylists().isNotEmpty() || db.favoriteDao().getAll().isNotEmpty()
+            }
+            if (!isNew) userPrefs.saveFirstOpeningDone()
+            isNew
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.logIgnored("FirstOpening")
+        false
+    }
+
+    fun finishFirstOpening() {
+        val isStillComing = bringJob?.isActive == true
+        _uiState.update { it.copy(isFirstOpening = false, bringing = if (isStillComing) it.bringing else SpotifyImportState.Idle, bringProblem = null, backupProblem = null) }
+        viewModelScope.launch {
+            userPrefs.saveFirstOpeningDone()
+            // A link that failed for want of internet is kept, but not for someone who starts without it.
+            if (isStillComing) notifyOnceShown("Your playlist shows up here when it's ready") else userPrefs.saveLinkToBring(null)
+        }
+    }
+
+    /** Messages need a page that shows them, and Home comes a moment after the first opening goes. */
+    private suspend fun waitForMessages() {
+        _messages.subscriptionCount.first { it > 0 }
+    }
+
+    private suspend fun notifyOnceShown(text: String) {
+        waitForMessages()
+        notify(text)
+    }
+
+    private fun showBringProblem(problem: String) = _uiState.update { it.copy(bringProblem = problem) }
+
+    fun showBackupProblem(problem: String) = _uiState.update { it.copy(backupProblem = problem) }
+
+    /** Brings the playlist behind a copied link, or says what is wrong with it. */
+    fun bringPlaylist(copied: String) {
+        val service = com.shyan.dreamin.data.service.SpotifyImportService
+        val link = service.linkIn(copied)
+        val problem = when {
+            copied.isBlank() -> "Nothing is copied yet. Copy a playlist's link in Spotify, then"
+            service.linkProblem(link) != null -> service.linkProblem(link)
+            getApplication<Application>().isOffline() -> OFFLINE_TO_BRING
+            else -> null
+        }
+        if (problem != null) return showBringProblem(problem)
+        bring(link, isCarryingOn = false)
+    }
+
+    /**
+     * Keeps the [link] until its playlist is there, so an app that was closed midway carries on the next
+     * time. The import goes on behind Home when someone doesn't wait for it.
+     */
+    private fun bring(link: String, isCarryingOn: Boolean) {
+        if (bringJob?.isActive == true) return
+        broughtLink = link
+        bringJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            if (isCarryingOn) {
+                if (app.isOffline()) return@launch
+                val id = com.shyan.dreamin.data.service.SpotifyImportService.resolvePlaylistId(link)
+                if (id != null && playlistRepo.hasSpotifyPlaylist(id)) return@launch userPrefs.saveLinkToBring(null)
+            }
+            userPrefs.saveLinkToBring(link)
+            _uiState.update { it.copy(bringProblem = null) }
+            var last: SpotifyImportState = SpotifyImportState.Idle
+            importFromSpotify(link) { state ->
+                last = state
+                _uiState.update { it.copy(bringing = state) }
+            }
+            val result = last
+            val isOffline = app.isOffline()
+            if (result is SpotifyImportState.Success || !isOffline) userPrefs.saveLinkToBring(null)
+            val isOnFirstPage = _uiState.value.isFirstOpening
+            if (result is SpotifyImportState.Success) {
+                if (!isOnFirstPage) {
+                    waitForMessages()
+                    notifyHowMany(result)
+                }
+            } else {
+                val problem = if (isOffline) OFFLINE_TO_BRING else (result as? SpotifyImportState.Error)?.message ?: "Couldn't bring this playlist"
+                if (isOnFirstPage) showBringProblem(problem)
+                else notifyOnceShown(if (isOffline) "You're offline. Your playlist comes the next time you open Dreamin online." else problem)
+            }
+            if (result !is SpotifyImportState.Success || !isOnFirstPage) _uiState.update { it.copy(bringing = SpotifyImportState.Idle) }
+        }
+    }
+
+    /** Adds what is in a backup file and goes on to Home, or says why the file doesn't work. */
+    fun bringBackup(file: android.net.Uri) {
+        viewModelScope.launch {
+            val (text, isRestored) = restoredFrom(file)
+            if (isRestored) {
+                finishFirstOpening()
+                notifyOnceShown(text)
+            } else {
+                showBackupProblem(text)
+            }
+        }
+    }
+
+    private fun unmatchableSignature(playlistId: Long, track: com.shyan.dreamin.data.service.SpotifyImportedTrack): String {
+        val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(track.title)
+        val primaryArtist = track.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
+        return "$playlistId|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
     }
 
     private suspend fun processTrackMatching(
         title: String,
         coverUrl: String,
         tracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack>,
-        spotifyPlaylistId: String? = null
+        spotifyPlaylistId: String? = null,
+        publish: (SpotifyImportState) -> Unit
     ) {
         val playlistLang = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.detectDominantPlaylistLanguage(tracks, title)
         android.util.Log.d("MusicVM", "Inferred dominant playlist language for '$title': $playlistLang")
@@ -608,7 +790,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val suggestedArray = arrayOfNulls<Song>(total)
         val progressCounter = java.util.concurrent.atomic.AtomicInteger(0)
         val matchedCounter = java.util.concurrent.atomic.AtomicInteger(0)
-        val semaphore = Semaphore(5)
+        val semaphore = Semaphore(MATCHES_AT_ONCE)
         val queryCache = java.util.concurrent.ConcurrentHashMap<String, List<Song>>()
 
         kotlinx.coroutines.coroutineScope {
@@ -616,7 +798,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 launch(Dispatchers.IO) {
                     try {
                         semaphore.withPermit {
-                            val (matched, suggestion) = matchSpotifyTrack(track, playlistLang, queryCache)
+                            val (matched, suggestion) = trackMatcher.match(track, playlistLang, queryCache)
                             if (matched != null) {
                                 val finalArtwork = when {
                                     track.artworkUrl.isNotBlank() -> track.artworkUrl
@@ -636,20 +818,18 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         val currDone = progressCounter.incrementAndGet()
                         val currMatched = matchedCounter.get()
                         if (currDone % 3 == 0 || currDone == total) {
-                            _uiState.update {
-                                it.copy(
-                                    spotifyImportState = SpotifyImportState.MatchingTracks(
-                                        playlistTitle = title,
-                                        coverUrl = coverUrl,
-                                        currentTrackIndex = currDone,
-                                        totalTracks = total,
-                                        matchedCount = currMatched,
-                                        currentTrackName = track.title,
-                                        currentTrackArtist = track.artist,
-                                        currentArtworkUrl = track.artworkUrl
-                                    )
+                            publish(
+                                SpotifyImportState.MatchingTracks(
+                                    playlistTitle = title,
+                                    coverUrl = coverUrl,
+                                    currentTrackIndex = currDone,
+                                    totalTracks = total,
+                                    matchedCount = currMatched,
+                                    currentTrackName = track.title,
+                                    currentTrackArtist = track.artist,
+                                    currentArtworkUrl = track.artworkUrl
                                 )
-                            }
+                            )
                         }
                     }
                 }
@@ -667,9 +847,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         unmatchedTracks.forEach { unmatchedTrackArtists[it.title] = it.artist }
 
         if (matchedSongs.isEmpty()) {
-            _uiState.update {
-                it.copy(spotifyImportState = SpotifyImportState.Error("No matching tracks could be found in the catalog."))
-            }
+            publish(SpotifyImportState.Error(
+                if (trackMatcher.needsRest) "That's too many songs in a row for now. Try again in a few minutes." else "None of its songs were found. Try again, or paste another playlist."
+            ))
             return
         }
 
@@ -678,7 +858,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             coverUrl = coverUrl.takeIf { it.isNotBlank() },
             spotifyPlaylistId = spotifyPlaylistId
         )
+        // Songs that just weren't found are not news from Spotify.
+        unmatchedTracks.forEach { unmatchableTrackSignatures.add(unmatchableSignature(newPlaylistId, it)) }
         playlistRepo.addSongs(newPlaylistId, matchedSongs)
+        imports[newPlaylistId] = Import(tracks, matchedArray, playlistLang)
 
         // Preload first batch of high-resolution cinematic covers in background
         val appCtx = getApplication<Application>()
@@ -695,20 +878,77 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
         }
 
-        _uiState.update {
-            it.copy(
-                spotifyImportState = SpotifyImportState.Success(
-                    playlistId = newPlaylistId,
-                    playlistTitle = title,
-                    matchedCount = matchedSongs.size,
-                    totalTracks = total,
-                    coverUrl = coverUrl,
-                    matchedSongs = matchedSongs,
-                    unmatchedTracks = unmatchedTracks,
-                    spotifyPlaylistId = spotifyPlaylistId
-                )
+        publish(
+            SpotifyImportState.Success(
+                playlistId = newPlaylistId,
+                playlistTitle = title,
+                matchedCount = matchedSongs.size,
+                totalTracks = total,
+                coverUrl = coverUrl,
+                matchedSongs = matchedSongs,
+                unmatchedTracks = unmatchedTracks,
+                spotifyPlaylistId = spotifyPlaylistId,
+                secondLook = laterText(unmatchedTracks.size)
             )
+        )
+    }
+
+    /** Null, unless songs are missing only because too many were asked for in a row. */
+    private fun laterText(missing: Int): String? = when {
+        missing == 0 || !trackMatcher.needsRest -> null
+        missing == 1 -> "1 song is left. Try it again in a few minutes."
+        else -> "$missing songs are left. Try them again in a few minutes."
+    }
+
+    /** Looks for the missing songs of an import once more, and puts what turns up in its own place. */
+    fun findMissingAgain(before: SpotifyImportState.Success) {
+        val imported = imports[before.playlistId]
+        if (before.isLookingAgain || imported == null) return
+        viewModelScope.launch {
+            if (getApplication<Application>().isOffline()) return@launch showImport(before.copy(secondLook = "You're offline. Connect to the internet, then try again."))
+            showImport(before.copy(isLookingAgain = true, secondLook = null))
+            showImport(lookAgain(before, imported))
         }
+    }
+
+    private suspend fun lookAgain(before: SpotifyImportState.Success, imported: Import): SpotifyImportState.Success = withContext(Dispatchers.IO) {
+        val permits = Semaphore(MATCHES_AT_ONCE)
+        kotlinx.coroutines.coroutineScope {
+            imported.tracks.forEachIndexed { index, track ->
+                if (imported.songs[index] == null) launch { permits.withPermit { imported.songs[index] = trackMatcher.match(track, imported.language).song } }
+            }
+        }
+        val known = playlistRepo.getSongs(before.playlistId).map { it.id }
+        val wanted = imported.songs.filterNotNull().distinctBy { it.id }
+        val found = wanted.filterNot { song -> before.matchedSongs.any { it.id == song.id } || song.id in known }
+        if (found.isNotEmpty()) {
+            playlistRepo.addSongs(before.playlistId, found, startPosition = playlistRepo.nextPosition(before.playlistId))
+            // Someone who changed the playlist meanwhile keeps their own order.
+            if (known == before.matchedSongs.map { it.id }) playlistRepo.updateSongPositions(before.playlistId, wanted.map { it.id })
+        }
+        val missing = before.unmatchedTracks.filter { track -> imported.tracks.indices.any { imported.songs[it] == null && imported.tracks[it].title == track.title && imported.tracks[it].artist == track.artist } }
+        before.copy(
+            matchedCount = wanted.size,
+            matchedSongs = wanted,
+            unmatchedTracks = missing,
+            isLookingAgain = false,
+            secondLook = laterText(missing.size) ?: if (found.isEmpty()) "Still not found. Sync the playlist later to try again." else null
+        )
+    }
+
+    /** Shows [imported] wherever it is on screen now, or says how it went when it isn't. */
+    private fun showImport(imported: SpotifyImportState.Success) {
+        val state = _uiState.value
+        when {
+            (state.bringing as? SpotifyImportState.Success)?.playlistId == imported.playlistId -> _uiState.update { it.copy(bringing = imported) }
+            (state.spotifyImportState as? SpotifyImportState.Success)?.playlistId == imported.playlistId -> _uiState.update { it.copy(spotifyImportState = imported) }
+            !imported.isLookingAgain -> notifyHowMany(imported)
+        }
+    }
+
+    private fun notifyHowMany(imported: SpotifyImportState.Success) {
+        val text = "${imported.playlistTitle} is here, ${imported.matchedCount} of ${imported.totalTracks} songs found"
+        if (imported.unmatchedTracks.isEmpty()) notify(text) else notify(imported.secondLook ?: text, "Try again") { findMissingAgain(imported) }
     }
 
     fun resolveAndAddUnmatchedTrack(
@@ -796,10 +1036,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             val existingSongs = playlistRepo.getSongs(pl.id)
                             val knownSongs = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.KnownSongs(existingSongs)
                             val newTracks = details.tracks.filterNot { t ->
-                                val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(t.title)
-                                val primaryArtist = t.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-                                val sig = "${pl.id}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
-                                if (unmatchableTrackSignatures.contains(sig)) return@filterNot true
+                                if (unmatchableTrackSignatures.contains(unmatchableSignature(pl.id, t))) return@filterNot true
 
                                 isTrackAlreadyInPlaylist(t, existingSongs, knownSongs)
                             }
@@ -831,6 +1068,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update { it.copy(isSyncingSpotifyPlaylist = true) }
             // Reported back to the playlist page so the sync button can say how it went.
             var added = 0
+            var missing = 0
             var failed = false
             try {
                 val spotifyId = playlistRepo.getSpotifyPlaylistId(playlistId)
@@ -854,18 +1092,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     val playlistLang = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.detectDominantPlaylistLanguage(details.tracks, details.title)
                     val newlyMatched = mutableListOf<Song>()
                     for (track in newTracks) {
-                        val (baseTitle, _) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(track.title)
-                        val primaryArtist = track.artist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-                        val sig = "${playlistId}|${baseTitle.lowercase().trim()}|${primaryArtist.lowercase().trim()}"
-
-                        val (matched, _) = matchSpotifyTrack(track, playlistLang)
+                        val (matched, _) = trackMatcher.match(track, playlistLang)
                         if (matched != null) {
                             if (existingSongs.none { it.id == matched.id } && newlyMatched.none { it.id == matched.id }) {
                                 val art = if (track.artworkUrl.isNotBlank()) track.artworkUrl else matched.artworkUrl
                                 newlyMatched.add(matched.copy(artworkUrl = art))
                             }
                         } else {
-                            unmatchableTrackSignatures.add(sig)
+                            missing++
+                            unmatchableTrackSignatures.add(unmatchableSignature(playlistId, track))
                         }
                     }
                     if (newlyMatched.isNotEmpty()) {
@@ -888,135 +1123,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                     id = System.nanoTime(),
                     playlistId = playlistId,
                     added = added,
-                    failed = failed
+                    failed = failed,
+                    missing = missing
                 )
                 _uiState.update { it.copy(isSyncingSpotifyPlaylist = false, spotifySyncResult = result) }
             }
         }
-    }
-
-    private suspend fun matchSpotifyTrack(
-        track: com.shyan.dreamin.data.service.SpotifyImportedTrack,
-        playlistLanguage: String,
-        queryCache: java.util.concurrent.ConcurrentHashMap<String, List<Song>>? = null
-    ): Pair<Song?, Song?> = withContext(Dispatchers.IO) {
-        val rawTitle = track.title
-        val rawArtist = track.artist
-
-        // 1. Language Detection from track title
-        val langRegex = VM_RE_2
-        val trackLangMatch = langRegex.find(rawTitle)
-        val targetLang = trackLangMatch?.value?.lowercase() ?: playlistLanguage.ifBlank { "tamil" }
-
-        val (cleanBaseTitle, fullClean) = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(rawTitle)
-        val primaryArtist = rawArtist.split(",", "&", "feat.", "ft.", "/", ";").firstOrNull()?.trim() ?: ""
-        val signature = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.learnedMatchSignature(rawTitle, rawArtist)
-
-        // Tier 0: Learning Match Memory (Room DB Cache hit in 0ms)
-        try {
-            val cached = importMatchDao.getMatch(signature)
-            if (cached != null) {
-                val cachedTitleClean = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.decomposeTitle(cached.songTitle).first.lowercase().replace(VM_RE_1, "")
-                val targetTitleClean = cleanBaseTitle.lowercase().replace(VM_RE_1, "")
-                val sim = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.jaroWinkler(cachedTitleClean, targetTitleClean)
-                val isSimilar = sim >= 0.60 ||
-                    (cachedTitleClean.length >= 4 && targetTitleClean.contains(cachedTitleClean)) ||
-                    (targetTitleClean.length >= 4 && cachedTitleClean.contains(targetTitleClean))
-
-                if (isSimilar) {
-                    val cachedSong = Song(
-                        id = cached.songId,
-                        title = cached.songTitle,
-                        artist = cached.songArtist,
-                        artworkUrl = cached.artworkUrl,
-                        duration = cached.duration
-                    )
-                    return@withContext Pair(cachedSong, null)
-                }
-            }
-        } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-
-        // Tier 1 & 2: Multi-Pass Search with Session Query Cache
-        val allCandidates = mutableListOf<Song>()
-
-        // Pass 1: Direct Clean Base Title + Primary Artist (Most accurate for Spotify tracks)
-        val q1 = if (primaryArtist.isNotBlank()) "$cleanBaseTitle $primaryArtist" else cleanBaseTitle
-        val p1 = if (queryCache != null) {
-            queryCache.getOrPut(q1) { catalog.searchOnDevice(q1, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-        } else {
-            catalog.searchOnDevice(q1, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-        }
-        allCandidates.addAll(p1)
-
-        // Pass 2: Base Title alone (if combined query had zero results)
-        if (allCandidates.isEmpty() && primaryArtist.isNotBlank()) {
-            val p2 = if (queryCache != null) {
-                queryCache.getOrPut(cleanBaseTitle) { catalog.searchOnDevice(cleanBaseTitle, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-            } else {
-                catalog.searchOnDevice(cleanBaseTitle, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-            }
-            allCandidates.addAll(p2)
-        }
-
-        // Pass 3: Full Clean Title
-        if (allCandidates.isEmpty() && fullClean.length > cleanBaseTitle.length) {
-            val p3 = if (queryCache != null) {
-                queryCache.getOrPut(fullClean) { catalog.searchOnDevice(fullClean, limit = 8, targetLanguage = targetLang, rejectHindi = false) }
-            } else {
-                catalog.searchOnDevice(fullClean, limit = 8, targetLanguage = targetLang, rejectHindi = false)
-            }
-            allCandidates.addAll(p3)
-        }
-
-        if (allCandidates.isEmpty()) return@withContext Pair(null, null)
-
-        // Tier 3: IntelliMatch Fuzzy Scoring & Confidence Classifier
-        val matchResult = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.findBestMatch(
-            targetTitle = rawTitle,
-            targetArtist = rawArtist,
-            targetDurationMs = track.durationMs,
-            candidates = allCandidates.distinctBy { it.id },
-            targetLanguage = targetLang
-        )
-
-        if (matchResult != null) {
-            val matchedSong = if (matchResult.song.artworkUrl.isNotBlank()) matchResult.song
-                              else matchResult.song.copy(artworkUrl = track.artworkUrl)
-            if (matchResult.confidence == com.shyan.dreamin.data.recommendation.IntelliMatchEngine.MatchConfidence.HIGH ||
-                matchResult.confidence == com.shyan.dreamin.data.recommendation.IntelliMatchEngine.MatchConfidence.MEDIUM
-            ) {
-                val finalMatchedSong = if (track.artworkUrl.isNotBlank()) {
-                    matchedSong.copy(artworkUrl = track.artworkUrl)
-                } else {
-                    matchedSong
-                }
-                // Cache confirmed match to Room DB learning memory
-                try {
-                    importMatchDao.insertMatch(
-                        com.shyan.dreamin.data.local.entity.ImportMatchEntity(
-                            spotifySignature = signature,
-                            songId = finalMatchedSong.id,
-                            songTitle = finalMatchedSong.title,
-                            songArtist = finalMatchedSong.artist,
-                            artworkUrl = finalMatchedSong.artworkUrl,
-                            duration = finalMatchedSong.duration,
-                            confidenceScore = matchResult.score
-                        )
-                    )
-                } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
-                return@withContext Pair(finalMatchedSong, null)
-            } else {
-                // Low confidence: offer as intelligent suggestion
-                val suggestedSong = if (track.artworkUrl.isNotBlank()) {
-                    matchedSong.copy(artworkUrl = track.artworkUrl)
-                } else {
-                    matchedSong
-                }
-                return@withContext Pair(null, suggestedSong)
-            }
-        }
-
-        return@withContext Pair(null, null)
     }
 
     fun addSuggestedTrackToPlaylist(playlistId: Long, song: Song, originalTrackTitle: String) {
@@ -1035,7 +1147,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         songArtist = song.artist,
                         artworkUrl = song.artworkUrl,
                         duration = song.duration,
-                        confidenceScore = 2000
+                        confidenceScore = com.shyan.dreamin.data.recommendation.TrackMatcher.PICKED_BY_HAND
                     )
                 )
             } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
@@ -1392,7 +1504,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun saveBackup(file: android.net.Uri) {
         viewModelScope.launch {
             val text = try {
-                backupRepo.saveTo(file).let { savedToFileText(it.playlists.size, it.favourites.size) }
+                backupRepo.saveTo(file).let {
+                    if (!it.isEmpty) userPrefs.saveLastBackup(System.currentTimeMillis())
+                    savedToFileText(it.playlists.size, it.favourites.size)
+                }
             } catch (e: Exception) {
                 e.logIgnored("Backup")
                 "Couldn't save the backup. Try another place."
@@ -1402,20 +1517,22 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun restoreBackup(file: android.net.Uri) {
-        viewModelScope.launch {
-            val text = try {
-                backupRepo.restoreFrom(file).let { restoredText(it.playlists, it.songsInOtherPlaylists, it.favourites) }
-            } catch (e: BackupException) {
-                when (e.problem) {
-                    BackupProblem.NotABackup -> "This file isn't a Dreamin backup"
-                    BackupProblem.FromNewerApp -> "This backup is from a newer Dreamin. Update the app first."
-                }
-            } catch (e: Exception) {
-                e.logIgnored("Backup")
-                "Couldn't read the backup. Nothing was changed."
-            }
-            notify(text)
-        }
+        viewModelScope.launch { notify(restoredFrom(file).first) }
+    }
+
+    /** What to say about the backup in [file], and whether it was read. */
+    private suspend fun restoredFrom(file: android.net.Uri): Pair<String, Boolean> = try {
+        backupRepo.restoreFrom(file).let { restoredText(it.playlists, it.songsInOtherPlaylists, it.favourites) } to true
+    } catch (e: BackupException) {
+        when (e.problem) {
+            BackupProblem.NotABackup -> "This file isn't a Dreamin backup"
+            BackupProblem.FromNewerApp -> "This backup is from a newer Dreamin. Update the app first."
+        } to false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.logIgnored("Backup")
+        "Couldn't read the backup. Nothing was changed." to false
     }
 
     private var updateJob: Job? = null
@@ -1825,6 +1942,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         _progress.value = PlaybackProgress(0L, 0L)
+        heardLanguages.add(song.language)
         refreshArtworkAndColor(song)
         refreshLyricsForCurrentSong()
 
@@ -2142,7 +2260,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val songList = root.optJSONArray("list") ?: org.json.JSONArray()
             val songs = mutableListOf<Song>()
             val albumTitle = catalog.unescapeHtml(root.optString("title").ifBlank { album.title })
-            val albumYear = root.optString("year").ifBlank { album.year }
+            // The catalog gives a film that was put up again the year of that day. Its songs know better.
+            val firstYear = (0 until songList.length()).mapNotNull {
+                songList.optJSONObject(it)?.optJSONObject("more_info")?.optString("release_date")?.take(4)?.toIntOrNull()
+            }.minOrNull()
+            val albumYear = firstYear?.toString() ?: root.optString("year").ifBlank { album.year }
             val albumImage = catalog.cleanArtworkUrl(root.optString("image").ifBlank { album.artworkUrl })
 
             for (i in 0 until songList.length()) {
@@ -2354,6 +2476,15 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         queueSongs(listOf(song))
     }
 
+    /** From the menu of a row that a swipe also adds to the queue. The first time, the message says so. */
+    fun addToQueueFromMenu(song: Song) {
+        if (song.id == PlaybackQueueStore.state.value.currentSong?.id) return addToQueue(song)
+        queueSongs(listOf(song))
+        viewModelScope.launch {
+            notify(if (userPrefs.isSwipeTipDue()) "Added to queue. Next time, swipe the song to the right." else "Added to queue")
+        }
+    }
+
     private fun queueSongs(songs: List<Song>) {
         updateQueueState { start -> songs.fold(start) { state, song -> state.withQueued(song) } }
     }
@@ -2471,11 +2602,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 searchError = null,
                 didYouMeanQuery = didYouMean,
                 isSearching = trimmed.isNotEmpty(),
+                searchTop = if (trimmed.isEmpty()) SearchTop() else it.searchTop,
                 searchResults = if (trimmed.isEmpty()) emptyList() else it.searchResults,
                 searchAlbumResults = if (trimmed.isEmpty()) emptyList() else it.searchAlbumResults
             )
         }
         searchJob?.cancel()
+        loadSearchFilter(FILTER_PAUSE_MS)
         if (trimmed.isNotEmpty()) {
             val cacheKey = trimmed.lowercase()
             val cached = searchCache.get(cacheKey)
@@ -2485,9 +2618,11 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         searchResults = cached.songs,
                         searchAlbumResults = cached.albums,
                         hasMoreSearchResults = cached.hasMore,
+                        searchTop = cached.top,
                         isSearching = false
                     )
                 }
+                searchJob = viewModelScope.launch { completeSearch(cached) }
                 return
             }
 
@@ -2503,6 +2638,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     it.copy(
                                         searchResults = listOf(ytTrack),
                                         searchAlbumResults = emptyList(),
+                                        searchTop = SearchTop(trimmed),
                                         hasMoreSearchResults = false,
                                         isSearching = false
                                     )
@@ -2512,6 +2648,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                                     it.copy(
                                         searchResults = emptyList(),
                                         searchAlbumResults = emptyList(),
+                                        searchTop = SearchTop(trimmed),
                                         isSearching = false,
                                         searchError = "Could not resolve YouTube track. Please check the video link."
                                     )
@@ -2523,6 +2660,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             _uiState.update {
                                 it.copy(
                                     searchResults = emptyList(),
+                                    searchTop = SearchTop(trimmed),
                                     isSearching = false,
                                     searchError = "Error loading YouTube video: ${e.message}"
                                 )
@@ -2534,10 +2672,12 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             searchJob = viewModelScope.launch {
-                delay(220)
+                delay(SEARCH_PAUSE_MS)
                 try {
+                    // The catalog's own name for something typed in Tamil script. Other searches don't wait for it.
+                    val nameDeferred = async { latinNames.of(trimmed) }
                     val songsDeferred = async(Dispatchers.IO) {
-                        var songs = catalog.searchOnDevice(trimmed, page = 1)
+                        var songs = searchBothNames(trimmed, nameDeferred) { catalog.searchOnDevice(it, page = 1) }.distinctBy { it.id }
                         if (songs.isEmpty() && didYouMean != null) {
                             val altSongs = catalog.searchOnDevice(didYouMean, page = 1)
                             if (altSongs.isNotEmpty()) {
@@ -2558,28 +2698,25 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         songs
                     }
                     val albumsDeferred = async(Dispatchers.IO) {
-                        catalog.searchAlbumsOnDevice(trimmed, limit = 8)
+                        searchBothNames(trimmed, nameDeferred) { catalog.searchAlbumsOnDevice(it, limit = 8) }.distinctBy { it.id }
                     }
 
                     val rawSongs = songsDeferred.await()
                     val albums = albumsDeferred.await()
 
-                    val rankedSongs = withContext(Dispatchers.Default) {
-                        com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(trimmed, rawSongs)
-                    }
+                    val found = withContext(Dispatchers.Default) { sortSearch(trimmed, nameDeferred.await(), rawSongs, albums, didYouMean) }
                     if (trimmed.length >= 2) userPrefs.addRecentSearch(trimmed)
-                    val hasMore = rankedSongs.size >= 15
-                    if (rankedSongs.isNotEmpty() || albums.isNotEmpty()) {
-                        searchCache.put(trimmed.lowercase(), SearchCacheEntry(rankedSongs, albums, hasMore))
-                    }
+                    if (found.songs.isNotEmpty() || albums.isNotEmpty()) searchCache.put(cacheKey, found)
                     _uiState.update {
                         it.copy(
-                            searchResults = rankedSongs,
+                            searchResults = found.songs,
                             searchAlbumResults = albums,
-                            hasMoreSearchResults = hasMore,
+                            hasMoreSearchResults = found.hasMore,
+                            searchTop = found.top,
                             isSearching = false
                         )
                     }
+                    completeSearch(found)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -2588,6 +2725,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         it.copy(
                             searchResults = emptyList(),
                             searchAlbumResults = emptyList(),
+                            searchTop = SearchTop(trimmed),
                             isSearching = false,
                             searchError = "Couldn't reach search. Check your connection."
                         )
@@ -2606,6 +2744,155 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** What [search] finds for [query], after what it finds for the [name] in English letters if that is another one. */
+    private suspend fun <T> searchBothNames(query: String, name: Deferred<String>, search: suspend (String) -> List<T>): List<T> = coroutineScope {
+        val typed = async { search(query) }
+        val latin = name.await()
+        if (latin == query) typed.await() else search(latin) + typed.await()
+    }
+
+    /**
+     * Puts the best result on top and takes out the songs that are there twice. [name] is the [query] in
+     * English letters.
+     */
+    private fun sortSearch(query: String, name: String, answer: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
+        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(name, answer)
+        val state = _uiState.value
+        val saved = state.favorites + state.downloadedSongs
+        val mine = (saved + state.recentlyPlayed + state.topSongs).mapTo(HashSet()) { it.id }
+        val languages = com.shyan.dreamin.data.local.HeardLanguages.ranked(
+            heard = heardLanguages.counts(),
+            saved = saved.map { it.language },
+            charts = state.trendingCharts.map { it.language }
+        )
+        val found = com.shyan.dreamin.data.search.BestMatch.of(name, ranked, albums, languages, mine)
+        val track = (found as? BestResult.Track)?.let { com.shyan.dreamin.data.search.SameSongs.bestCopyOf(it.song, ranked, mine) }
+        val film = track?.let { com.shyan.dreamin.data.search.BestMatch.filmOf(it, albums, catalog.albumIdOf(it.id)) }
+        // Out of a collection, the song gets the cover and the name of its film back.
+        val best = track?.let { BestResult.Track(if (film == null) it else it.copy(artworkUrl = film.artworkUrl, album = film.title)) } ?: found
+        val songs = com.shyan.dreamin.data.search.SameSongs.merge(ranked, mine + listOfNotNull(track?.id))
+        val top = SearchTop(
+            query = query,
+            best = best,
+            isMovieLoading = when (best) {
+                is BestResult.Movie -> true
+                is BestResult.Track -> film != null
+                null -> false
+            },
+            lyrics = if (best == null && lyricLines.isWorthLookingUp(query, songs)) LyricLookup.Looking else LyricLookup.None,
+            didYouMean = didYouMean
+        )
+        return SearchCacheEntry(songs, albums, hasMore = songs.isNotEmpty(), top = top, film = film ?: (best as? BestResult.Movie)?.album)
+    }
+
+    /**
+     * Gets what takes longer than the results: the songs of the movie at the top, and the song that the
+     * typed line of lyrics is from. Part of the search job, so the next letter typed cancels it.
+     */
+    private suspend fun completeSearch(entry: SearchCacheEntry) {
+        val top = entry.top
+        if (top.isMovieLoading) {
+            val loaded = entry.film?.let { withContext(Dispatchers.IO) { fetchAlbumOrNull(it) } }?.takeIf { it.songs.size > 1 || top.best is BestResult.Movie }
+            val songs = com.shyan.dreamin.data.search.SameSongs.merge(loaded?.songs.orEmpty()).sortedByDescending { it.playCount }
+            showSearchTop(entry, top.copy(movie = loaded?.takeIf { songs.isNotEmpty() }?.copy(songs = songs), isMovieLoading = false), isFinal = loaded != null)
+        } else if (top.lyrics == LyricLookup.Looking) {
+            delay(LYRIC_LOOKUP_PAUSE_MS)
+            val match = lyricLines.find(top.query, entry.songs)
+            val next = if (match == null) top.copy(lyrics = LyricLookup.NotFound) else top.copy(best = BestResult.Track(match, isByLyrics = true), lyrics = LyricLookup.None)
+            showSearchTop(entry, next, isFinal = match != null)
+        }
+    }
+
+    /** Only an [isFinal] answer is remembered. The others may be better the next time. */
+    private fun showSearchTop(entry: SearchCacheEntry, top: SearchTop, isFinal: Boolean) {
+        if (isFinal) searchCache.put(top.query.lowercase(), entry.copy(top = top))
+        _uiState.update { if (it.searchQuery.trim() == top.query) it.copy(searchTop = top) else it }
+    }
+
+    fun setSearchFilter(filter: SearchFilter) {
+        if (_uiState.value.searchFilter == filter) return
+        _uiState.update { it.copy(searchFilter = filter) }
+        loadSearchFilter(pauseMs = 0L)
+    }
+
+    /** Loads what the open filter shows. All and Songs come with every search, so there is nothing to load. */
+    private fun loadSearchFilter(pauseMs: Long) {
+        filterJob?.cancel()
+        val query = _uiState.value.searchQuery.trim()
+        when (_uiState.value.searchFilter) {
+            SearchFilter.All, SearchFilter.Songs -> Unit
+            SearchFilter.Movies -> filterJob = loadList(query, pauseMs, movieLists, _uiState.value.searchMovies, ::findMovies) { list ->
+                _uiState.update { it.copy(searchMovies = list) }
+            }
+            SearchFilter.Artists -> filterJob = loadList(query, pauseMs, artistLists, _uiState.value.searchArtists, artists::search) { list ->
+                _uiState.update { it.copy(searchArtists = list) }
+            }
+        }
+    }
+
+    private fun <T> loadList(
+        query: String,
+        pauseMs: Long,
+        known: android.util.LruCache<String, List<T>>,
+        shown: SearchList<T>,
+        find: suspend (String) -> List<T>,
+        show: (SearchList<T>) -> Unit
+    ): Job? {
+        val key = query.lowercase()
+        known.get(key)?.let { items ->
+            show(SearchList(query, items))
+            return null
+        }
+        if (query.isEmpty()) {
+            show(SearchList())
+            return null
+        }
+        // While typing, the last answer stays until the next one is there. A tap on the filter starts empty.
+        show(if (pauseMs > 0L) shown.copy(isLoading = true, hasFailed = false) else SearchList(isLoading = true))
+        return viewModelScope.launch {
+            delay(pauseMs)
+            try {
+                val items = find(query)
+                if (items.isNotEmpty()) known.put(key, items)
+                show(SearchList(query, items))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicVM", "Search filter failed: ${e.message}")
+                show(SearchList(query, hasFailed = true))
+            }
+        }
+    }
+
+    /** Films and other albums. The catalog lists every single as an album too, and those are left out. */
+    private suspend fun findMovies(query: String): List<AlbumItem> {
+        val albums = catalog.searchAlbumsOnDevice(latinNames.of(query), limit = MOVIES_LISTED).distinctBy { it.id }
+        if (albums.isEmpty() && getApplication<Application>().isOffline()) throw java.io.IOException("No connection")
+        return albums.filter { it.songCount >= SMALLEST_MOVIE }.ifEmpty { albums }
+    }
+
+    fun retrySearchFilter() = loadSearchFilter(pauseMs = 0L)
+
+    fun openArtist(artist: ArtistItem) {
+        _uiState.update { it.copy(selectedArtistProfile = ArtistProfile(name = artist.name, artworkUrl = artist.artworkUrl, isLoading = true)) }
+        artistJob?.cancel()
+        artistJob = viewModelScope.launch {
+            val page = try {
+                artists.open(artist)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("MusicVM", "Artist page failed: ${e.message}")
+                null
+            }
+            val songs = page?.topSongs ?: catalog.searchOnDevice("${artist.name} hits", limit = 20)
+            _uiState.update {
+                if (it.selectedArtistProfile?.name != artist.name) it
+                else it.copy(selectedArtistProfile = it.selectedArtistProfile.copy(topSongs = songs, isLoading = false))
+            }
+        }
+    }
+
     fun retrySearch() {
         val q = _uiState.value.searchQuery
         if (q.isNotBlank()) {
@@ -2617,22 +2904,25 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     fun loadMoreSearchResults() {
         val state = _uiState.value
         if (!state.hasMoreSearchResults || state.isLoadingMoreSearch || state.searchQuery.length < 2) return
-        if (state.searchResults.any { it.id.startsWith("yt_") }) return
+        if (state.isSearching || state.searchResults.any { it.id.startsWith("yt_") }) return
         val nextPage = state.searchPage + 1
         _uiState.update { it.copy(isLoadingMoreSearch = true) }
         viewModelScope.launch {
             try {
-                val songs = catalog.searchOnDevice(state.searchQuery, page = nextPage)
-                val combined = state.searchResults + songs
-                val rankedCombined = withContext(Dispatchers.Default) {
-                    com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(state.searchQuery, combined)
+                val name = latinNames.of(state.searchQuery.trim())
+                val songs = catalog.searchOnDevice(name, page = nextPage)
+                val all = withContext(Dispatchers.Default) {
+                    val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(name, songs)
+                    com.shyan.dreamin.data.search.SameSongs.append(state.searchResults, ranked)
                 }
                 _uiState.update {
-                    it.copy(
-                        searchResults = rankedCombined,
+                    // Another search may have started while this page was loading.
+                    if (it.searchQuery != state.searchQuery) it.copy(isLoadingMoreSearch = false)
+                    else it.copy(
+                        searchResults = all,
                         searchPage = nextPage,
                         isLoadingMoreSearch = false,
-                        hasMoreSearchResults = songs.size >= 15
+                        hasMoreSearchResults = all.size > state.searchResults.size && nextPage < MOST_SEARCH_PAGES
                     )
                 }
             } catch (e: CancellationException) {
@@ -2646,6 +2936,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun closeSearch() {
         searchJob?.cancel()
+        filterJob?.cancel()
         _uiState.update {
             it.copy(
                 searchQuery = "",
@@ -2653,6 +2944,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 isSearching = false,
                 searchResults = emptyList(),
                 searchAlbumResults = emptyList(),
+                searchTop = SearchTop(),
+                searchFilter = SearchFilter.All,
+                searchMovies = SearchList(),
+                searchArtists = SearchList(),
                 didYouMeanQuery = null
             )
         }

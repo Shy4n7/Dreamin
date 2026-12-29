@@ -67,6 +67,8 @@ import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.data.model.PlayerUiState
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.SongSource
+import com.shyan.dreamin.data.model.hasNews
+import com.shyan.dreamin.data.model.needsOf
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -101,6 +103,7 @@ fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
         DreaminRippleTheme {
             when {
                 state.userName == null -> Box(Modifier.fillMaxSize().background(colors.background))
+                state.isFirstOpening -> FirstOpeningScreen(state, vm)
                 else -> MainAppScaffold(
                     state            = state,
                     vm               = vm,
@@ -130,6 +133,9 @@ private fun MainAppScaffold(
     val isOnline by com.shyan.dreamin.ui.components.rememberIsOnline()
     var openLibraryList by remember { mutableStateOf<LibraryList?>(null) }
     var openNight by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    var isYourDreaminOpen by remember { mutableStateOf(false) }
+    var isHomeNotLoadedShown by remember { mutableStateOf(false) }
+    val homeLayoutOpen = rememberSaveable { mutableStateOf(false) }
     val litHeader = remember { LitHeader() }
     val colors = LocalDreaminColors.current
 
@@ -160,6 +166,8 @@ private fun MainAppScaffold(
     }
     var lastLightPage by remember { mutableStateOf<LightPage?>(null) }
     val lightPage = lastLightPage?.takeIf { openPlaylistVisible && it.key == state.openPlaylistId }
+    // The movie or song at the top of a search lights its own page.
+    val searchLight = litHeader.page?.takeIf { state.isSearchActive && currentScreen == Screen.Home }
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
         songId = state.currentSong?.id,
@@ -172,7 +180,7 @@ private fun MainAppScaffold(
         place = lightPlace,
         isGrown = isNowPlayingOpen,
         isHomeInView = isHeaderUncovered && !isNowPlayingGone && !nowPlayingCovers,
-        page = lightPage
+        page = lightPage ?: searchLight
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
@@ -185,6 +193,15 @@ private fun MainAppScaffold(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
         vm.onAppForegrounded()
     }
+    // Looked up again each time the app comes back, because it is changed in the phone's settings.
+    var isBatteryLimited by remember { mutableStateOf(false) }
+    var wasAskedToRun by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        isBatteryLimited = !com.shyan.dreamin.ui.components.isRunningUnrestricted(context)
+        wasAskedToRun = com.shyan.dreamin.ui.components.wasAskedForBackgroundPlayback(context)
+    }
+    val needs = remember(state.updateVersion, isBatteryLimited) { needsOf(state.updateVersion, isBatteryLimited) }
+    LaunchedEffect(isYourDreaminOpen, needs) { if (isYourDreaminOpen) vm.saveSeenNeeds(needs) }
     val keyboard = LocalSoftwareKeyboardController.current
     val hazeState = remember { HazeState() }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
@@ -226,6 +243,18 @@ private fun MainAppScaffold(
     val onLibraryPlayPlaylist = remember(onOpenNowPlaying) {
         { id: Long -> vm.playSongsFromPlaylist(id); onOpenNowPlaying() }
     }
+    val searchActions = remember(vm, onOpenNowPlaying) {
+        SearchActions(
+            pickFilter = vm::setSearchFilter,
+            retryFilter = vm::retrySearchFilter,
+            playMovie = { album, movie, isShuffled ->
+                val songs = movie?.songs.orEmpty()
+                vm.play(if (songs.isEmpty()) SongSource.OfAlbum(album) else SongSource.Many(songs), isShuffled, onOpenNowPlaying)
+            },
+            playInMovie = { song, movie -> vm.playAlbum(movie, song); onOpenNowPlaying() },
+            openArtist = vm::openArtist
+        )
+    }
     val onResumeSession = remember(onOpenNowPlaying) {
         { vm.resumeLastSession(); onOpenNowPlaying() }
     }
@@ -242,6 +271,9 @@ private fun MainAppScaffold(
     BackHandler(enabled = (openLibraryList != null || openNight != null) && isLibraryOnTop) {
         if (openNight != null) openNight = null else openLibraryList = null
     }
+    BackHandler(enabled = isYourDreaminOpen && currentScreen == Screen.Home && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+        isYourDreaminOpen = false
+    }
     BackHandler(enabled = state.selectedAlbum != null && !isNowPlayingOpen && !isRecognizeMusicOpen) {
         vm.closeAlbum()
     }
@@ -250,6 +282,16 @@ private fun MainAppScaffold(
     }
 
     androidx.compose.animation.SharedTransitionLayout {
+    val openDownloads = {
+        if (state.openPlaylistId != null) vm.closePlaylist()
+        if (state.selectedAlbum != null) vm.closeAlbum()
+        if (state.selectedArtistProfile != null) vm.closeArtistProfile()
+        onScreenChange(Screen.Library)
+        isYourDreaminOpen = false
+        openNight = null
+        openLibraryList = LibraryList.Downloads
+    }
+
     CompositionLocalProvider(
         com.shyan.dreamin.ui.components.LocalSharedTransitionScope provides this,
         LocalCreatePlaylistWithSong provides vm::createPlaylistWithSong,
@@ -264,6 +306,9 @@ private fun MainAppScaffold(
                 if (!messagesOnTop) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
             },
             bottomBar = {
+                // Home's card already says that there is no internet, with the same way to the downloads.
+                val homeSaysIt = isHomeNotLoadedShown && currentScreen == Screen.Home && !isYourDreaminOpen &&
+                    state.openPlaylistId == null && state.selectedAlbum == null && state.selectedArtistProfile == null
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -271,21 +316,14 @@ private fun MainAppScaffold(
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to colors.background.copy(alpha = 0.3f), 0.9f to colors.background.copy(alpha = 0.9f)))
                 ) {
                     AnimatedVisibility(
-                        visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen,
+                        visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen && !homeSaysIt,
                         enter = expandVertically(DreaminMotion.standard(), expandFrom = androidx.compose.ui.Alignment.Bottom) +
                             fadeIn(tween(DreaminMotion.DurationMedium)),
                         exit = shrinkVertically(DreaminMotion.standard(), shrinkTowards = androidx.compose.ui.Alignment.Bottom) +
                             fadeOut(tween(DreaminMotion.DurationShort))
                     ) {
                         com.shyan.dreamin.ui.components.OfflineBar(
-                            onOpenDownloads = {
-                                if (state.openPlaylistId != null) vm.closePlaylist()
-                                vm.closeAlbum()
-                                vm.closeArtistProfile()
-                                onScreenChange(Screen.Library)
-                                openNight = null
-                                openLibraryList = LibraryList.Downloads
-                            }
+                            onOpenDownloads = openDownloads
                         )
                     }
                     // The last action stays while it fades out.
@@ -314,6 +352,7 @@ private fun MainAppScaffold(
                             }
                             openLibraryList = null
                             openNight = null
+                            isYourDreaminOpen = false
                             onScreenChange(screen)
                         },
                         playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) } ?: waitingSong,
@@ -342,6 +381,7 @@ private fun MainAppScaffold(
             val playlistCover = animateFloatAsState(if (isPlaylistOpen) 1f else 0f, tween(DreaminMotion.DurationShort), label = "playlist_cover")
             val isHome = currentScreen == Screen.Home
             val isLibrary = currentScreen == Screen.Library
+            val isHomeInFront = isHome && !isYourDreaminOpen
 
             var isLibraryPreWarmed by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
@@ -350,7 +390,7 @@ private fun MainAppScaffold(
             }
 
             val homeAlpha by animateFloatAsState(
-                targetValue = if (isHome) 1f else 0f,
+                targetValue = if (isHomeInFront) 1f else 0f,
                 animationSpec = tween(durationMillis = DreaminMotion.DurationShort),
                 label = "home_tab_alpha"
             )
@@ -381,12 +421,12 @@ private fun MainAppScaffold(
                 // The light behind the header, which stays where it is when Home and Library change places.
                 val headerLight = light?.takeIf { it.isAvailable }
                 if (headerLight != null) {
-                    HeaderLight(headerLight, lightPage?.dominant ?: Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
+                    HeaderLight(headerLight, (lightPage ?: searchLight)?.dominant ?: Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
                 } else {
                     CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HeaderMesh(
-                            dominantColor = Color(state.dominantColor),
-                            secondaryColor = Color(state.secondaryColor),
+                            dominantColor = searchLight?.dominant ?: Color(state.dominantColor),
+                            secondaryColor = searchLight?.secondary ?: Color(state.secondaryColor),
                             accentColor = Color(state.accentColor),
                             isPlaying = state.playbackState is PlaybackState.Playing,
                             header = litHeader,
@@ -404,7 +444,7 @@ private fun MainAppScaffold(
                                 alpha = tabAlpha(homeAlpha) * (1f - playlistCover.value)
                                 translationX = homeParallaxX * size.width
                             }
-                            .zIndex(if (isHome && !isPlaylistOpen) 1f else 0f)
+                            .zIndex(if (isHomeInFront && !isPlaylistOpen) 1f else 0f)
                     ) {
                         CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HomeScreen(
@@ -416,11 +456,18 @@ private fun MainAppScaffold(
                             currentSong              = state.currentSong,
                             light                    = headerLight,
                             litHeader                = litHeader,
-                            isShown                  = isHome && !isPlaylistOpen,
+                            isShown                  = isHomeInFront && !isPlaylistOpen,
                             isSearchActive           = state.isSearchActive,
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
                             albums                   = state.searchAlbumResults,
+                            search                   = SearchPageState(
+                                filter = state.searchFilter,
+                                top = state.searchTop,
+                                movies = state.searchMovies,
+                                artists = state.searchArtists
+                            ),
+                            searchActions            = searchActions,
                             isSearching              = state.isSearching,
                             isLoadingChart           = state.isLoadingChart,
                             isLoadingMoreSearch      = state.isLoadingMoreSearch,
@@ -443,6 +490,7 @@ private fun MainAppScaffold(
                             onRefresh                = vm::refreshData,
                             onLoadMoreSearch         = vm::loadMoreSearchResults,
                             onOpenPlaylist           = vm::openPlaylist,
+                            onPlayPlaylist           = onLibraryPlayPlaylist,
                             onEditName               = vm::saveUserName,
                             onClearRecentSearches    = vm::clearRecentSearches,
                             onResumeLastSession      = onResumeSession,
@@ -456,10 +504,49 @@ private fun MainAppScaffold(
                             onDismissDetectedYouTubeLink = vm::dismissDetectedYouTubeLink,
                             onCheckClipboard         = { vm.checkClipboard(context) },
                             onOpenRecognizeMusic     = { isRecognizeMusicOpen = true },
-                            updateVersion            = state.updateVersion
+                            homeLayout               = state.homeLayout,
+                            onHomeLayoutChange       = vm::setHomeLayout,
+                            homeLayoutOpen           = homeLayoutOpen,
+                            updateVersion            = state.updateVersion,
+                            hasNews                  = hasNews(needs, state.seenNeeds, wasAskedToRun),
+                            onOpenYourDreamin        = { isYourDreaminOpen = true },
+                            isOnline                 = isOnline,
+                            downloads                = state.downloadedSongs.size,
+                            onOpenDownloads          = openDownloads,
+                            onNotLoadedShown         = { isHomeNotLoadedShown = it }
                         )
                         }
                     }
+                }
+
+                // The page behind Home's cat. Home stays below it, where the person left it.
+                AnimatedVisibility(
+                    visible = isYourDreaminOpen && isHome,
+                    enter = slideInHorizontally(DreaminMotion.standard()) { it / 4 } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = slideOutHorizontally(DreaminMotion.standard()) { it / 4 } + fadeOut(tween(DreaminMotion.DurationShort)),
+                    modifier = Modifier.fillMaxSize().zIndex(if (isPlaylistOpen) 0f else 1f)
+                ) {
+                    val downloadSizes by vm.downloadSizes.collectAsStateWithLifecycle()
+                    YourDreaminScreen(
+                        state = YourDreaminState(
+                            name = state.userName.orEmpty(),
+                            needs = needs,
+                            isLightOn = state.lightBackgroundEnabled.takeIf { light?.isAvailable != false },
+                            homeLayout = state.homeLayout,
+                            downloads = state.downloadedSongs.size,
+                            downloadedBytes = state.downloadedSongs.sumOf { downloadSizes[it.id] ?: 0L },
+                            lastBackupAt = state.lastBackupAt
+                        ),
+                        accent = remember(state.dominantColor) { Color(state.dominantColor).readableOnDark() },
+                        litHeader = litHeader,
+                        isShown = isYourDreaminOpen && isHome,
+                        bottomPadding = padding.calculateBottomPadding(),
+                        onBack = { isYourDreaminOpen = false },
+                        onSaveName = vm::saveUserName,
+                        onToggleLight = vm::toggleLightBackground,
+                        onEditHome = { homeLayoutOpen.value = true },
+                        onOpenDownloads = openDownloads
+                    )
                 }
 
                 // 2. Library Screen (Pre-warmed on launch, stays warm in memory)
@@ -506,6 +593,7 @@ private fun MainAppScaffold(
                                 vm.setSearchQuery(query)
                             },
                             onAddSuggestedTrack      = vm::addSuggestedTrackToPlaylist,
+                            onFindMissingAgain       = vm::findMissingAgain,
                             onCheckClipboard         = { vm.checkClipboard(context) },
                             onDismissDetectedSpotifyLink = vm::dismissDetectedSpotifyLink,
                             onSyncSpotifyPlaylist    = vm::syncSpotifyPlaylist,

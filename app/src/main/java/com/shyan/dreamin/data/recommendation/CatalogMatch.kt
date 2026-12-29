@@ -94,12 +94,12 @@ object CatalogMatch {
         """(?i)[(\[\-]\s*(tamil|telugu|hindi|malayalam|kannada|punjabi|bengali|marathi|bhojpuri|english)\b"""
     )
     private val VERSION_WORDS = Regex(
-        """(?i)\b(remix|slowed|reverb|lofi|lo-fi|8d|sped up|karaoke|instrumental|cover|unplugged|reprise|live|mashup|acoustic)\b"""
+        """(?i)\b(remix|slowed|reverb|lofi|lo-fi|8d|sped up|karaoke|instrumental|cover|unplugged|reprise|live|mashup|acoustic|nightcore|hardstyle|bass boosted|tribute|originally performed|in the style of|made famous by)\b"""
     )
 
-    private fun languageTag(title: String): String? = LANGUAGE_TAG.find(title)?.groupValues?.get(1)?.lowercase()
+    internal fun languageTag(title: String): String? = LANGUAGE_TAG.find(title)?.groupValues?.get(1)?.lowercase()
 
-    private fun versionWords(title: String): Set<String> =
+    internal fun versionWords(title: String): Set<String> =
         VERSION_WORDS.findAll(title).map { it.value.lowercase().replace("-", "") }.toSet()
 
     /** How far apart two songs are in length, or null when either length is unknown. */

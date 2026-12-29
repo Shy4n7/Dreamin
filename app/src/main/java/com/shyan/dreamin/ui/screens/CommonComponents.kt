@@ -285,7 +285,7 @@ fun SongRow(
                     onLongClickLabel = "More options",
                     onLongClick = {
                         haptic.longPress()
-                        menu.openSong(song)
+                        menu.openSong(song, canSwipe = true)
                     }
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -363,7 +363,7 @@ fun SongRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                MoreOptionsButton(onClick = { menu.openSong(song) })
+                MoreOptionsButton(onClick = { menu.openSong(song, canSwipe = true) })
             }
         }
     }
@@ -379,6 +379,7 @@ fun CreatePlaylistDialog(
     onResetSpotifyImport: () -> Unit = {},
     onSearchOnline: ((String) -> Unit)? = null,
     onAddSuggestedTrack: ((Long, Song, String) -> Unit)? = null,
+    onFindMissingAgain: (SpotifyImportState.Success) -> Unit = {},
     onDownloadAllOffline: ((List<Song>) -> Unit)? = null,
     initialSpotifyUrl: String? = null
 ) {
@@ -731,12 +732,18 @@ fun CreatePlaylistDialog(
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text(
-                                            "${st.unmatchedTracks.size} songs not found",
-                                            color = colors.secondary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                st.secondLook ?: "${com.shyan.dreamin.data.queue.QueueSections.songCountLabel(st.unmatchedTracks.size)} not found",
+                                                color = colors.secondary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { onFindMissingAgain(st) }, enabled = !st.isLookingAgain) {
+                                                Text(if (st.isLookingAgain) "Looking" else "Try again", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
 
                                         LazyColumn(
                                             modifier = Modifier
@@ -1020,79 +1027,6 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
         containerColor = colors.surfaceHigh,
         titleContentColor = colors.onSurface
     )
-}
-
-@Composable
-fun DreaminInfoSheet(onDismiss: () -> Unit) {
-    val colors = LocalDreaminColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceHigh,
-        titleContentColor = colors.onSurface,
-        title = {
-            Text("Tips & tricks", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                InfoFeatureRow(Icons.Outlined.SwipeRight, "Swipe right on a song", "Adds it to the end of your queue")
-                InfoFeatureRow(Icons.Outlined.TouchApp, "Long-press a song", "Quickly add it to a playlist")
-                InfoFeatureRow(Icons.Outlined.Person, "Long-press the greeting", "Add a name, or change it")
-                InfoFeatureRow(Icons.Outlined.Favorite, "Double-tap artwork", "Instantly favourites the playing song")
-                InfoFeatureRow(Icons.Outlined.Timer, "Sleep timer", "In Now Playing — auto-pauses after set time")
-                InfoFeatureRow(Icons.Outlined.LockClock, "Auto-resume", "Starts exactly where you left off")
-                InfoFeatureRow(Icons.Outlined.KeyboardArrowDown, "Close now playing", "Tap the arrow at the top to go back")
-                HorizontalDivider(color = colors.outlineVariant)
-                BackupRow(onDone = onDismiss)
-            }
-        },
-        confirmButton = {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    "DREAMIN · made by Shyan",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.5f),
-                    letterSpacing = 0.5.sp
-                )
-                TextButton(onClick = onDismiss) {
-                    Text("Got it", color = colors.primary, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    )
-}
-
-/** Saves playlists and favourites to a file, or adds them back from one. */
-@Composable
-private fun BackupRow(onDone: () -> Unit) {
-    val colors = LocalDreaminColors.current
-    val backup = com.shyan.dreamin.ui.components.LocalBackupActions.current
-    Column {
-        InfoFeatureRow(Icons.Outlined.Save, "Backup", "Playlists and favourites in a file, for a new phone or a reinstall")
-        Row(modifier = Modifier.padding(start = 18.dp)) {
-            TextButton(onClick = { onDone(); backup.save() }) {
-                Text("Save to a file", color = colors.primary, fontWeight = FontWeight.SemiBold)
-            }
-            TextButton(onClick = { onDone(); backup.restore() }) {
-                Text("Restore", color = colors.primary, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-fun InfoFeatureRow(icon: ImageVector, title: String, description: String) {
-    val colors = LocalDreaminColors.current
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp).padding(top = 2.dp))
-        Column {
-            Text(title, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(description, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }
 
 /**

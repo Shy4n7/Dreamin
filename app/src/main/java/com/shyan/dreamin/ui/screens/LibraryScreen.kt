@@ -104,6 +104,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
+import com.shyan.dreamin.ui.components.CatCard
+import com.shyan.dreamin.ui.components.CatCardButton
 import com.shyan.dreamin.data.model.*
 import com.shyan.dreamin.ui.components.FluidMeshGradientBackground
 import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
@@ -170,6 +172,7 @@ fun LibraryScreen(
     onResetSpotifyImportState: () -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
     onAddSuggestedTrack: (Long, Song, String) -> Unit = { _, _, _ -> },
+    onFindMissingAgain: (SpotifyImportState.Success) -> Unit = {},
     onCheckClipboard: () -> Unit = {},
     onDismissDetectedSpotifyLink: () -> Unit = {},
     onSyncSpotifyPlaylist: (Long) -> Unit = {},
@@ -201,10 +204,8 @@ fun LibraryScreen(
     val fullPlaylists = remember(state.playlists) { state.playlists.filter { it.songCount > 0 } }
     val hasSongs = fullPlaylists.isNotEmpty() || state.recentlyPlayed.isNotEmpty() || state.downloadedSongs.isNotEmpty()
     val noFavourites: @Composable () -> Unit = {
-        if (!hasSongs) Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song to save it here")
-        else Hint(Icons.Outlined.FavoriteBorder, "No favourites yet", "Tap the heart on any song, or pick some now") {
-            HintButton(Icons.Filled.Favorite, "Pick songs", playColor, openPicker)
-        }
+        val pick = CatCardButton("Pick songs", Icons.Filled.Favorite, playColor, readableOn(playColor), openPicker)
+        CatCard(if (hasSongs) "Tap the heart on songs you like, or pick some." else "Tap the heart on songs you like.", pick.takeIf { hasSongs }, Modifier.padding(vertical = 6.dp))
     }
     val downloadCard: (@Composable () -> Unit)? = when {
         downloadPlan != null -> {
@@ -450,6 +451,7 @@ fun LibraryScreen(
             onResetSpotifyImport = onResetSpotifyImportState,
             onSearchOnline = onSearchOnline,
             onAddSuggestedTrack = onAddSuggestedTrack,
+            onFindMissingAgain = onFindMissingAgain,
             onDownloadAllOffline = onDownloadPlaylist,
             initialSpotifyUrl = state.detectedSpotifyClipboardUrl
         )
@@ -616,7 +618,13 @@ private fun PlaylistsPage(
 
 /** A page's name in the style of Home, with one line below it. */
 @Composable
-internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) =
+    PageHeader(title, onBack, actions) {
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = LocalDreaminColors.current.onSurfaceVariant)
+    }
+
+@Composable
+internal fun PageHeader(title: String, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}, line: @Composable () -> Unit) {
     val colors = LocalDreaminColors.current
     Column(Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = HEADER_HEIGHT)) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -637,7 +645,7 @@ internal fun PageHeader(title: String, line: String, onBack: (() -> Unit)? = nul
             )
             actions()
         }
-        Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        line()
     }
 }
 

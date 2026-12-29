@@ -199,6 +199,10 @@ data class PlayerUiState(
     val currentQueueIndex: Int = -1,
     val searchResults: List<Song> = emptyList(),
     val searchAlbumResults: List<AlbumItem> = emptyList(),
+    val searchTop: SearchTop = SearchTop(),
+    val searchFilter: SearchFilter = SearchFilter.All,
+    val searchMovies: SearchList<AlbumItem> = SearchList(),
+    val searchArtists: SearchList<ArtistItem> = SearchList(),
     val selectedAlbum: AlbumDetail? = null,
     val trendingCharts: List<Song> = emptyList(),
     val recommendations: List<Song> = emptyList(),
@@ -211,6 +215,16 @@ data class PlayerUiState(
     val recommendationSeedTitle: String? = null,
     val isLoadingChart: Boolean = true,
     val userName: String? = null,  // null = DataStore not yet loaded; "" = no name given
+    val homeLayout: HomeLayout = HomeLayout(),
+    /** The [Need.key]s that the person has seen on the page behind Home's cat. Null until they were read. */
+    val seenNeeds: Set<String>? = null,
+    val lastBackupAt: Long? = null,
+    /** True on a new install until someone brings their music or starts without it. */
+    val isFirstOpening: Boolean = false,
+    /** The playlist that comes in from the first opening. The import in Library has its own state. */
+    val bringing: SpotifyImportState = SpotifyImportState.Idle,
+    val bringProblem: String? = null,
+    val backupProblem: String? = null,
     val isShuffle: Boolean = false,
     val repeatMode: TrackRepeatMode = TrackRepeatMode.OFF,
     val recentlyPlayed: List<Song> = emptyList(),
@@ -351,7 +365,10 @@ sealed class SpotifyImportState {
         val coverUrl: String = "",
         val matchedSongs: List<Song> = emptyList(),
         val unmatchedTracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack> = emptyList(),
-        val spotifyPlaylistId: String? = null
+        val spotifyPlaylistId: String? = null,
+        val isLookingAgain: Boolean = false,
+        /** Said in place of the missing songs' names: how looking again went, or that the rest has to wait. */
+        val secondLook: String? = null
     ) : SpotifyImportState()
     data class Error(val message: String) : SpotifyImportState()
 }
@@ -361,5 +378,7 @@ data class SpotifySyncResult(
     val id: Long,
     val playlistId: Long,
     val added: Int,
-    val failed: Boolean
+    val failed: Boolean,
+    /** Songs on Spotify that weren't found. */
+    val missing: Int = 0
 )

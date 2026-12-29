@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.shyan.dreamin.data.model.HomeLayout
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.withoutSignsAsNames
 import androidx.datastore.preferences.preferencesDataStore
@@ -30,6 +32,9 @@ class UserPreferencesDataStore(private val context: Context) {
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val RECENT_SEARCHES_KEY = stringPreferencesKey("recent_searches")
         private const val MAX_RECENT_SEARCHES = 8
+        private val FIRST_OPENING_DONE_KEY = booleanPreferencesKey("first_opening_done")
+        private val LINK_TO_BRING_KEY = stringPreferencesKey("link_to_bring")
+        private val HOME_LAYOUT_KEY = stringPreferencesKey("home_layout")
         private val LIGHT_BACKGROUND_KEY = booleanPreferencesKey("light_background")
         private val LAST_SONG_ID_KEY = stringPreferencesKey("last_song_id")
         private val LAST_SONG_TITLE_KEY = stringPreferencesKey("last_song_title")
@@ -38,6 +43,9 @@ class UserPreferencesDataStore(private val context: Context) {
         private val LAST_POSITION_KEY = longPreferencesKey("last_position_ms")
         private val NEWEST_VERSION_KEY = stringPreferencesKey("newest_version")
         private val UPDATE_CHECKED_AT_KEY = longPreferencesKey("update_checked_at")
+        private val SEEN_NEEDS_KEY = stringSetPreferencesKey("seen_needs")
+        private val LAST_BACKUP_KEY = longPreferencesKey("last_backup_at")
+        private val SWIPE_TIP_SHOWN_KEY = booleanPreferencesKey("swipe_tip_shown")
         private val CACHED_CHART_KEY = stringPreferencesKey("cached_chart")
         // Shared by every instance (the ViewModel and the service each create one) so they agree on
         // what is on disk and never write the same file at once.
@@ -65,6 +73,26 @@ class UserPreferencesDataStore(private val context: Context) {
     /** Remembers the choice made in the Now Playing menu. */
     suspend fun saveLightBackground(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[LIGHT_BACKGROUND_KEY] = enabled }
+    }
+
+    suspend fun isFirstOpeningDone(): Boolean = context.dataStore.data.first()[FIRST_OPENING_DONE_KEY] ?: false
+
+    suspend fun saveFirstOpeningDone() {
+        context.dataStore.edit { prefs -> prefs[FIRST_OPENING_DONE_KEY] = true }
+    }
+
+    /** The link pasted on the first opening, until its playlist is there. */
+    suspend fun linkToBring(): String? = context.dataStore.data.first()[LINK_TO_BRING_KEY]
+
+    suspend fun saveLinkToBring(link: String?) {
+        context.dataStore.edit { prefs -> if (link == null) prefs.remove(LINK_TO_BRING_KEY) else prefs[LINK_TO_BRING_KEY] = link }
+    }
+
+    /** The order of Home's parts, and which are hidden. */
+    val homeLayout: Flow<HomeLayout> = context.dataStore.data.map { prefs -> HomeLayout.fromSaved(prefs[HOME_LAYOUT_KEY]) }
+
+    suspend fun saveHomeLayout(layout: HomeLayout) {
+        context.dataStore.edit { prefs -> prefs[HOME_LAYOUT_KEY] = layout.toSaved() }
     }
 
     val recentSearches: Flow<List<String>> = context.dataStore.data.map { prefs ->
@@ -104,6 +132,29 @@ class UserPreferencesDataStore(private val context: Context) {
             prefs[NEWEST_VERSION_KEY] = check.newestVersion
             prefs[UPDATE_CHECKED_AT_KEY] = check.checkedAt
         }
+    }
+
+    val seenNeeds: Flow<Set<String>> = context.dataStore.data.map { prefs -> prefs[SEEN_NEEDS_KEY] ?: emptySet() }
+
+    /** Only the needs that are there now are kept, so one that comes back counts as new. */
+    suspend fun saveSeenNeeds(keys: Set<String>) {
+        context.dataStore.edit { prefs -> prefs[SEEN_NEEDS_KEY] = keys }
+    }
+
+    val lastBackupAt: Flow<Long?> = context.dataStore.data.map { prefs -> prefs[LAST_BACKUP_KEY] }
+
+    suspend fun saveLastBackup(at: Long) {
+        context.dataStore.edit { prefs -> prefs[LAST_BACKUP_KEY] = at }
+    }
+
+    /** True the first time only. */
+    suspend fun isSwipeTipDue(): Boolean {
+        var isDue = false
+        context.dataStore.edit { prefs ->
+            isDue = prefs[SWIPE_TIP_SHOWN_KEY] != true
+            prefs[SWIPE_TIP_SHOWN_KEY] = true
+        }
+        return isDue
     }
 
     data class LastSession(val song: Song, val positionMs: Long)
