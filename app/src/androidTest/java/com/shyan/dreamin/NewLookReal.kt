@@ -21,7 +21,7 @@ import org.junit.Test
 class NewLookReal {
     private val ins = InstrumentationRegistry.getInstrumentation(); private val device = UiDevice.getInstance(ins); private val context get() = ins.targetContext
     private lateinit var vm: MusicPlayerViewModel
-    private fun log(s: String) = Log.i("GLASS", s)
+    private fun log(s: String) { Log.i("GLASS", s) }
     private fun shot(name: String, width: Int = 720) {
         Thread.sleep(900); val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
         Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), width, width * b.height / b.width, true).compress(Bitmap.CompressFormat.JPEG, 86, out)
@@ -63,7 +63,7 @@ class NewLookReal {
         for ((name, song) in listOf("red" to red, "yellow" to yellow)) { song ?: continue
             tap(By.desc("Home")); play(song, songs); closePopups(); up(1); shot("c1_${name}_home", 1080); down(); shot("c2_${name}_home_mid")
             tap(By.desc("Library")); Thread.sleep(1500); up(1); shot("c3_${name}_library"); down(2); if (tap(By.textContains("All 4"), 3000)) { shot("c4_${name}_favourites"); device.pressBack(); Thread.sleep(1200) }
-            val list = vm.uiState.value.playlists.first().id; main { vm.openPlaylist(list) }; Thread.sleep(2500); shot("c5_${name}_playlist"); main { vm.closePlaylist() }; Thread.sleep(1200)
+            val list = vm.uiState.value.playlists.first().id; main { vm.openPlaylist(list) }; Thread.sleep(2500); shot("c5_${name}_playlist"); if (name == "red") { tap(By.descStartsWith("Sort")); shot("c5b_sort"); device.pressBack(); Thread.sleep(800) }; main { vm.closePlaylist() }; Thread.sleep(1200)
             main { if (!vm.uiState.value.currentSongIsFavorite) vm.toggleFavorite() }; device.click((device.displayWidth * .45).toInt(), (device.displayHeight * .945).toInt()); Thread.sleep(3000); shot("c6_${name}_now_playing"); device.pressBack(); Thread.sleep(1500) }
         main { vm.openArtistProfile("Anirudh Ravichander") }; Thread.sleep(7000); shot("d1_artist"); main { vm.closeArtistProfile() }; Thread.sleep(1000)
         main { vm.openAlbumForSong(songs[0]) }; Thread.sleep(7000); shot("d2_album"); main { vm.closeAlbum() }; Thread.sleep(1000)
