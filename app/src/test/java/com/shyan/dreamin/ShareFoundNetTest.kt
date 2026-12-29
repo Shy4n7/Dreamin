@@ -29,18 +29,13 @@ class ShareFoundNetTest {
         } } } }
         println("NET == $name '${d.title}' language $language: ${d.tracks.size} of ${d.totalTracks} read, before ${before.size}, after ${after.size}, second source ${after.values.count { it.id.startsWith("yt_") }}, ${(System.currentTimeMillis() - t0) / 1000}s")
         d.tracks.forEachIndexed { i, t ->
-            val a = after[i]; val b = before[i]; val line = "${t.title} | ${t.artist} | ${t.durationMs / 1000}s"
-            if (a == null) println("NET MISS $line   maybe ${s(maybe[i])}   before ${s(b)}") else if (a.id != b?.id) println("NET NEW $line   -> ${s(a)}   before ${s(b)}")
-            else if (kotlin.math.abs(a.duration - t.durationMs) > 8000) println("NET LENGTH $line -> ${s(a)}")
-        }
-        after.values.filter { it.id.startsWith("yt_") }.take(3).forEach { y ->
-            val url = YtMusicFallbackResolver.fetchAudioStreamUrl(y.id.removePrefix("yt_")); val code = url?.let { u -> runCatching { (java.net.URL(u).openConnection() as java.net.HttpURLConnection).run { setRequestProperty("Range", "bytes=0-2047"); "$responseCode $contentType ${inputStream.readBytes().size}" } }.getOrElse { it.toString() } }
-            println("NET PLAY ${s(y)} length in stream ${url?.let { Regex("[?&/]dur[=/]([\\d.]+)").find(it)?.groupValues?.get(1) }} $code")
+            val a = after[i]; val b = before[i]; val off = if (a != null && t.durationMs > 0 && a.duration > 0) (a.duration - t.durationMs) / 1000 else 0
+            println("ROW $name $i | ${t.title} | ${t.artist} | ${t.durationMs / 1000} => ${a?.let { "${if (it.id.startsWith("yt_")) "YT" else "JS"} ${it.title} | ${it.artist} | ${it.album} | ${it.language} | ${it.duration / 1000} | off $off" } ?: ("MISSING maybe " + s(maybe[i]))} <= ${b?.let { if (it.id == a?.id) "same" else s(it) + " " + it.album } ?: "-"}")
         }
     }
     private fun ask(q: String) = runBlocking(Dispatchers.IO) { val r = YouTubeTrackResolver.searchYouTubeMusic(q); println("NET ASK $q: ${r.size}"); r.take(8).forEach { println("NET   ${s(it)}") } }
     @Test fun all() {
         org.robolectric.shadows.ShadowLog.stream = java.io.PrintStream(object : java.io.OutputStream() { val b = StringBuilder(); override fun write(c: Int) { if (c == 10) { if ("searchYouTubeMusic failed" in b || "searchOnDevice attempt" in b) println("NET LOG ${b.take(200)}"); b.clear() } else b.append(c.toChar()) } })
-        listOf("long" to "37i9dQZF1DX5Ejj0EkURtP", "rock" to "37i9dQZF1DWXRqgorJj26U", "tamil" to "37i9dQZF1DX1i3hvzHpcQV", "english" to "37i9dQZF1DXcBWIGoYBM5M").forEach { share(it.first, it.second) }
+        System.getenv("LISTS").split(",").forEach { val (n, id) = it.split("="); share(n, id) }
     }
 }
