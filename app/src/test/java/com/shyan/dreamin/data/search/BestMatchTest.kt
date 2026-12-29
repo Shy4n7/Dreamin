@@ -62,4 +62,15 @@ class BestMatchTest {
         assertNull(BestMatch.of("luxury", songs, emptyList(), spoken))
         assertEquals("song Luxury", titleOf(BestMatch.of("luxury", songs, emptyList(), spoken, mine = setOf("own"))))
     }
+
+    @Test
+    fun `a song out of a collection finds its film among the albums`() {
+        val fromMix = Song(id = "1", title = "Selfie Pulla (From \"Kaththi\")", album = "Celebrating Thalapathy Vijay", artist = "Vijay, Anirudh Ravichander", language = "tamil")
+        val albums = listOf(film("Kaththi (Telugu)", language = "telugu"), film("Kaththi Sandai"), film("Kaththi"))
+        assertEquals("Kaththi", BestMatch.filmOf(fromMix, albums, "mix")?.title)
+        assertNull(BestMatch.filmOf(fromMix, albums.take(2), "mix"))
+        assertNull(BestMatch.filmOf(fromMix.copy(title = "Selfie Pulla"), albums, "mix"))
+        assertEquals("own", BestMatch.filmOf(song("Selfie Pulla", "Kaththi"), emptyList(), "own")?.id)
+        assertNull(BestMatch.filmOf(song("Katchi Sera", "Katchi Sera"), albums, "single"))
+    }
 }

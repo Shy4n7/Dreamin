@@ -101,6 +101,7 @@ import com.shyan.dreamin.data.model.SearchSections
 import com.shyan.dreamin.data.model.SearchTop
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.model.sections
+import com.shyan.dreamin.data.model.withKnownYear
 import com.shyan.dreamin.data.search.SameSongs
 import com.shyan.dreamin.data.service.PaletteMemoryCache
 import com.shyan.dreamin.data.service.PaletteTriad
@@ -121,7 +122,7 @@ private val LIGHT_FOLD = 170.dp
 /** The light takes on a new cover's colours after this long without typing. */
 private const val LIGHT_PAUSE_MS = 350L
 /** How long it then moves before it stands still again under an open keyboard. */
-private const val LIGHT_CHANGE_MS = 1_000L
+private const val LIGHT_CHANGE_MS = 1_600L
 private val GLASS = Color(0xFF0A0A0F).copy(alpha = 0.5f)
 private val GLASS_EDGE = Color.White.copy(alpha = 0.12f)
 
@@ -284,7 +285,7 @@ internal fun SearchPage(
                 }
             }
             SearchFilter.Movies -> filterResults(shown.page.movies, "No movies found for", DreaminShapes.medium, actions.retryFilter) { movies ->
-                items(movies, key = { "movie_${it.id}" }, contentType = { "Movie" }) { MovieRow(it) { onAlbumClick(it) } }
+                items(movies, key = { "movie_${it.id}" }, contentType = { "Movie" }) { MovieRow(shown.page.top.withKnownYear(it)) { onAlbumClick(it) } }
             }
             SearchFilter.Artists -> filterResults(shown.page.artists, "No artist found for", CircleShape, actions.retryFilter) { artists ->
                 items(artists, key = { "artist_${it.id}" }, contentType = { "Artist" }) { ArtistRow(it) { actions.openArtist(it) } }
@@ -447,7 +448,7 @@ private fun LazyListScope.allResults(
         item(key = "albums_heading", contentType = "Heading") { Heading("Albums") }
         item(key = "albums", contentType = "Albums") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(sections.albums, key = { it.id }, contentType = { "Album" }) { album -> AlbumCard(album) { onAlbumClick(album) } }
+                items(sections.albums, key = { it.id }, contentType = { "Album" }) { album -> AlbumCard(top.withKnownYear(album)) { onAlbumClick(album) } }
             }
         }
     }

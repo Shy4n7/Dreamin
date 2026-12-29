@@ -17,6 +17,8 @@ object SameSongs {
     private val VERSION = Regex(
         """(?i)\b(versions?|ver|remix|mix|cover|unplugged|reprise|acoustic|lo-?fi|slowed|sad|happy|female|male|duet|solo|live|instrumental|karaoke|theme|bgm|part|pt|extended|edit|climax|\d+)\b"""
     )
+    private const val SHORTEST_NAME = 5
+    private val NOT_IN_A_WORD = Regex("""[^\p{L}\p{M}\p{N}]+""")
     private val NOT_IN_A_NAME = Regex("""[^\p{L}\p{M}\p{N}]""")
 
     /** What sets this version of a song apart, like "Version 2", or null for the plain song. */
@@ -59,14 +61,22 @@ object SameSongs {
     private fun isBetter(song: Song, other: Song, mine: Set<String>): Boolean {
         val isMine = song.id in mine
         if (isMine != (other.id in mine)) return isMine
-        val isOnMix = isOnMix(song)
-        if (isOnMix != isOnMix(other)) return !isOnMix
+        val isOnMix = isOnCollection(song)
+        if (isOnMix != isOnCollection(other)) return !isOnMix
         // Only a copy outside the film's own album says which film it is from.
         val saysFrom = FROM.containsMatchIn(song.title)
         if (saysFrom != FROM.containsMatchIn(other.title)) return !saysFrom
         return song.playCount > other.playCount
     }
 
-    private fun isOnMix(song: Song) =
-        FROM.containsMatchIn(song.album) || OfficialArtworkService.COMPILATION_REGEX.containsMatchIn(song.album)
+    /** Whether [song] was found on a collection or as a single, and not on the album that it was made for. */
+    fun isOnCollection(song: Song): Boolean =
+        FROM.containsMatchIn(song.album) || OfficialArtworkService.COMPILATION_REGEX.containsMatchIn(song.album) || isNamedAfterArtist(song)
+
+    /** "Anirudh Love Anthems" or "Celebrating Thalapathy Vijay", for a song by one of them. */
+    private fun isNamedAfterArtist(song: Song): Boolean {
+        val names = song.artist.lowercase().split(NOT_IN_A_WORD).filter { it.length >= SHORTEST_NAME }.toSet()
+        val words = song.album.lowercase().split(NOT_IN_A_WORD).filter { it.isNotEmpty() }
+        return words.size > 1 && words.any { it in names }
+    }
 }

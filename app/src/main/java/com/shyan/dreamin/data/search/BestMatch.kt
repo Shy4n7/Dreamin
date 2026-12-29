@@ -28,6 +28,7 @@ object BestMatch {
     private val ASIDE = Regex("(?i)background score|bgm|instrumental|karaoke|dialogue|remix|lofi|cover|unplugged")
     private val SEARCH_WORDS = Regex("(?i)\\s+(songs?|movie|film|album)$")
     private val ARTICLE = Regex("(?i)^the\\s+")
+    private val FILM_NAME = Regex("""(?i)\(\s*from\s+["'“”‘](.+?)["'“”’]\s*\)""")
     private val FROM = Regex("(?i)\\(\\s*from\\b")
     private val PLAIN = Regex("[^\\p{L}\\p{N}]")
 
@@ -89,6 +90,20 @@ object BestMatch {
             song == null || song === longer || song.playCount <= filmPlays || nameOf(song.album).isSameAs(asked) -> BestResult.Movie(film)
             else -> BestResult.Track(song)
         }
+    }
+
+    /**
+     * The film that [song] is from. [albums] are what else was found, and [albumId] is the album that the song
+     * was found on. Null for a single, and for a song from a collection whose film was not found.
+     */
+    fun filmOf(song: Song, albums: List<AlbumItem>, albumId: String?): AlbumItem? {
+        val named = FILM_NAME.find("${song.title} ${song.album}")?.groupValues?.get(1)?.let(::nameOf)
+        if (named != null) return albums.firstOrNull {
+            it.songCount >= SMALLEST_FILM && it.language == song.language && !ASIDE.containsMatchIn(it.title) && nameOf(it.title).isSameAs(named)
+        }
+        val isSingle = song.album.isBlank() || song.album.equals(song.title, ignoreCase = true) || song.album.contains("single", ignoreCase = true)
+        if (albumId == null || isSingle || SameSongs.isOnCollection(song)) return null
+        return AlbumItem(id = albumId, title = song.album, artworkUrl = song.artworkUrl, language = song.language)
     }
 
     private fun sameYears(a: AlbumItem, b: AlbumItem): Boolean {

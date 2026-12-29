@@ -89,12 +89,19 @@ fun SearchTop.sections(songs: List<Song>, albums: List<AlbumItem>): SearchSectio
     )
 }
 
+/** [album] with the year that the songs of the shown film gave, so that the page never says two years for one film. */
+fun SearchTop.withKnownYear(album: AlbumItem): AlbumItem {
+    val year = movie?.takeIf { it.id == album.id }?.year.orEmpty()
+    return if (year.isBlank() || year == album.year) album else album.copy(year = year)
+}
+
 private val AFTER_NAME = Regex("""\s*[(\[].*$""")
 
-/** Whether [song] is on the album [movie], or says that it is from that film. */
+/** Whether [song] is on the album [movie], on the same film's album in another language, or says that it is from there. */
 private fun isFrom(song: Song, movie: String): Boolean {
     val name = movie.replace(AFTER_NAME, "")
-    return song.album == movie || (name.isNotBlank() && (song.title + song.album).contains("(From \"$name\")", ignoreCase = true))
+    return song.album == movie || (name.isNotBlank() &&
+        (song.album.replace(AFTER_NAME, "").equals(name, ignoreCase = true) || (song.title + song.album).contains("(From \"$name\")", ignoreCase = true)))
 }
 
 private fun isSameName(song: Song, other: Song?): Boolean = other != null && song.displayTitle.equals(other.displayTitle, ignoreCase = true)
