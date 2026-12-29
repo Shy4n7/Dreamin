@@ -4,12 +4,15 @@ import com.shyan.dreamin.data.local.dao.ImportMatchDao
 import com.shyan.dreamin.data.local.entity.ImportMatchEntity
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.service.SpotifyImportedTrack
+import com.shyan.dreamin.data.service.TooManyQuestionsException
 import com.shyan.dreamin.data.service.YouTubeTrackResolver
 import com.shyan.dreamin.util.logIgnored
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** [song] can stand in for the Spotify track. [suggestion] is only close, so the person decides. */
@@ -22,8 +25,12 @@ data class TrackMatch(val song: Song? = null, val suggestion: Song? = null)
 class TrackMatcher(
     private val matches: ImportMatchDao,
     private val catalog: suspend (query: String, language: String) -> List<Song>,
-    private val secondSource: suspend (query: String) -> List<Song> = YouTubeTrackResolver::searchYouTubeMusic
+    private val secondSource: suspend (query: String) -> List<Song> = YouTubeTrackResolver::findSongs,
+    private val shortRestMs: Long = 12_000L
 ) {
+    /** Until then the second source is left alone, because it turned a question away. */
+    @Volatile private var restsUntil = 0L
+    private val secondSourceGate = Semaphore(SECOND_SOURCE_AT_ONCE)
 
     suspend fun match(
         track: SpotifyImportedTrack,
@@ -66,10 +73,28 @@ class TrackMatcher(
         ).distinctBy { it.lowercase() }
         for (query in queries) {
             // It now and then answers with an empty page and has the songs a moment later.
-            val found = secondSource(query).ifEmpty { delay(EMPTY_ANSWER_WAIT_MS); secondSource(query) }
+            val found = askSecondSource(query).ifEmpty { delay(EMPTY_ANSWER_WAIT_MS); askSecondSource(query) }
             RecordingMatch.pick(wanted, found, anyLanguage = true)?.let { return it }
         }
         return null
+    }
+
+    /**
+     * After many questions in a row it turns them away for a while. It then gets a short rest, and when
+     * that isn't enough the songs that are left count as not found, so the person can try them again later.
+     */
+    private suspend fun askSecondSource(query: String): List<Song> = secondSourceGate.withPermit {
+        repeat(QUESTIONS_BEFORE_GIVING_UP) {
+            val rest = restsUntil - System.currentTimeMillis()
+            if (rest > shortRestMs) return@withPermit emptyList()
+            if (rest > 0) delay(rest)
+            try {
+                return@withPermit secondSource(query)
+            } catch (e: TooManyQuestionsException) {
+                if (restsUntil - System.currentTimeMillis() <= 0) restsUntil = System.currentTimeMillis() + if (it == 0) shortRestMs else LONG_REST_MS
+            }
+        }
+        emptyList()
     }
 
     private suspend fun remembered(signature: String, wanted: WantedRecording): Song? = try {
@@ -126,6 +151,9 @@ class TrackMatcher(
         const val PICKED_BY_HAND = 2_000
         private const val CATALOG_SCORE = 1_900
         private const val SECOND_CHOICE_SCORE = 1_500
+        private const val SECOND_SOURCE_AT_ONCE = 3
+        private const val QUESTIONS_BEFORE_GIVING_UP = 2
+        private const val LONG_REST_MS = 120_000L
         private const val EMPTY_ANSWER_WAIT_MS = 300L
         private val DOUBLED = Regex("([a-z])\\1")
         private val NOT_LETTERS = Regex("[^a-z0-9]")

@@ -4,6 +4,7 @@ import com.shyan.dreamin.data.local.dao.ImportMatchDao
 import com.shyan.dreamin.data.local.entity.ImportMatchEntity
 import com.shyan.dreamin.data.model.Song
 import com.shyan.dreamin.data.service.SpotifyImportedTrack
+import com.shyan.dreamin.data.service.TooManyQuestionsException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,6 +55,33 @@ class TrackMatcherTest {
         asked.clear()
         assertEquals("yt_1", match(emptyList(), emptyList()).song?.id)
         assertTrue(asked.isEmpty())
+    }
+
+    @Test
+    fun `a source that is asked too much gets a rest and is then left alone`() = runBlocking {
+        var turnsAway = 1
+        val matcher = TrackMatcher(FakeMatches(saved), { _, _ -> emptyList() }, {
+            asked += it
+            if (turnsAway-- > 0) throw TooManyQuestionsException()
+            listOf(song("yt_1", "Espresso", "Sabrina Carpenter"))
+        }, shortRestMs = 20L)
+        assertEquals("yt_1", matcher.match(track, "english").song?.id)
+        assertEquals(2, asked.size)
+
+        turnsAway = 10
+        assertNull(matcher.match(track.copy(title = "Taste"), "english").song)
+        assertEquals(4, asked.size)
+        assertNull(matcher.match(track.copy(title = "Juno"), "english").song)
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `a match picked by hand stays, another version found by itself doesn't`() {
+        val fast = ImportMatchEntity("espresso|sabrina carpenter", "fast", "Espresso (Sped Up)", "Sabrina Carpenter", "", 150_000L, TrackMatcher.PICKED_BY_HAND)
+        saved[fast.spotifySignature] = fast
+        assertEquals("fast", match(emptyList(), emptyList()).song?.id)
+        saved[fast.spotifySignature] = fast.copy(confidenceScore = 1_900)
+        assertNull(match(emptyList(), emptyList()).song)
     }
 
     @Test

@@ -62,8 +62,10 @@ object RecordingMatch {
         if (NOT_THE_SINGER.containsMatchIn(song.album) && !NOT_THE_SINGER.containsMatchIn(wanted.title)) return false
         val wantedTake = takes(wanted.title)
         val take = takes(song.title)
-        // Only one of them says which take it is. The length then tells whether it's the one that is meant.
-        return if (wantedTake.isEmpty() || take.isEmpty()) wantedTake == take || isSameLength(wanted, song) else wantedTake == take
+        if (wantedTake == take) return true
+        val isOpposite = OPPOSITES.any { words -> (wantedTake intersect words).let { it.isNotEmpty() && (take intersect words).isNotEmpty() && it != (take intersect words) } }
+        // One says more than the other about which take it is. The length then tells whether it's the same one.
+        return !isOpposite && isSameLength(wanted, song)
     }
 
     private fun takes(title: String): Set<String> =
@@ -85,7 +87,9 @@ object RecordingMatch {
     private fun film(title: String): String = FROM_FILM.find(title)?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
     private fun isSameTitle(a: String, b: String, isSameLength: Boolean, similarity: Double): Boolean {
-        if (IntelliMatchEngine.decomposeTitle(a).first.filter { it.isDigit() } != IntelliMatchEngine.decomposeTitle(b).first.filter { it.isDigit() }) return false
+        val numberA = IntelliMatchEngine.decomposeTitle(a).first.filter { it.isDigit() }
+        val numberB = IntelliMatchEngine.decomposeTitle(b).first.filter { it.isDigit() }
+        if (numberA != numberB && (!isSameLength || (numberA.isNotEmpty() && numberB.isNotEmpty()))) return false
         val keysA = titleKeys(a)
         val keysB = titleKeys(b)
         if (keysA.isEmpty() || keysB.isEmpty()) return isSameLength
@@ -142,5 +146,6 @@ object RecordingMatch {
     private val FROM_FILM = Regex("""(?i)\bfrom\s*["“”']+([^"“”]+?)["“”']+|\bfilm\s*:\s*([^;)\]]+)""")
     private val FILM_ALBUM = Regex("""(?i)[(\[].*$|\s+-\s+.*$""")
     private val NOT_THE_SINGER = Regex("""(?i)\b(karaoke|instrumentals?|tribute|cover versions?)\b""")
-    private val TAKES = Regex("""(?i)[-–(\[][^-–(\[]*?\b(female|male|duet|solo|sad|happy|slow|fast|extended|western|version\s*\d+)\b""")
+    private val OPPOSITES = listOf(setOf("male", "female", "duet", "solo"), setOf("happy", "sad"), setOf("slow", "fast"))
+    private val TAKES = Regex("""(?i)[-–(\[][^-–(\[]*?\b(female|male|duet|solo|sad|happy|slow|fast|extended|western|version|mix|edit)\b""")
 }

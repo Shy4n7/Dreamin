@@ -9,9 +9,7 @@ def post(u,b,h):
     except Exception as e: return repr(e)[:80],{},time.time()-t
 UA={'User-Agent':'com.google.ios.youtube/1.04 (RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; en_US)','X-YouTube-Client-Name':'101','X-YouTube-Client-Version':'1.04'}
 C={'clientName':'VISIONOS','clientVersion':'1.04','clientId':'101','clientScreen':'WATCH','platform':'MOBILE','hl':'en','gl':'US'}
-s,j,_=post('https://www.youtube.com/youtubei/v1/visitor_id?key='+K,{'context':{'client':C}},UA); v=j.get('responseContext',{}).get('visitorData',''); print('visitor',s,bool(v))
-for i in ['ljAH6jNaApU','cULQhvuq1Zc','r7Rn4ryE_w8','9B14lTzsShc','dQw4w9WgXcQ']:
-    s,j,d=post('https://www.youtube.com/youtubei/v1/player?key='+K,{'context':{'client':{**C,'visitorData':v}},'videoId':i,'contentCheckOk':True,'racyCheckOk':True},UA); p=j.get('playabilityStatus',{}); print('player',i,s,p.get('status'),'|',p.get('reason'),'| audio',sum(1 for f in j.get('streamingData',{}).get('adaptiveFormats',[]) if f.get('mimeType','').startswith('audio/')),j.get('body','')[:150])
+v=''
 W={'X-YouTube-Client-Name':'67','X-YouTube-Client-Version':'1.20250101.01.00','Origin':'https://music.youtube.com','Referer':'https://music.youtube.com/'}
 def ask(n):
     s,j,d=post('https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key='+K,{'context':{'client':{'clientName':'WEB_REMIX','clientVersion':'1.20250101.01.00','hl':'en','gl':'IN'}},'query':f'love song {n}','params':'EgWKAQIIAWoKEAMQBBAJEAoQBQ=='},W)
@@ -37,7 +35,6 @@ def find(q,params):
         cols=[''.join(r.get('text','') for r in next(walk(c,'text'),{}).get('runs',[])) for c in it.get('flexColumns',[])]
         out.append((we.get('videoId'),ty,cols[:2]))
     return out
-for q in ['BbY WOW KAROL G','Stop The Wedding! Ashe','Housewife Tate McRae','Espresso Sabrina Carpenter','Blinding Lights The Weeknd','Birds of a Feather Billie Eilish','Shape of You Ed Sheeran','Sweater Weather The Neighbourhood','Counting Stars OneRepublic','Khat Navjot Ahuja','Dilhaara OutStation','Sirf Tum Darshan Raval','Smells Like Teen Spirit Nirvana','Mr. Brightside The Killers']:
+for q in ['Rasathi A.R. Rahman Shahul Hameed','Rasathi Shahul Hameed Thiruda Thiruda','Punnakaiyil Minsaram Ilaiyaraaja S. Janaki','Theanmearkku Paruva Unnikrishnan','Thenmerku Paruva Kaatru A.R. Rahman','Konjam Nilavu A.R. Rahman','Kannum Kannum A.R. Rahman Mano Thiruda Thiruda','Valaiyosai Lata Mangeshkar','Yamune Aatrile Ilaiyaraaja Mitali','Kummi Adi A.R. Rahman Sillunu Oru Kaadhal','Kannukku Mai Azhagu Unni Menon']:
     print('ASK',q)
-    for n,par in (('songs','EgWKAQIIAWoKEAMQBBAJEAoQBQ=='),('videos','EgWKAQIQAWoKEAMQBBAJEAoQBQ==')):
-        for i,ty,c in find(q,par)[:4]: print('  ',n,i,ty,c,play(i) if i else '')
+    for i,ty,c in find(q,'EgWKAQIIAWoKEAMQBBAJEAoQBQ==')[:6]: print('  ','songs',i,ty,c)

@@ -87,6 +87,15 @@ class RecordingMatchTest {
     }
 
     @Test
+    fun `a mix or someone's version is only itself, unless the length says it's the same`() {
+        assertNull(pick("Goa", "Yuvan Shankar Raja, Krishh", 280, tamil("a", "Goa (Club Mix)", "Yuvan Shankar Raja", 275)))
+        assertNull(pick("Ennai Vittu - Yuvanshankar Raja Version", "Yuvan Shankar Raja", 231, tamil("a", "Ennai Vittu", "Sid Sriram, Yuvan Shankar Raja", 238)))
+        assertEquals("a", pick("Kalyaana Maalai", "S. P. Balasubrahmanyam", 279, tamil("a", "Kalyaana Maalai (Version, 1)", "Ilaiyaraaja, S.P. Balasubrahmanyam", 279)))
+        assertEquals("a", pick("Thayya Thayya, Pt. 1", "Hariharan, Subha", 408, tamil("a", "Thayya Thayya - 1", "A.R. Rahman, Hariharan, Shubha", 410)))
+        assertNull(pick("Theme Music 1", "Yuvan Shankar Raja", 66, tamil("a", "Theme Music 2", "Yuvan Shankar Raja", 66)))
+    }
+
+    @Test
     fun `a karaoke album has no singer`() {
         assertNull(pick("Kannum Kannum", "A.R. Rahman, Mano", 248, tamil("k", "Kannum Kannum", "A.R. Rahman", 248, "Karaoke Instrumental Vol. - 2")))
     }
