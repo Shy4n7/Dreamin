@@ -19,6 +19,11 @@ import org.junit.Test
 /** Skips between a song with many lines and one with two, as a person would, with Lyrics open. */
 class LyricsSkipTest {
     private val ins = InstrumentationRegistry.getInstrumentation()
+    private fun shot(name: String) {
+        val b = ins.uiAutomation.takeScreenshot() ?: return; val out = java.io.ByteArrayOutputStream()
+        b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, part -> Log.i("SHOT", "$name %03d ".format(i) + part); Thread.sleep(12) }
+    }
     private fun log(s: String) = Log.i("GLASS", s)
 
     @Test
@@ -54,6 +59,7 @@ class LyricsSkipTest {
             android.view.Choreographer.getInstance().postFrameCallback(this)
         } }
         ins.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback(watch) }
+        shot("open")
         repeat(8) { n ->
             ins.runOnMainSync { vm.seekTo(20_000L + n * 1_000L) }; Thread.sleep(3000)
             ins.runOnMainSync { vm.playNext() }; Thread.sleep(3500)
@@ -78,7 +84,7 @@ class LyricsSkipTest {
         Thread.sleep(3000)
         @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
         fun put(n: Int) { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = LyricsState.Success(List(n) { LyricLine(1_000L + it * 1_000L, "Line number ${it + 1} of $n") })) }
-        repeat(5) { n ->
+        repeat(5) { n -> if (n == 1) shot("swapped")
             ins.runOnMainSync { put(60 + n) }; Thread.sleep(1500); ins.runOnMainSync { vm.seekTo(20_000L) }; Thread.sleep(3000)
             log("swap $n at ${vm.progressFlow.value.currentPositionMs}"); ins.runOnMainSync { put(2) }; Thread.sleep(2500)
         }
