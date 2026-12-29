@@ -1,11 +1,12 @@
 set -x
 D=/data/data/com.shyan.dreamin
 adb root; adb wait-for-device; adb logcat -c
-adb install -g v1.5.apk || exit 1
+adb install -g v1.5.apk || exit 1; adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 12; adb shell am force-stop com.shyan.dreamin
+adb install -r -g current.apk || exit 1
 adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20
 adb shell am force-stop com.shyan.dreamin
 adb shell "echo keep > $D/files/marker; ls -i $D/databases" | tee before.txt
-adb install -r Dreamin-playlists-1.apk || exit 1
+adb install -r Dreamin-playlists-2.apk || exit 1
 echo "## marker: $(adb shell cat $D/files/marker)"
 adb shell "ls -i $D/databases" > after.txt; diff before.txt after.txt && echo "## DATA KEPT"
 adb shell am start -W -n com.shyan.dreamin/.MainActivity; sleep 20

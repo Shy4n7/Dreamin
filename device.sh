@@ -23,6 +23,7 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   finder) t FinderReal#finder 900;;
   options) t FinderReal#options 1500;;
+  lyricskip) t FinderReal#lyricskip 500;;
   drag) t FinderReal#dragging 500;;
   bar) t FinderReal#bar 900; timeout 20 adb shell am force-stop com.shyan.dreamin; sleep 3; t FinderReal#again 400;;
   phone) t FinderReal#phone 1500;;

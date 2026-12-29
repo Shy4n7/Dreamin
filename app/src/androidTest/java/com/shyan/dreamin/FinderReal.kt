@@ -239,6 +239,17 @@ class FinderReal {
         }
         shot("v1_dragged", 540); activity.finish()
     }
+    /** Lyrics open, then through the songs and back again, where the lyrics are there at once and can be shorter. */
+    @org.junit.Test
+    fun lyricskip() {
+        start(); play(0); openNowPlaying(); ins.runOnMainSync { vm.toggleLyricsView() }
+        val lines = LinkedHashMap<String, Int>()
+        fun look() { val t = vm.uiState.value.currentSong?.title.orEmpty(); val l = lyricsNow(); lines[t] = Regex("LyricLine|timeMs|startMs").findAll(l.toString()).count() }
+        repeat(8) { Thread.sleep(6000); look(); if (it == 1) shot("w1_lyrics", 540); if (it < 7) ins.runOnMainSync { vm.playNext() } }
+        log("LYRICS $lines, open ${vm.uiState.value.isLyricsViewOpen}")
+        repeat(7) { ins.runOnMainSync { vm.playPrevious() }; Thread.sleep(2600) }; shot("w2_back", 540); repeat(7) { ins.runOnMainSync { vm.playNext() }; Thread.sleep(1500) }
+        log("STILL RUNNING ${now()}, lyrics open ${vm.uiState.value.isLyricsViewOpen}"); shot("w3_end", 540); activity.finish()
+    }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 
     private fun measure(label: String, act: () -> Unit) {
