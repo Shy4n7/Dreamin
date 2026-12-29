@@ -283,6 +283,14 @@ class FinderReal {
         tap("Library", 3000); findPart(" songs, until")?.let { tapAt(w * .4f, it.top - h * .035f, 3500) } ?: log("NOT FOUND a night"); thereAndBack("a night", "d2_night"); back(); Thread.sleep(800); repeat(1) { drag(.75f, .5f) }; tap("All 2", 3500); thereAndBack("all favourites", "d3_favourites"); back(); Thread.sleep(1000)
         tap("Home", 2500); openNowPlaying(); shot("e1_song", 540); ins.runOnMainSync { vm.toggleLyricsView() }; Thread.sleep(9000); shot("e2_lyrics", 720); back(); back(); Thread.sleep(1500); shot("e3_home", 540); log("end ${where()}"); activity.finish()
     }
+    /** The Sleep page: opened from the song, the timer running to its end, and the way back. */
+    @org.junit.Test
+    fun sleeppage() {
+        start(); play(2); openNowPlaying(); shot("z0_song", 540); tap("Sleep timer", 2500); if (find("Got it") != null) tap("Got it", 1200); shot("z1_no_timer", 720)
+        ins.runOnMainSync { vm.setSleepTimer(1) }; val t = SystemClock.uptimeMillis(); for (i in 1..3) { Thread.sleep(11_000); shot("z2_$i", 540) }
+        until(60) { vm.uiState.value.playbackState !is com.shyan.dreamin.data.model.PlaybackState.Playing }; log("SLEEP ended after ${SystemClock.uptimeMillis() - t} ms: ${vm.uiState.value.playbackState::class.simpleName}, done ${vm.uiState.value.sleepTimerDoneMs}"); Thread.sleep(4000); shot("z3_done", 720)
+        back(); back(); Thread.sleep(1500); shot("z4_after", 540); log("SLEEP page left, app running ${ins.uiAutomation.rootInActiveWindow?.packageName}"); activity.finish()
+    }
     private fun lightRuns(where: String) { val a = LightCount.drawn.get(0); Thread.sleep(3000); log("LIGHT on the $where: ${(LightCount.drawn.get(0) - a) / 3f} pictures/s") }
 
     private fun measure(label: String, act: () -> Unit) {

@@ -25,6 +25,7 @@ case $W in
   lyrics|ownlines|jump|sleep|rewind|cost) t NewScreens#$W 1500;;
   finder) t FinderReal#finder 900;;
   options) t FinderReal#options 1500;;
+  sleeppage) t FinderReal#sleeppage 400;;
   over) t FinderReal#over 900;;
   sleep) T CatCardReal#e_sleep;;
   together) t FinderReal#together 900;;
