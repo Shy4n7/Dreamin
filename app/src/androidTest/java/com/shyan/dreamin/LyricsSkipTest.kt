@@ -62,4 +62,26 @@ class LyricsSkipTest {
         }
         log("ALIVE after 8 skips"); activity.finish()
     }
+
+    /** The next song's lyrics come in while a line is being sung, with nothing in between. */
+    @Test
+    fun swap() {
+        val activity = ins.startActivitySync(Intent(ins.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val vm = ViewModelProvider(activity)[MusicPlayerViewModel::class.java]
+        ins.runOnMainSync { vm.saveUserName("Shyan") }
+        var songs = emptyList<Song>()
+        for (i in 0 until 150) { songs = vm.uiState.value.trendingCharts; if (songs.size > 8) break; Thread.sleep(1000)
+            if (i % 30 == 29) MusicPlayerViewModel::class.java.declaredMethods.first { it.name == "loadChart" }.apply { isAccessible = true }.invoke(vm, true) }
+        ins.runOnMainSync { vm.playSongFromList(songs[0], songs.take(2)) }; Thread.sleep(9000)
+        val d = SystemClock.uptimeMillis(); val v = activity.window.decorView
+        for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { ins.uiAutomation.injectInputEvent(MotionEvent.obtain(d, SystemClock.uptimeMillis(), a, v.width * .45f, v.height * .945f, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }, false); Thread.sleep(60) }
+        Thread.sleep(3000)
+        @Suppress("UNCHECKED_CAST") val ui = MusicPlayerViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<com.shyan.dreamin.data.model.PlayerUiState>
+        fun put(n: Int) { ui.value = ui.value.copy(isLyricsViewOpen = true, lyricsState = LyricsState.Success(List(n) { LyricLine(1_000L + it * 1_000L, "Line number ${it + 1} of $n") })) }
+        repeat(5) { n ->
+            ins.runOnMainSync { put(60 + n) }; Thread.sleep(1500); ins.runOnMainSync { vm.seekTo(20_000L) }; Thread.sleep(3000)
+            log("swap $n at ${vm.progressFlow.value.currentPositionMs}"); ins.runOnMainSync { put(2) }; Thread.sleep(2500)
+        }
+        log("SWAPS DONE"); activity.finish()
+    }
 }
