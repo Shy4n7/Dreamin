@@ -150,6 +150,7 @@ fun LibraryScreen(
     onResetSpotifyImportState: () -> Unit = {},
     onSearchOnline: (String) -> Unit = {},
     onAddSuggestedTrack: (Long, Song, String) -> Unit = { _, _, _ -> },
+    onFindMissingAgain: (SpotifyImportState.Success) -> Unit = {},
     onCheckClipboard: () -> Unit = {},
     onDismissDetectedSpotifyLink: () -> Unit = {},
     onSyncSpotifyPlaylist: (Long) -> Unit = {},
@@ -333,6 +334,7 @@ fun LibraryScreen(
             onResetSpotifyImport = onResetSpotifyImportState,
             onSearchOnline = onSearchOnline,
             onAddSuggestedTrack = onAddSuggestedTrack,
+            onFindMissingAgain = onFindMissingAgain,
             onDownloadAllOffline = onDownloadPlaylist,
             initialSpotifyUrl = state.detectedSpotifyClipboardUrl
         )

@@ -358,7 +358,10 @@ sealed class SpotifyImportState {
         val coverUrl: String = "",
         val matchedSongs: List<Song> = emptyList(),
         val unmatchedTracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack> = emptyList(),
-        val spotifyPlaylistId: String? = null
+        val spotifyPlaylistId: String? = null,
+        val isLookingAgain: Boolean = false,
+        /** How the last second look went, while there are still songs missing. */
+        val secondLook: String? = null
     ) : SpotifyImportState()
     data class Error(val message: String) : SpotifyImportState()
 }
@@ -368,5 +371,7 @@ data class SpotifySyncResult(
     val id: Long,
     val playlistId: Long,
     val added: Int,
-    val failed: Boolean
+    val failed: Boolean,
+    /** Songs on Spotify that weren't found. */
+    val missing: Int = 0
 )

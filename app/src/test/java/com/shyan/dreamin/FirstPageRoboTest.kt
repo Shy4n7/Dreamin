@@ -42,4 +42,13 @@ class FirstPageRoboTest : RoboPictures() {
     @Test @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp-320dpi") fun small() { page(1.3f); shot("h1_small"); rule.onNodeWithText("Start without one").assertIsDisplayed(); state = at(118, 316, 4); frames(60); shot("h2_small_coming"); rule.onNodeWithText("Go to Home while it works").assertIsDisplayed() }
     @Test fun large() { page(1.8f); shot("h3_large"); rule.onNodeWithText("Start without one").assertIsDisplayed() }
     @Test @org.robolectric.annotation.Config(qualifiers = "w800dp-h400dp-land-320dpi") fun sideways() { page(); shot("h4_sideways"); rule.onNodeWithText("Start without one").assertIsDisplayed() }
+    @Test fun missing() {
+        checkNotNull(context); rule.mainClock.autoAdvance = false; val asked = mutableListOf<Int>()
+        fun missing(n: Int) = done(50, 50 - n).copy(unmatchedTracks = List(n) { com.shyan.dreamin.data.service.SpotifyImportedTrack(titles[it].first, titles[it].second) })
+        state = missing(9)
+        rule.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF07070A))) { FirstOpeningPage(state, null, null, {}, {}, { log += "start" }, { asked += it.unmatchedTracks.size }) } }
+        frames(80); shot("k1_missing"); rule.onNodeWithText("Not found: Enna Solla, Oh Oh and 7 more").assertExists(); rule.onNodeWithText("Try them again").performClick(); assertEquals(listOf(9), asked)
+        state = missing(9).copy(isLookingAgain = true); frames(30); shot("k2_looking"); rule.onNodeWithText("Try them again").assertIsNotEnabled()
+        state = missing(2).copy(secondLook = "Still not found. Sync the playlist later to try again."); frames(30); shot("k3_still"); rule.onNodeWithText("Go to Home").performClick(); assertEquals("start", log.single())
+    }
 }

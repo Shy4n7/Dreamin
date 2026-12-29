@@ -376,6 +376,7 @@ fun CreatePlaylistDialog(
     onResetSpotifyImport: () -> Unit = {},
     onSearchOnline: ((String) -> Unit)? = null,
     onAddSuggestedTrack: ((Long, Song, String) -> Unit)? = null,
+    onFindMissingAgain: (SpotifyImportState.Success) -> Unit = {},
     onDownloadAllOffline: ((List<Song>) -> Unit)? = null,
     initialSpotifyUrl: String? = null
 ) {
@@ -728,12 +729,18 @@ fun CreatePlaylistDialog(
                                             .padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Text(
-                                            "${st.unmatchedTracks.size} songs not found",
-                                            color = colors.secondary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                st.secondLook ?: "${com.shyan.dreamin.data.queue.QueueSections.songCountLabel(st.unmatchedTracks.size)} not found",
+                                                color = colors.secondary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { onFindMissingAgain(st) }, enabled = !st.isLookingAgain) {
+                                                Text(if (st.isLookingAgain) "Looking" else "Try again", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
 
                                         LazyColumn(
                                             modifier = Modifier

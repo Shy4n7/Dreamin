@@ -216,6 +216,7 @@ fun PlaylistDetailScreen(
                 !ok -> "Couldn't sync with Spotify. Try again."
                 added == 1 -> "Added 1 song from Spotify"
                 added > 1 -> "Added $added songs from Spotify"
+                (syncResult?.missing ?: 0) > 0 -> "Nothing new. ${syncResult?.missing} still not found."
                 else -> "Already up to date with Spotify"
             }
             scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
