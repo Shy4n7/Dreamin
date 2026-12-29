@@ -1818,9 +1818,9 @@ fun RenamePlaylistDialog(currentName: String, onDismiss: () -> Unit, onRename: (
                 onValueChange = { name = it },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -1830,7 +1830,7 @@ fun RenamePlaylistDialog(currentName: String, onDismiss: () -> Unit, onRename: (
         },
         confirmButton = {
             TextButton(onClick = { if (name.isNotBlank()) onRename(name) }, enabled = name.isNotBlank()) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = colors.onSurface)
             }
         },
         dismissButton = {

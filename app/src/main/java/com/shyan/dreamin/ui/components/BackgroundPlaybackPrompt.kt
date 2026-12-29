@@ -125,7 +125,7 @@ fun BackgroundPlaybackPrompt(isPlaying: Boolean) {
             TextButton(onClick = {
                 markAsked()
                 openBackgroundPlaybackSettings(context)
-            }) { Text("Allow", color = colors.primary) }
+            }) { Text("Allow", color = colors.onSurface, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = markAsked) { Text("Not now", color = colors.onSurfaceVariant) }
