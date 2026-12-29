@@ -125,7 +125,7 @@ fun YourDreaminScreen(
 ) {
     val context = LocalContext.current
     val scroll = rememberScrollState()
-    LitHeaderPage(litHeader, isShown, isScrolling = { scroll.isScrollInProgress }) { (scroll.value / HEADER_FOLD_PX).coerceIn(0f, 1f) }
+    LitHeaderPage(litHeader, isShown) { (scroll.value / HEADER_FOLD_PX).coerceIn(0f, 1f) }
 
     LaunchedEffect(Unit) {
         AudioFxManager.init(context.applicationContext)
