@@ -57,7 +57,7 @@ class YourDreaminTest {
     }
 
     @Test fun `the sections of Home`() {
-        assertEquals("All 6 sections", sectionsShown(HomeLayout()))
+        assertEquals("All 5 sections", sectionsShown(HomeLayout()))
         assertEquals("4 of 5 sections", sectionsShown(HomeLayout().hide(HomeSection.Trending)))
     }
 
