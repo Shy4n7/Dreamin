@@ -63,6 +63,14 @@ class SearchPageTest {
     }
 
     @Test
+    fun `tells two languages of one film apart`() {
+        val telugu = film.copy(id = "b", language = "telugu")
+        assertEquals("Tamil", listOf(film, telugu).languageToShow(film))
+        assertEquals("Telugu", listOf(film, telugu).languageToShow(telugu))
+        assertEquals("", listOf(film, telugu.copy(title = "Whistle")).languageToShow(film))
+    }
+
+    @Test
     fun `says what the card is`() {
         assertEquals("Movie, A.R. Rahman", movieLine(film, ""))
         assertEquals("Movie, Anirudh Ravichander, 2023", movieLine(film.copy(artist = "Various Artists, Anirudh Ravichander"), "2023"))

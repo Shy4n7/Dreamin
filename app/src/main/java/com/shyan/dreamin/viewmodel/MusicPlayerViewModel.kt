@@ -35,8 +35,10 @@ import com.shyan.dreamin.service.MusicService
 import androidx.media3.common.C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import com.shyan.dreamin.data.recommendation.*
@@ -159,6 +161,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     )
     private val searchCache = android.util.LruCache<String, SearchCacheEntry>(30)
     private val lyricLines = com.shyan.dreamin.data.search.LyricLineSearch(catalog)
+    private val latinNames = com.shyan.dreamin.data.search.LatinNames(lyricLines::titlesFor)
     private val artists = com.shyan.dreamin.data.repository.ArtistCatalog(catalog)
     private val heardLanguages = com.shyan.dreamin.data.local.HeardLanguages(getApplication<Application>())
     private val movieLists = android.util.LruCache<String, List<AlbumItem>>(20)
@@ -2387,8 +2390,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             searchJob = viewModelScope.launch {
                 delay(SEARCH_PAUSE_MS)
                 try {
+                    // The catalog's own name for something typed in Tamil script. Other searches don't wait for it.
+                    val nameDeferred = async { latinNames.of(trimmed) }
                     val songsDeferred = async(Dispatchers.IO) {
-                        var songs = catalog.searchOnDevice(trimmed, page = 1)
+                        var songs = searchBothNames(trimmed, nameDeferred) { catalog.searchOnDevice(it, page = 1) }.distinctBy { it.id }
                         if (songs.isEmpty() && didYouMean != null) {
                             val altSongs = catalog.searchOnDevice(didYouMean, page = 1)
                             if (altSongs.isNotEmpty()) {
@@ -2409,13 +2414,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         songs
                     }
                     val albumsDeferred = async(Dispatchers.IO) {
-                        catalog.searchAlbumsOnDevice(trimmed, limit = 8)
+                        searchBothNames(trimmed, nameDeferred) { catalog.searchAlbumsOnDevice(it, limit = 8) }.distinctBy { it.id }
                     }
 
                     val rawSongs = songsDeferred.await()
                     val albums = albumsDeferred.await()
 
-                    val found = withContext(Dispatchers.Default) { sortSearch(trimmed, rawSongs, albums, didYouMean) }
+                    val found = withContext(Dispatchers.Default) { sortSearch(trimmed, nameDeferred.await(), rawSongs, albums, didYouMean) }
                     if (trimmed.length >= 2) userPrefs.addRecentSearch(trimmed)
                     if (found.songs.isNotEmpty() || albums.isNotEmpty()) searchCache.put(cacheKey, found)
                     _uiState.update {
@@ -2455,9 +2460,19 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    /** Puts the best result on top and takes out the songs that are there twice. */
-    private fun sortSearch(query: String, answer: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
-        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(query, answer)
+    /** What [search] finds for [query], after what it finds for the [name] in English letters if that is another one. */
+    private suspend fun <T> searchBothNames(query: String, name: Deferred<String>, search: suspend (String) -> List<T>): List<T> = coroutineScope {
+        val typed = async { search(query) }
+        val latin = name.await()
+        if (latin == query) typed.await() else search(latin) + typed.await()
+    }
+
+    /**
+     * Puts the best result on top and takes out the songs that are there twice. [name] is the [query] in
+     * English letters.
+     */
+    private fun sortSearch(query: String, name: String, answer: List<Song>, albums: List<AlbumItem>, didYouMean: String?): SearchCacheEntry {
+        val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(name, answer)
         val state = _uiState.value
         val saved = state.favorites + state.downloadedSongs
         val mine = (saved + state.recentlyPlayed + state.topSongs).mapTo(HashSet()) { it.id }
@@ -2466,7 +2481,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             saved = saved.map { it.language },
             charts = state.trendingCharts.map { it.language }
         )
-        val found = com.shyan.dreamin.data.search.BestMatch.of(query, ranked, albums, languages, mine)
+        val found = com.shyan.dreamin.data.search.BestMatch.of(name, ranked, albums, languages, mine)
         val track = (found as? BestResult.Track)?.let { com.shyan.dreamin.data.search.SameSongs.bestCopyOf(it.song, ranked, mine) }
         val film = track?.let { com.shyan.dreamin.data.search.BestMatch.filmOf(it, albums, catalog.albumIdOf(it.id)) }
         // Out of a collection, the song gets the cover and the name of its film back.
@@ -2567,7 +2582,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     /** Films and other albums. The catalog lists every single as an album too, and those are left out. */
     private suspend fun findMovies(query: String): List<AlbumItem> {
-        val albums = catalog.searchAlbumsOnDevice(query, limit = MOVIES_LISTED).distinctBy { it.id }
+        val albums = catalog.searchAlbumsOnDevice(latinNames.of(query), limit = MOVIES_LISTED).distinctBy { it.id }
         if (albums.isEmpty() && getApplication<Application>().isOffline()) throw java.io.IOException("No connection")
         return albums.filter { it.songCount >= SMALLEST_MOVIE }.ifEmpty { albums }
     }
@@ -2610,9 +2625,10 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update { it.copy(isLoadingMoreSearch = true) }
         viewModelScope.launch {
             try {
-                val songs = catalog.searchOnDevice(state.searchQuery, page = nextPage)
+                val name = latinNames.of(state.searchQuery.trim())
+                val songs = catalog.searchOnDevice(name, page = nextPage)
                 val all = withContext(Dispatchers.Default) {
-                    val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(state.searchQuery, songs)
+                    val ranked = com.shyan.dreamin.data.recommendation.IntelliMatchEngine.fuzzyRankSearchResults(name, songs)
                     com.shyan.dreamin.data.search.SameSongs.append(state.searchResults, ranked)
                 }
                 _uiState.update {

@@ -73,4 +73,27 @@ class BestMatchTest {
         assertEquals("own", BestMatch.filmOf(song("Selfie Pulla", "Kaththi"), emptyList(), "own")?.id)
         assertNull(BestMatch.filmOf(song("Katchi Sera", "Katchi Sera"), albums, "single"))
     }
+
+    @Test
+    fun `someone who hears Tamil gets the Tamil film before a song from elsewhere`() {
+        val song = song("Raja Rani", album = "Borbaad", plays = 5_000_000, language = "bengali")
+        val albums = listOf(film("Raja Rani", language = "telugu"), film("Raja Rani"))
+        assertEquals("movie Raja Rani", titleOf(BestMatch.of("raja rani", listOf(song), albums, spoken)))
+        assertEquals("song Raja Rani", titleOf(BestMatch.of("raja rani", listOf(song.copy(playCount = 90_000_000)), albums, spoken)))
+        // A Tamil song that few people play still keeps a film in another language off the top.
+        val roja = song("Chinna Chinna Asai", album = "Roja", plays = 200_000)
+        assertNull(BestMatch.of("chinna chinna aasai", listOf(roja), listOf(film("Chinna Chinna Aasai", language = "malayalam")), spoken))
+    }
+
+    @Test
+    fun `an English song is not taken for a film with its name`() {
+        val lovely = song("lovely (with Khalid)", album = "lovely", plays = 60_000_000, language = "english")
+        assertEquals("song lovely (with Khalid)", titleOf(BestMatch.of("lovely", listOf(lovely), listOf(film("Lovely")), spoken)))
+    }
+
+    @Test
+    fun `a film's very name beats a song that only sounds close`() {
+        val close = song("Kaaka Kadha", plays = 3_000_000)
+        assertEquals("movie Kaakha Kaakha", titleOf(BestMatch.of("kaakka kaakka", listOf(close), listOf(film("Kaakha Kaakha")), spoken)))
+    }
 }

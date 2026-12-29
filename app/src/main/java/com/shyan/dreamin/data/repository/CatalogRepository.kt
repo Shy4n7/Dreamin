@@ -263,7 +263,7 @@ class CatalogRepository(private val api: MusicApi = NetworkService.api) {
                 val rawImage = it.optString("image")
                 val cleanImage = cleanArtworkUrl(rawImage)
 
-                val dedupeKey = "${rawTitle.lowercase()}_$year"
+                val dedupeKey = "${rawTitle.lowercase()}_${year}_$language"
                 if (seenKeys.add(dedupeKey)) {
                     albums.add(
                         AlbumItem(
