@@ -71,12 +71,6 @@ class HuntRoboTest : RoboPictures() {
     @Test fun r3() { recognition(MusicRecognitionService.RecognitionState.NotFound); recognize(); shot("recognize_none") }
 
     private fun create(state: SpotifyImportState = SpotifyImportState.Idle, url: String? = null) = show { CreatePlaylistDialog({}, { _, _ -> }, state, {}, onSearchOnline = {}, onAddSuggestedTrack = { _, _, _ -> }, onDownloadAllOffline = {}, initialSpotifyUrl = url) }
-    @Test fun d1() { create(); top("dialog_new_playlist") }
-    @Test fun d2() { create(url = ""); top("dialog_spotify") }
-    @Test fun d3() { create(SpotifyImportState.MatchingTracks("Blue Pill", covers[9], 41, 317, 40, "Enna Solla", "Anirudh Ravichander"), "https://open.spotify.com/playlist/x"); top("dialog_import") }
-    @Test fun d4() { create(SpotifyImportState.Success(1, "Blue Pill", 314, 317, covers[9]), "https://open.spotify.com/playlist/x"); top("dialog_done") }
-    @Test fun d5() { show { SaveQueueDialog({}, {}) }; top("dialog_save_queue") }
-    @Test fun d6() { show { EditNameDialog("Shyan", {}, {}) }; top("dialog_name") }
     @Test fun s1() { show { PlaylistPickerSheet("Thozhi", "s6", listOf(blue, Playlist(2, "Gym mix", 0, covers[3], 40)), {}, {}, {}) }; top("sheet_pick_playlist") }
     @Test fun s2() { show { SoundSettingsSheet(onDismiss = {}) }; top("sheet_sound") }
     @Test fun s3() { show { AudioStreamDetailsSheet(PlayerUiState(currentSongStreamSource = "youtube", currentAudioFormat = AudioFormatInfo("Opus", 142, 48000, 2, false, "YouTube Music")), song(1), {}) }; top("sheet_stream") }
@@ -92,7 +86,7 @@ class HuntRoboTest : RoboPictures() {
     @Test fun p2() { playlist(12); rule.onNodeWithContentDescription("Edit playlist").performClick(); frames(60); rule.onAllNodesWithText("Magale").onFirst().performClick(); frames(40); shot("playlist_edit") }
     @Test fun p3() { playlist(0); shot("playlist_empty") }
 
-    @Test fun m1() { val host = SnackbarHostState(); show { LaunchedEffect(Unit) { host.showSnackbar("Removed Magale", "Undo") }; Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 60.dp)) { DreaminSnackbarHost(host); OfflineBar({}); SpotifySyncAlertBanner(SpotifySyncAlert(1, "Blue Pill", 5), {}, {}, {}, isSyncing = true) } }; shot("messages") }
+    @Test fun m1() { val host = SnackbarHostState(); show { LaunchedEffect(Unit) { host.showSnackbar("Removed Magale", "Undo") }; Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 60.dp)) { DreaminSnackbarHost(host); OfflineBar({}); SpotifySyncCard(SpotifySyncAlert(1, "Blue Pill", 5), blue, emptyList(), true, {}, {}, {}) } }; shot("messages") }
     @Test fun m2() { show { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { SongRow(song(1), true, {}, {}, 1); SongRow(song(2), false, {}, {}, 2); SongRow(song(3), false, {}, {}, 4); SongRow(song(4), false, {}, {}); ShimmerSongRow() } }
         rule.onAllNodesWithText("Selfie Pulla").onFirst().performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(30f, 0f)) } }; frames(20); shot("rows") }
     @Test fun m3() { rule.runOnUiThread {}; show { BackgroundPlaybackPrompt(true) }; frames(140); top("dialog_background") }
