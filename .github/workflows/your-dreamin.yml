@@ -1,0 +1,47 @@
+name: Dreamin your dreamin check (temporary)
+on:
+  push:
+    branches: [tmp/your-dreamin-check]
+permissions:
+  contents: read
+jobs:
+  frames:
+    if: "contains(github.event.head_commit.message, '[frames]')"
+    strategy: { fail-fast: false, matrix: { part: ['--tests *YourDreaminTest --tests *YourDreaminRoboTest.quiet', '--tests *YourDreaminRoboTest.needsYou --tests *YourDreaminRoboTest.large', '--tests *YourDreaminRoboTest.small --tests *YourDreaminRoboTest.nothingYet --tests *YourDreaminRoboTest.name', '--tests *YourDreaminRoboTest.sound', '--tests *YourDreaminRoboTest.backup --tests *YourDreaminRoboTest.news', '--tests *YourHomeRoboTest'] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          (sleep 330; for q in $(pgrep -f 'Gradle Test Executor'); do jstack $q | grep -A45 -E '"(Test worker|SDK 34 Main Thread|main)"'; done > stack.txt 2>&1) &
+          for n in 1 2 3 4 5; do timeout 420 bash ./gradlew testDebugUnitTest --continue ${{ matrix.part }} > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
+          cut -c1-4000 out.txt; cat stack.txt || true; grep -q 'BUILD SUCCESSFUL' out.txt
+  device:
+    if: "contains(github.event.head_commit.message, '[device]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - run: bash ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ./device.sh
