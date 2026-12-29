@@ -151,50 +151,21 @@ fun SongRow(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(DreaminShapes.large)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                colors.primary.copy(alpha = 0.9f),
-                                colors.secondary.copy(alpha = 0.7f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+                    .background(colors.primary.copy(alpha = 0.22f))
                     .padding(start = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.graphicsLayer {
                         scaleX = 0.6f + 0.4f * progress
                         scaleY = 0.6f + 0.4f * progress
                         alpha = progress
                     }
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.25f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "Add to queue",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    if (swipeVal > swipeThreshold * 0.45f) {
-                        Text(
-                            "ADD TO QUEUE",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
-                        )
-                    }
+                    Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                    Text("Queue", color = colors.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -431,23 +402,23 @@ fun CreatePlaylistDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(DreaminShapes.small)
-                                .background(if (selectedTab == 0) colors.primary else Color.Transparent)
+                                .background(if (selectedTab == 0) Color.White else Color.Transparent)
                                 .clickable { selectedTab = 0 }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Manual",
+                                "New",
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (selectedTab == 0) Color.White else colors.onSurfaceVariant
+                                color = if (selectedTab == 0) colors.background else colors.onSurfaceVariant
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(DreaminShapes.small)
-                                .background(if (selectedTab == 1) colors.primary else Color.Transparent)
+                                .background(if (selectedTab == 1) Color.White else Color.Transparent)
                                 .clickable { selectedTab = 1 }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
@@ -457,10 +428,10 @@ fun CreatePlaylistDialog(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    "Spotify import",
+                                    "From Spotify",
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selectedTab == 1) Color.White else colors.onSurfaceVariant
+                                    color = if (selectedTab == 1) colors.background else colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -505,7 +476,7 @@ fun CreatePlaylistDialog(
                                 Icon(
                                     Icons.Outlined.PhotoCamera,
                                     contentDescription = "Add cover",
-                                    tint = colors.primary,
+                                    tint = colors.onSurface,
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Text("Cover", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
@@ -521,7 +492,7 @@ fun CreatePlaylistDialog(
                         singleLine = true,
                         shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.primary,
+                            focusedBorderColor = colors.onSurface,
                             unfocusedBorderColor = colors.surfaceHigh,
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface,
@@ -538,11 +509,11 @@ fun CreatePlaylistDialog(
                             spotifyUrl = it
                             spotifyLinkError = null
                         },
-                        label = { Text("Spotify playlist URL") },
+                        label = { Text("Link to a Spotify playlist") },
                         isError = spotifyLinkError != null,
                         supportingText = spotifyLinkError?.let { errorHint(it) }
                             ?: missingHint(if (spotifyUrl.isBlank()) "Paste a Spotify playlist link" else null),
-                        placeholder = { Text("https://open.spotify.com/playlist/...") },
+                        placeholder = { Text("open.spotify.com/playlist") },
                         singleLine = true,
                         trailingIcon = {
                             if (spotifyUrl.isEmpty()) {
@@ -555,7 +526,7 @@ fun CreatePlaylistDialog(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Bold)
+                                    Text("Paste", style = MaterialTheme.typography.labelSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 IconButton(onClick = {
@@ -568,7 +539,7 @@ fun CreatePlaylistDialog(
                         },
                         shape = DreaminShapes.medium,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.primary,
+                            focusedBorderColor = colors.onSurface,
                             unfocusedBorderColor = colors.surfaceHigh,
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface,
@@ -594,10 +565,10 @@ fun CreatePlaylistDialog(
                             ) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = colors.primary,
+                                    color = colors.onSurface,
                                     strokeWidth = 2.5.dp
                                 )
-                                Text("Connecting to Spotify...", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Connecting to Spotify", color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                         is SpotifyImportState.MatchingTracks -> {
@@ -631,7 +602,7 @@ fun CreatePlaylistDialog(
                                         modifier = Modifier
                                             .size(52.dp)
                                             .clip(DreaminShapes.small)
-                                            .border(2.dp, colors.primary.copy(alpha = pulseAlpha), DreaminShapes.small)
+                                            .border(2.dp, colors.onSurface.copy(alpha = pulseAlpha), DreaminShapes.small)
                                     ) {
                                         if (displayArt.isNotBlank()) {
                                             AsyncImage(
@@ -645,10 +616,10 @@ fun CreatePlaylistDialog(
                                             )
                                         } else {
                                             Box(
-                                                modifier = Modifier.fillMaxSize().background(colors.primary.copy(alpha = 0.2f)),
+                                                modifier = Modifier.fillMaxSize().background(colors.onSurface.copy(alpha = 0.2f)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary)
+                                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.onSurface)
                                             }
                                         }
                                     }
@@ -669,9 +640,9 @@ fun CreatePlaylistDialog(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             Text(
-                                                "${st.currentTrackIndex}/${st.totalTracks}",
+                                                "${st.currentTrackIndex} of ${st.totalTracks}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = colors.primary,
+                                                color = colors.onSurface,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -681,11 +652,11 @@ fun CreatePlaylistDialog(
                                                 .fillMaxWidth()
                                                 .height(5.dp)
                                                 .clip(RoundedCornerShape(3.dp)),
-                                            color = colors.primary,
+                                            color = colors.onSurface,
                                             trackColor = colors.surfaceHigh
                                         )
                                         Text(
-                                            "Matching: ${st.currentTrackName}",
+                                            st.currentTrackName,
                                             color = colors.onSurface,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
@@ -713,11 +684,11 @@ fun CreatePlaylistDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.primary, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(34.dp))
 
-                                Text("Import Complete!", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+                                Text("Playlist added", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Imported ${st.matchedCount} of ${st.totalTracks} songs",
+                                    "${st.matchedCount} of ${st.totalTracks} songs found",
                                     color = colors.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center
@@ -735,7 +706,7 @@ fun CreatePlaylistDialog(
                                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 st.secondLook ?: "${com.shyan.dreamin.data.queue.QueueSections.songCountLabel(st.unmatchedTracks.size)} not found",
-                                                color = colors.secondary,
+                                                color = colors.onSurfaceVariant,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.weight(1f)
@@ -800,7 +771,7 @@ fun CreatePlaylistDialog(
                                                                 Icon(
                                                                     Icons.Outlined.Search,
                                                                     contentDescription = "Search",
-                                                                    tint = colors.primary,
+                                                                    tint = colors.onSurface,
                                                                     modifier = Modifier.size(15.dp)
                                                                 )
                                                             }
@@ -820,8 +791,8 @@ fun CreatePlaylistDialog(
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
                                                             Text(
-                                                                "Match: ${track.suggestedCandidate.title}",
-                                                                color = colors.primary,
+                                                                "Maybe ${track.suggestedCandidate.title}",
+                                                                color = colors.onSurface,
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.Medium,
                                                                 maxLines = 1,
@@ -829,11 +800,11 @@ fun CreatePlaylistDialog(
                                                                 modifier = Modifier.weight(1f)
                                                             )
                                                             if (isAdded) {
-                                                                Text("Added", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                                Text("Added", color = colors.onSurface, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                             } else {
                                                                 Text(
-                                                                    "+ Add",
-                                                                    color = colors.primary,
+                                                                    "Add",
+                                                                    color = colors.onSurface,
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     fontWeight = FontWeight.Bold,
                                                                     modifier = Modifier
@@ -875,7 +846,7 @@ fun CreatePlaylistDialog(
                     },
                     enabled = name.isNotBlank()
                 ) {
-                    Text("Create", color = if (name.isNotBlank()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
+                    Text("Create", color = if (name.isNotBlank()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
                 }
             } else {
                 when (val st = spotifyImportState) {
@@ -893,7 +864,7 @@ fun CreatePlaylistDialog(
                             },
                             enabled = spotifyUrl.isNotBlank()
                         ) {
-                            Text("Import", color = if (spotifyUrl.isNotBlank()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
+                            Text("Import", color = if (spotifyUrl.isNotBlank()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f), fontWeight = FontWeight.Bold)
                         }
                     }
                     is SpotifyImportState.Success -> {
@@ -908,14 +879,14 @@ fun CreatePlaylistDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primary)
-                                Text("Download all offline", color = colors.primary, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.onSurface)
+                                Text("Download all", color = colors.onSurface, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     is SpotifyImportState.Error -> {
                         TextButton(onClick = onResetSpotifyImport) {
-                            Text("Try again", color = colors.primary, fontWeight = FontWeight.Bold)
+                            Text("Try again", color = colors.onSurface, fontWeight = FontWeight.Bold)
                         }
                     }
                     else -> {}
@@ -950,7 +921,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save Queue as Playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
+        title = { Text("Save queue as a playlist", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -959,9 +930,9 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 supportingText = missingHint(if (name.isBlank()) "Add a name to save the queue" else null),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -974,7 +945,7 @@ fun SaveQueueDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                 onClick = { if (name.isNotBlank()) onSave(name) },
                 enabled = name.isNotBlank()
             ) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = colors.onSurface)
             }
         },
         dismissButton = {
@@ -1003,9 +974,9 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
                 ),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -1018,7 +989,7 @@ fun EditNameDialog(currentName: String, onDismiss: () -> Unit, onSave: (String) 
                 onClick = { onSave(name) },
                 enabled = name.trim() != currentName
             ) {
-                Text("Save", color = if (name.trim() != currentName) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.5f))
+                Text("Save", color = if (name.trim() != currentName) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f))
             }
         },
         dismissButton = {

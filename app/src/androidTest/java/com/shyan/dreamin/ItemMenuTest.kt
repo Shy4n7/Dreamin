@@ -140,7 +140,7 @@ class ItemMenuTest {
         shot("picker")
         tapText("New playlist")
         val name = see(By.clazz("android.widget.EditText"))
-        assertFalse("importing has no place here", device.hasObject(By.text("Spotify import")))
+        assertFalse("importing has no place here", device.hasObject(By.text("From Spotify")))
         name.text = "Road trip"
         shot("new-playlist")
         tapText("Create")

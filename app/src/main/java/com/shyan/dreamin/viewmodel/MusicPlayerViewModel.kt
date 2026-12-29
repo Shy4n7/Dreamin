@@ -60,9 +60,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
@@ -128,9 +126,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     /** The nights with music, the newest first. Read only while the Library shows them. */
     val nights: StateFlow<List<com.shyan.dreamin.data.rewind.Night>?> =
         rewindRepo.nights.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), null)
-    val coverColors: StateFlow<Map<String, Int>> =
-        rewindRepo.coverColors.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NIGHTS_KEPT_MS), emptyMap())
-    private val colorSearch = Mutex()
     private val favoritesRepo = FavoritesRepository(db.favoriteDao())
     private val statsRepo = StatsRepository(db.playHistoryDao())
     private val playlistRepo = com.shyan.dreamin.data.local.PlaylistRepository(db.playlistDao())
@@ -1384,13 +1379,6 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             playWithQueue(song, songs, playlistActive = false)
         } else {
             playSong(song)
-        }
-    }
-
-    /** Finds the colours of these covers, so the nights in Rewind can be drawn. */
-    fun findCoverColors(covers: List<String>) {
-        viewModelScope.launch(Dispatchers.IO) {
-            colorSearch.withLock { runCatching { rewindRepo.findColors(getApplication(), covers) }.onFailure { it.logIgnored("Rewind") } }
         }
     }
 

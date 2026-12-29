@@ -141,7 +141,7 @@ private fun SongMenuItem(action: SongMenuAction, onDismiss: () -> Unit) {
         },
         leadingIcon = {
             if (action.isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = colors.secondary, strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = colors.primary, strokeWidth = 2.dp)
             } else {
                 Icon(action.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
@@ -286,13 +286,13 @@ private fun PlaylistSheetRow(
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isTicked) colors.secondary else colors.onSurfaceVariant,
+                    color = if (isTicked) colors.primary else colors.onSurfaceVariant,
                     maxLines = 1
                 )
             }
         }
         if (isTicked) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
         }
     }
 }

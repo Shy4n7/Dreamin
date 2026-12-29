@@ -769,7 +769,7 @@ fun PlaylistDetailScreen(
                                                 Icon(
                                                     imageVector = if (isAdded) Icons.Filled.Check else Icons.Filled.Add,
                                                     contentDescription = "Add",
-                                                    tint = if (isAdded) colors.secondary else animatedDominant,
+                                                    tint = if (isAdded) colors.primary else animatedDominant,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -1104,7 +1104,7 @@ fun PlaylistDetailScreen(
                             Icon(
                                 Icons.Outlined.Download,
                                 contentDescription = "Download selected",
-                                tint = if (selectedSongIds.isNotEmpty()) colors.secondary else colors.onSurfaceVariant.copy(alpha = 0.4f),
+                                tint = if (selectedSongIds.isNotEmpty()) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.4f),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1406,18 +1406,18 @@ fun AddSongsToPlaylistDialog(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier
                                         .clip(DreaminShapes.small)
-                                        .background(colors.secondary.copy(alpha = 0.2f))
+                                        .background(colors.primary.copy(alpha = 0.2f))
                                         .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Check,
                                         contentDescription = null,
-                                        tint = colors.secondary,
+                                        tint = colors.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         "Added",
-                                        color = colors.secondary,
+                                        color = colors.primary,
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.bodySmall
                                     )
@@ -1755,7 +1755,7 @@ fun PlaylistSongRow(
                 Spacer(modifier = Modifier.width(4.dp))
                 IconButton(onClick = onOpenMenu, modifier = Modifier.size(40.dp)) {
                     if (isDownloading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.secondary, strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = colors.primary, strokeWidth = 2.dp)
                     } else {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
@@ -1818,9 +1818,9 @@ fun RenamePlaylistDialog(currentName: String, onDismiss: () -> Unit, onRename: (
                 onValueChange = { name = it },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.primary,
+                    focusedBorderColor = colors.onSurface,
                     unfocusedBorderColor = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    cursorColor = colors.primary,
+                    cursorColor = colors.onSurface,
                     focusedTextColor = colors.onSurface,
                     unfocusedTextColor = colors.onSurface,
                     focusedContainerColor = colors.surfaceHigh,
@@ -1830,7 +1830,7 @@ fun RenamePlaylistDialog(currentName: String, onDismiss: () -> Unit, onRename: (
         },
         confirmButton = {
             TextButton(onClick = { if (name.isNotBlank()) onRename(name) }, enabled = name.isNotBlank()) {
-                Text("Save", color = colors.primary)
+                Text("Save", color = colors.onSurface)
             }
         },
         dismissButton = {

@@ -91,7 +91,11 @@ fun MusicPlayerScreen(vm: MusicPlayerViewModel = viewModel()) {
     // Kept when the phone is turned, so Sleep stays open on a phone that is put down sideways.
     var isNowPlayingOpen by rememberSaveable { mutableStateOf(false) }
 
-    val colors = SonicNocturneColors
+    // What is highlighted takes the playing song's colour, and stays Dreamin's purple while there is none.
+    val colors = remember(state.currentSong == null, state.dominantColor) {
+        if (state.currentSong == null) SonicNocturneColors
+        else SonicNocturneColors.copy(primary = Color(state.dominantColor).readableOnDark())
+    }
     val reducedMotion by com.shyan.dreamin.ui.components.rememberSystemReducedMotion()
 
     CompositionLocalProvider(
@@ -476,7 +480,6 @@ private fun MainAppScaffold(
                             userName                 = state.userName.orEmpty(),
                             playlists                = state.playlists,
                             recentSearches           = state.recentSearches,
-                            lastSession              = state.lastSession,
                             onSongClick              = onHomeSongClick,
                             onSongClickFromList      = onSongClickFromList,
                             onAlbumClick             = vm::openAlbum,
@@ -493,7 +496,6 @@ private fun MainAppScaffold(
                             onPlayPlaylist           = onLibraryPlayPlaylist,
                             onEditName               = vm::saveUserName,
                             onClearRecentSearches    = vm::clearRecentSearches,
-                            onResumeLastSession      = onResumeSession,
                             searchError              = state.searchError,
                             onRetrySearch            = vm::retrySearch,
                             didYouMeanQuery          = state.didYouMeanQuery,
@@ -564,7 +566,6 @@ private fun MainAppScaffold(
                             com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides (tabAmbient && (isLibrary || isLibraryShowing))
                         ) {
                         val nights by vm.nights.collectAsStateWithLifecycle()
-                        val coverColors by vm.coverColors.collectAsStateWithLifecycle()
                         val downloadSizes by vm.downloadSizes.collectAsStateWithLifecycle()
                         val downloadPlan by vm.downloadPlan.collectAsStateWithLifecycle()
                         val isDownloadingPlan by vm.isDownloadingPlan.collectAsStateWithLifecycle()
@@ -572,7 +573,7 @@ private fun MainAppScaffold(
                             bottomPadding            = padding.calculateBottomPadding(),
                             openList                 = openLibraryList,
                             onOpenList               = { openLibraryList = it },
-                            rewind                   = remember(nights, coverColors) { RewindState(nights, coverColors, vm::findCoverColors) },
+                            rewind                   = remember(nights) { RewindState(nights) },
                             openNight                = openNight,
                             onOpenNight              = { openNight = it },
                             onPlaySongs              = { songs, isShuffled -> vm.play(SongSource.Many(songs), isShuffled) { onOpenNowPlaying() } },
