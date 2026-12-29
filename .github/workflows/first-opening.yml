@@ -81,7 +81,5 @@ jobs:
     if: "contains(github.event.head_commit.message, '[english]')"
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          for q in "Espresso Sabrina Carpenter" "Birds of a Feather Billie Eilish" "Blinding Lights The Weeknd" "Shape of You Ed Sheeran" "Luxury Cheema Y" "Tum Ho Toh"; do
-            echo "## $q"; curl -s -A 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=5&p=1&q=$(echo "$q" | tr ' ' '+')" | jq -r '.total, (.results[]? | .title + " | " + .subtitle + " | " + .language)' | sed 's/^/## /'
-          done
+      - uses: actions/checkout@v4
+      - run: python3 check/second_source.py
