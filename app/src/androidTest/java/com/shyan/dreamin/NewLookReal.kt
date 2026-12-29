@@ -44,7 +44,7 @@ class NewLookReal {
         val songs = (find("Anirudh Ravichander") + find("Govind Vasantha") + find("GV Prakash Tamil")).distinctBy { it.id }; main { vm.clearSearch() }
         log("songs ${songs.size}: ${songs.joinToString { it.title }.take(900)}")
         val hues = songs.associateWith { runCatching { hue(it) }.getOrDefault(floatArrayOf(0f, 0f, 0f)) }
-        val red = hues.entries.filter { (_, h) -> h[1] > .55f && h[2] > .25f && (h[0] < 14 || h[0] > 346) }.maxByOrNull { it.value[1] * it.value[2] }?.key
+        val red = songs.firstOrNull { it.title.startsWith("Ala Bolelo") } ?: hues.entries.filter { (_, h) -> h[1] > .55f && h[2] > .25f && (h[0] < 14 || h[0] > 346) }.maxByOrNull { it.value[1] * it.value[2] }?.key
         val yellow = hues.entries.filter { (_, h) -> h[1] > .5f && h[2] > .3f && h[0] in 30f..62f }.maxByOrNull { it.value[1] * it.value[2] }?.key
         log("red ${red?.title}, yellow ${yellow?.title}")
         val db = AppDatabase.getInstance(context); val repo = PlaylistRepository(db.playlistDao()); val zone = ZoneId.systemDefault(); val today = LocalDate.now()
