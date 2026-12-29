@@ -1,7 +1,6 @@
 package com.shyan.dreamin.data.recommendation
 
 import com.shyan.dreamin.data.model.Song
-import java.text.Normalizer
 
 /**
  * Decides whether a catalog search result is really the song we looked for.
@@ -64,37 +63,6 @@ object CatalogMatch {
     }
 
     /**
-     * The candidate that is the recording [title] by [artist], or null. Stricter than
-     * [pickSameRecording]: an artist has to be the same too, because titles of well-known songs are
-     * full of covers and karaoke versions of the same length.
-     */
-    fun pickRecording(title: String, artist: String, durationMs: Long, candidates: List<Song>): Song? {
-        val wanted = Song(id = "", title = withoutRemaster(title), artist = artist, duration = durationMs)
-        val artists = artistKeys(artist)
-        val byArtist = candidates.filter { candidate ->
-            val credited = artistKeys(candidate.artist)
-            // A name in Tamil or another script leaves no key, and then the length has to be the same.
-            if (artists.isEmpty() || credited.isEmpty()) lengthGapMs(wanted, candidate).let { it != null && it <= SAME_LENGTH_GAP_MS }
-            else artists.any { a -> credited.any { b -> a == b || IntelliMatchEngine.jaroWinkler(a, b) >= SAME_ARTIST_SIMILARITY } }
-        }
-        val picked = pickSameRecording(wanted, byArtist.map { it.copy(title = withoutRemaster(it.title)) }) ?: return null
-        return candidates.first { it.id == picked.id }
-    }
-
-    /** False when one of the titles is a remix, a cover, a live take or the like and the other isn't. */
-    fun isSameVersion(a: String, b: String): Boolean = versionWords(a) == versionWords(b)
-
-    /** A remaster is the same recording, and its year is not part of the title. */
-    fun withoutRemaster(title: String): String = REMASTER.replace(title, "").trim().ifBlank { title }
-
-    private fun artistKeys(artist: String): Set<String> = Normalizer.normalize(artist.lowercase(), Normalizer.Form.NFD)
-        .replace(ACCENTS, "")
-        .split(",", "&", "feat.", "ft.", "/", ";", " x ", " and ", "•")
-        .map { it.replace(NOT_LETTERS, "") }
-        .filter { it.length >= 2 && it != "unknownartist" }
-        .toSet()
-
-    /**
      * Whether two titles name the same song, allowing for spelling ("Kuthu", "Koothu") and a subtitle
      * after a dash. [pick] alone is looser: a shared artist can carry a quite different title. A title
      * that only starts the same counts when the songs are also the same length.
@@ -121,10 +89,6 @@ object CatalogMatch {
     private const val SAME_TITLE_SIMILARITY = 0.92
     private const val SAME_RECORDING_GAP_MS = 35_000L
     private const val SAME_LENGTH_GAP_MS = 3_000L
-    private const val SAME_ARTIST_SIMILARITY = 0.92
-    private val NOT_LETTERS = Regex("[^a-z0-9]")
-    private val ACCENTS = Regex("\\p{Mn}+")
-    private val REMASTER = Regex("""(?i)\s*(?:[-–(\[]\s*)(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?\s*[)\]]?\s*$""")
 
     private val LANGUAGE_TAG = Regex(
         """(?i)[(\[\-]\s*(tamil|telugu|hindi|malayalam|kannada|punjabi|bengali|marathi|bhojpuri|english)\b"""
@@ -133,9 +97,9 @@ object CatalogMatch {
         """(?i)\b(remix|slowed|reverb|lofi|lo-fi|8d|sped up|karaoke|instrumental|cover|unplugged|reprise|live|mashup|acoustic|nightcore|hardstyle|bass boosted|tribute|originally performed|in the style of|made famous by)\b"""
     )
 
-    private fun languageTag(title: String): String? = LANGUAGE_TAG.find(title)?.groupValues?.get(1)?.lowercase()
+    internal fun languageTag(title: String): String? = LANGUAGE_TAG.find(title)?.groupValues?.get(1)?.lowercase()
 
-    private fun versionWords(title: String): Set<String> =
+    internal fun versionWords(title: String): Set<String> =
         VERSION_WORDS.findAll(title).map { it.value.lowercase().replace("-", "") }.toSet()
 
     /** How far apart two songs are in length, or null when either length is unknown. */

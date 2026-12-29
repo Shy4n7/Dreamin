@@ -360,7 +360,7 @@ sealed class SpotifyImportState {
         val unmatchedTracks: List<com.shyan.dreamin.data.service.SpotifyImportedTrack> = emptyList(),
         val spotifyPlaylistId: String? = null,
         val isLookingAgain: Boolean = false,
-        /** How the last second look went, while there are still songs missing. */
+        /** Said in place of the missing songs' names: how looking again went, or that the rest has to wait. */
         val secondLook: String? = null
     ) : SpotifyImportState()
     data class Error(val message: String) : SpotifyImportState()

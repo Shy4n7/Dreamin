@@ -127,7 +127,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
     private val importMatchDao = db.importMatchDao()
     private val trackMatcher = com.shyan.dreamin.data.recommendation.TrackMatcher(
         importMatchDao,
-        catalog = { query, language -> catalog.searchOnDevice(query, limit = 8, targetLanguage = language, rejectHindi = false) }
+        catalog = { query, language -> catalog.searchOnDevice(query, limit = 15, targetLanguage = language, rejectHindi = false) }
     )
     private val backupRepo = BackupRepository(getApplication(), db)
 
@@ -801,7 +801,9 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         unmatchedTracks.forEach { unmatchedTrackArtists[it.title] = it.artist }
 
         if (matchedSongs.isEmpty()) {
-            publish(SpotifyImportState.Error("None of its songs were found. Try again, or paste another playlist."))
+            publish(SpotifyImportState.Error(
+                if (trackMatcher.needsRest) "That's too many songs in a row for now. Try again in a few minutes." else "None of its songs were found. Try again, or paste another playlist."
+            ))
             return
         }
 
@@ -839,9 +841,17 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 coverUrl = coverUrl,
                 matchedSongs = matchedSongs,
                 unmatchedTracks = unmatchedTracks,
-                spotifyPlaylistId = spotifyPlaylistId
+                spotifyPlaylistId = spotifyPlaylistId,
+                secondLook = laterText(unmatchedTracks.size)
             )
         )
+    }
+
+    /** Null, unless songs are missing only because too many were asked for in a row. */
+    private fun laterText(missing: Int): String? = when {
+        missing == 0 || !trackMatcher.needsRest -> null
+        missing == 1 -> "1 song is left. Try it again in a few minutes."
+        else -> "$missing songs are left. Try them again in a few minutes."
     }
 
     /** Looks for the missing songs of an import once more, and puts what turns up in its own place. */
@@ -870,12 +880,13 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
             // Someone who changed the playlist meanwhile keeps their own order.
             if (known == before.matchedSongs.map { it.id }) playlistRepo.updateSongPositions(before.playlistId, wanted.map { it.id })
         }
+        val missing = before.unmatchedTracks.filter { track -> imported.tracks.indices.any { imported.songs[it] == null && imported.tracks[it].title == track.title && imported.tracks[it].artist == track.artist } }
         before.copy(
             matchedCount = wanted.size,
             matchedSongs = wanted,
-            unmatchedTracks = before.unmatchedTracks.filter { track -> imported.tracks.indices.any { imported.songs[it] == null && imported.tracks[it].title == track.title && imported.tracks[it].artist == track.artist } },
+            unmatchedTracks = missing,
             isLookingAgain = false,
-            secondLook = if (found.isEmpty()) "Still not found. Sync the playlist later to try again." else null
+            secondLook = laterText(missing.size) ?: if (found.isEmpty()) "Still not found. Sync the playlist later to try again." else null
         )
     }
 
@@ -1090,7 +1101,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         songArtist = song.artist,
                         artworkUrl = song.artworkUrl,
                         duration = song.duration,
-                        confidenceScore = 2000
+                        confidenceScore = com.shyan.dreamin.data.recommendation.TrackMatcher.PICKED_BY_HAND
                     )
                 )
             } catch (e: Exception) { e.logIgnored("MusicPlayerViewModel") }
