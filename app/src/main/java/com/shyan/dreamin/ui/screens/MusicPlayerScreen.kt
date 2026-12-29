@@ -166,6 +166,8 @@ private fun MainAppScaffold(
     }
     var lastLightPage by remember { mutableStateOf<LightPage?>(null) }
     val lightPage = lastLightPage?.takeIf { openPlaylistVisible && it.key == state.openPlaylistId }
+    // The movie or song at the top of a search lights its own page.
+    val searchLight = litHeader.page?.takeIf { state.isSearchActive && currentScreen == Screen.Home }
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
         songId = state.currentSong?.id,
@@ -178,7 +180,7 @@ private fun MainAppScaffold(
         place = lightPlace,
         isGrown = isNowPlayingOpen,
         isHomeInView = isHeaderUncovered && !isNowPlayingGone && !nowPlayingCovers,
-        page = lightPage
+        page = lightPage ?: searchLight
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
@@ -240,6 +242,18 @@ private fun MainAppScaffold(
     }
     val onLibraryPlayPlaylist = remember(onOpenNowPlaying) {
         { id: Long -> vm.playSongsFromPlaylist(id); onOpenNowPlaying() }
+    }
+    val searchActions = remember(vm, onOpenNowPlaying) {
+        SearchActions(
+            pickFilter = vm::setSearchFilter,
+            retryFilter = vm::retrySearchFilter,
+            playMovie = { album, movie, isShuffled ->
+                val songs = movie?.songs.orEmpty()
+                vm.play(if (songs.isEmpty()) SongSource.OfAlbum(album) else SongSource.Many(songs), isShuffled, onOpenNowPlaying)
+            },
+            playInMovie = { song, movie -> vm.playAlbum(movie, song); onOpenNowPlaying() },
+            openArtist = vm::openArtist
+        )
     }
     val onResumeSession = remember(onOpenNowPlaying) {
         { vm.resumeLastSession(); onOpenNowPlaying() }
@@ -407,12 +421,12 @@ private fun MainAppScaffold(
                 // The light behind the header, which stays where it is when Home and Library change places.
                 val headerLight = light?.takeIf { it.isAvailable }
                 if (headerLight != null) {
-                    HeaderLight(headerLight, lightPage?.dominant ?: Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
+                    HeaderLight(headerLight, (lightPage ?: searchLight)?.dominant ?: Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
                 } else {
                     CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HeaderMesh(
-                            dominantColor = Color(state.dominantColor),
-                            secondaryColor = Color(state.secondaryColor),
+                            dominantColor = searchLight?.dominant ?: Color(state.dominantColor),
+                            secondaryColor = searchLight?.secondary ?: Color(state.secondaryColor),
                             accentColor = Color(state.accentColor),
                             isPlaying = state.playbackState is PlaybackState.Playing,
                             header = litHeader,
@@ -447,6 +461,13 @@ private fun MainAppScaffold(
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
                             albums                   = state.searchAlbumResults,
+                            search                   = SearchPageState(
+                                filter = state.searchFilter,
+                                top = state.searchTop,
+                                movies = state.searchMovies,
+                                artists = state.searchArtists
+                            ),
+                            searchActions            = searchActions,
                             isSearching              = state.isSearching,
                             isLoadingChart           = state.isLoadingChart,
                             isLoadingMoreSearch      = state.isLoadingMoreSearch,

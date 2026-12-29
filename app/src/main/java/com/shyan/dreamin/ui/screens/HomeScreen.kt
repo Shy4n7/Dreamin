@@ -101,6 +101,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
@@ -169,6 +170,8 @@ fun HomeScreen(
     searchQuery: String,
     searchResults: List<Song>,
     albums: List<AlbumItem> = emptyList(),
+    search: SearchPageState = SearchPageState(),
+    searchActions: SearchActions = remember { SearchActions() },
     isSearching: Boolean = false,
     isLoadingChart: Boolean,
     isLoadingMoreSearch: Boolean,
@@ -286,8 +289,10 @@ fun HomeScreen(
     }
 
     val hiddenBySearch by animateFloatAsState(if (isSearchActive) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "home_header_light")
+    val searchLight = remember { SearchLight() }
     LitHeaderPage(litHeader, isShown) {
-        maxOf((scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f), hiddenBySearch)
+        val folded = (scrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f)
+        folded + (searchLight.hidden - folded) * hiddenBySearch
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -469,10 +474,12 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     if (searchQuery.isNotEmpty()) {
-                        SearchResults(
-                            bottomPadding = bottomPadding,
+                        SearchPage(
+                            query = searchQuery,
                             songs = searchResults,
                             albums = albums,
+                            page = search,
+                            actions = remember(searchActions, keyboard) { searchActions.hiding(keyboard) },
                             currentSong = currentSong,
                             onSongClick = { song ->
                                 keyboard?.hide()
@@ -483,6 +490,7 @@ fun HomeScreen(
                                 onAlbumClick(album)
                             },
                             onAddToQueue = onAddToQueue,
+                            bottomPadding = bottomPadding,
                             isSearching = isSearching,
                             hasMore = hasMoreSearchResults,
                             isLoadingMore = isLoadingMoreSearch,
@@ -490,7 +498,10 @@ fun HomeScreen(
                             errorMessage = searchError,
                             onRetry = onRetrySearch,
                             didYouMeanQuery = didYouMeanQuery,
-                            onApplyDidYouMean = onApplyDidYouMean
+                            onApplyDidYouMean = onApplyDidYouMean,
+                            light = light,
+                            litHeader = litHeader,
+                            searchLight = searchLight
                         )
                     }
                 }
@@ -710,28 +721,32 @@ fun DreaminSearchBar(
     }
 
     Column {
-        OutlinedTextField(
+        // In a search the field is glass over the light of the result, and slimmer to leave room for it.
+        val inSearch by animateFloatAsState(if (showBackButton) 1f else 0f, tween(DreaminMotion.DurationMedium), label = "search_field")
+        val shape = RoundedCornerShape(18.dp + 6.dp * inSearch)
+        val fieldColor = androidx.compose.ui.graphics.lerp(
+            colors.surfaceContainer.copy(alpha = if (isFocused) 0.65f else 0.52f), colors.background.copy(alpha = 0.5f), inSearch
+        )
+        val edge = Brush.verticalGradient(
+            if (showBackButton || !isFocused) listOf(Color.White.copy(alpha = 0.22f), colors.outlineVariant.copy(alpha = 0.25f), Color.White.copy(alpha = 0.05f))
+            else listOf(colors.primary.copy(alpha = 0.90f), colors.secondary.copy(alpha = 0.65f), colors.primary.copy(alpha = 0.40f))
+        )
+        BasicTextField(
             value = text,
             onValueChange = { text = it },
             interactionSource = interactionSource,
+            singleLine = true,
+            textStyle = LocalTextStyle.current.copy(color = colors.onSurface),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(if (showBackButton) Color.White else colors.primary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // The results are there while typing, so the key only has to make room for them.
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(DreaminShapes.large)
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.verticalGradient(
-                        colors = if (isFocused) listOf(
-                            colors.primary.copy(alpha = 0.90f),
-                            colors.secondary.copy(alpha = 0.65f),
-                            colors.primary.copy(alpha = 0.40f)
-                        ) else listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            colors.outlineVariant.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.05f)
-                        )
-                    ),
-                    shape = DreaminShapes.large
-                )
+                .height(56.dp - 8.dp * inSearch)
+                .clip(shape)
+                .background(fieldColor)
+                .border(width = 1.2.dp, brush = edge, shape = shape)
                 .focusRequester(focusRequester)
                 .onFocusChanged {
                     isFocused = it.isFocused
@@ -742,97 +757,95 @@ fun DreaminSearchBar(
                         } catch (e: Exception) { e.logIgnored("HomeScreen") }
                     }
                 },
-            placeholder = {
-                AnimatedContent(
-                    targetState = composerHints[hintIndex],
-                    transitionSpec = {
-                        (slideInVertically { height -> height / 2 } + fadeIn(tween(DreaminMotion.DurationMedium))) togetherWith
-                                (slideOutVertically { height -> -height / 2 } + fadeOut(tween(DreaminMotion.DurationMedium)))
-                    },
-                    label = "search_hint_anim"
-                ) { hint ->
-                    Text(hint, color = colors.onSurfaceVariant.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
-                }
-            },
-            leadingIcon = {
-                AnimatedContent(
-                    targetState = showBackButton,
-                    transitionSpec = {
-                        (fadeIn(tween(DreaminMotion.DurationMedium)) + scaleIn(initialScale = 0.75f)) togetherWith
-                        (fadeOut(tween(DreaminMotion.DurationShort)) + scaleOut(targetScale = 0.75f))
-                    },
-                    label = "search_icon_anim"
-                ) { isBack ->
-                    if (isBack) {
-                        IconButton(
-                            onClick = {
-                                isFocused = false
-                                keyboard?.hide()
-                                focusManager.clearFocus()
-                                onBack()
+            decorationBox = { innerTextField ->
+                OutlinedTextFieldDefaults.DecorationBox(
+                    value = text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                    interactionSource = interactionSource,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    container = {},
+                    placeholder = {
+                        AnimatedContent(
+                            targetState = composerHints[hintIndex],
+                            transitionSpec = {
+                                (slideInVertically { height -> height / 2 } + fadeIn(tween(DreaminMotion.DurationMedium))) togetherWith
+                                        (slideOutVertically { height -> -height / 2 } + fadeOut(tween(DreaminMotion.DurationMedium)))
                             },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = colors.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            label = "search_hint_anim"
+                        ) { hint ->
+                            Text(hint, color = colors.onSurfaceVariant.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
                         }
-                    } else {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = if (isFocused) colors.primary else colors.onSurfaceVariant
-                        )
-                    }
-                }
-            },
-            trailingIcon = {
-                AnimatedVisibility(
-                    visible = showBackButton || isFocused || text.isNotEmpty(),
-                    enter = scaleIn(DreaminMotion.bouncy()) + fadeIn(tween(DreaminMotion.DurationShort)),
-                    exit = scaleOut(tween(DreaminMotion.DurationShort)) + fadeOut(tween(DreaminMotion.DurationShort))
-                ) {
-                    val haptic = rememberDreaminHaptics()
-                    IconButton(
-                        onClick = {
-                            haptic.tap()
-                            isFocused = false
-                            keyboard?.hide()
-                            focusManager.clearFocus()
-                            text = ""
-                            lastPushed = ""
-                            onQueryChange("")
-                            onClear()
-                            onBack()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = "Close search",
-                            tint = colors.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            // The results are there while typing, so the key only has to make room for them.
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            shape = DreaminShapes.large,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceContainer.copy(alpha = 0.65f),
-                unfocusedContainerColor = colors.surfaceContainer.copy(alpha = 0.52f),
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                cursorColor = colors.primary,
-                focusedTextColor = colors.onSurface,
-                unfocusedTextColor = colors.onSurface
-            )
+                    },
+                    leadingIcon = {
+                        AnimatedContent(
+                            targetState = showBackButton,
+                            transitionSpec = {
+                                (fadeIn(tween(DreaminMotion.DurationMedium)) + scaleIn(initialScale = 0.75f)) togetherWith
+                                (fadeOut(tween(DreaminMotion.DurationShort)) + scaleOut(targetScale = 0.75f))
+                            },
+                            label = "search_icon_anim"
+                        ) { isBack ->
+                            if (isBack) {
+                                IconButton(
+                                    onClick = {
+                                        isFocused = false
+                                        keyboard?.hide()
+                                        focusManager.clearFocus()
+                                        onBack()
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    contentDescription = null,
+                                    tint = if (isFocused) colors.primary else colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    trailingIcon = {
+                        AnimatedVisibility(
+                            visible = showBackButton || isFocused || text.isNotEmpty(),
+                            enter = scaleIn(DreaminMotion.bouncy()) + fadeIn(tween(DreaminMotion.DurationShort)),
+                            exit = scaleOut(tween(DreaminMotion.DurationShort)) + fadeOut(tween(DreaminMotion.DurationShort))
+                        ) {
+                            val haptic = rememberDreaminHaptics()
+                            IconButton(
+                                onClick = {
+                                    haptic.tap()
+                                    isFocused = false
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
+                                    text = ""
+                                    lastPushed = ""
+                                    onQueryChange("")
+                                    onClear()
+                                    onBack()
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Close search",
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         )
 
         AnimatedVisibility(visible = showRecents && recentSearches.isNotEmpty()) {
@@ -876,401 +889,6 @@ fun DreaminSearchBar(
     }
 }
 
-@Composable
-fun SearchResults(
-    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    songs: List<Song>,
-    albums: List<AlbumItem> = emptyList(),
-    currentSong: Song?,
-    onSongClick: (Song) -> Unit,
-    onAlbumClick: (AlbumItem) -> Unit = {},
-    onAddToQueue: (Song) -> Unit,
-    isSearching: Boolean = false,
-    hasMore: Boolean = false,
-    isLoadingMore: Boolean = false,
-    onLoadMore: () -> Unit = {},
-    errorMessage: String? = null,
-    onRetry: () -> Unit = {},
-    didYouMeanQuery: String? = null,
-    onApplyDidYouMean: (String) -> Unit = {}
-) {
-    val colors = LocalDreaminColors.current
-    if (isSearching && songs.isEmpty() && albums.isEmpty()) {
-        ShimmerSearchList()
-        return
-    }
-    if (songs.isEmpty() && albums.isEmpty()) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(errorMessage ?: "No results found", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                if (errorMessage != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Surface(
-                        shape = DreaminShapes.large,
-                        color = colors.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                            .clickable { onRetry() }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Retry search",
-                                tint = colors.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Retry",
-                                color = colors.primary,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-                if (!didYouMeanQuery.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        shape = DreaminShapes.large,
-                        color = colors.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier.clickable { onApplyDidYouMean(didYouMeanQuery) }
-                    ) {
-                        Text(
-                            text = "Did you mean: $didYouMeanQuery?",
-                            color = colors.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    val listState = rememberLazyListState()
-
-    val shouldLoadMore by remember {
-        derivedStateOf {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val total = listState.layoutInfo.totalItemsCount
-            total > 0 && lastVisible >= total - 3
-        }
-    }
-
-    LaunchedEffect(shouldLoadMore) {
-        if (shouldLoadMore && hasMore && !isLoadingMore) {
-            onLoadMore()
-        }
-    }
-
-    LazyColumn(
-        state = listState,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (!didYouMeanQuery.isNullOrBlank()) {
-            item(key = "did_you_mean_chip", contentType = "SuggestionChip") {
-                Surface(
-                    shape = DreaminShapes.large,
-                    color = colors.primary.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .clickable { onApplyDidYouMean(didYouMeanQuery) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Did you mean: $didYouMeanQuery?",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                            color = colors.primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // Movie Albums section
-        if (albums.isNotEmpty()) {
-            item(key = "search_albums_section", contentType = "AlbumsSection") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Filled.Album,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Movie albums",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = "${albums.size} albums",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)
-                    ) {
-                        itemsIndexed(
-                            items = albums,
-                            key = { _, album -> "search_album_${album.id}" },
-                            contentType = { _, _ -> "SearchAlbumCard" }
-                        ) { index, album ->
-                            Box(modifier = Modifier.staggeredHorizontalEntry(index)) {
-                                SearchAlbumCard(
-                                    album = album,
-                                    onClick = { onAlbumClick(album) }
-                                )
-                            }
-                        }
-                    }
-
-                    if (songs.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Filled.MusicNote,
-                                contentDescription = null,
-                                tint = colors.secondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Songs",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        itemsIndexed(
-            items = songs,
-            key = { idx, song -> "${song.id}_$idx" },
-            contentType = { _, _ -> "SongRow" }
-        ) { index, song ->
-            Box(modifier = Modifier.staggeredEntry(index)) {
-                SongRow(
-                    song = song,
-                    isPlaying = currentSong?.id == song.id,
-                    onClick = { onSongClick(song) },
-                    onAddToQueue = { onAddToQueue(song) }
-                )
-            }
-        }
-        if (isLoadingMore) {
-            item(contentType = "ShimmerRow") { ShimmerSongRow() }
-        }
-        item(key = "search_bottom_spacer", contentType = "Spacer") {
-            Spacer(modifier = Modifier.height(bottomPadding + 16.dp))
-        }
-    }
-}
-
-/**
- * Compact movie album card rendered in search results carousel.
- * Displays high-res cover, "ALBUM" pill badge, song count, and release metadata.
- */
-@Composable
-fun SearchAlbumCard(
-    album: AlbumItem,
-    onClick: () -> Unit
-) {
-    val colors = LocalDreaminColors.current
-    val menu = LocalItemMenu.current
-    val haptic = rememberDreaminHaptics()
-    val cardInteraction = remember { MutableInteractionSource() }
-    val isPressed by cardInteraction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = DreaminMotion.standard(),
-        label = "album_press_scale"
-    )
-
-    Column(
-        modifier = Modifier
-            .width(135.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(DreaminShapes.large)
-            .combinedClickable(
-                interactionSource = cardInteraction,
-                indication = ripple(bounded = true, color = colors.primary),
-                onLongClickLabel = "More options",
-                onLongClick = {
-                    haptic.longPress()
-                    menu.openAlbum(album)
-                },
-                onClick = onClick
-            )
-            .padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .size(135.dp)
-                .clip(DreaminShapes.large)
-                .background(colors.surfaceHighest)
-                .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.10f),
-                    shape = DreaminShapes.large
-                )
-        ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(album.displayArtworkUrl)
-                    .size(coil.size.Size(240, 240))
-                    .crossfade(true)
-                    .build(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-
-            // Subtle bottom gradient for contrast
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
-                        )
-                    )
-            )
-
-            // Movie Album badge at top left
-            Surface(
-                shape = DreaminShapes.small,
-                color = Color.Black.copy(alpha = 0.65f),
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
-                modifier = Modifier
-                    .padding(6.dp)
-                    .align(Alignment.TopStart)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Filled.Album,
-                        contentDescription = null,
-                        tint = colors.secondary,
-                        modifier = Modifier.size(10.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "ALBUM",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        letterSpacing = 0.5.sp
-                    )
-                }
-            }
-
-            // Song count badge at bottom right if available
-            if (album.songCount > 0) {
-                Text(
-                    text = "${album.songCount} songs",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Subtitle (Year & Artist or Language)
-        val subtitle = buildString {
-            if (album.year.isNotBlank()) append(album.year)
-            if (album.artist.isNotBlank()) {
-                if (isNotEmpty()) append(" • ")
-                append(album.artist)
-            } else if (album.language.isNotBlank()) {
-                if (isNotEmpty()) append(" • ")
-                append(album.language)
-            }
-        }.ifBlank { "Movie soundtrack" }
-
-        Row(modifier = Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = album.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            MoreOptionsButton(onClick = { menu.openAlbum(album) }, size = 28.dp, iconSize = 18.dp)
-        }
-    }
-}
-
 private val shimmerColors = listOf(
     Color.White.copy(alpha = 0.04f),
     Color.White.copy(alpha = 0.16f),
@@ -1296,20 +914,6 @@ fun shimmerBrush(): Brush {
         start = Offset(translateAnim, translateAnim * 0.4f),
         end = Offset(translateAnim + 500f * k, (translateAnim + 500f * k) * 0.4f)
     )
-}
-
-@Composable
-fun ShimmerSearchList() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        repeat(7) { index ->
-            Box(modifier = Modifier.staggeredEntry(index, baseDelayMs = 30)) {
-                ShimmerSongRow()
-            }
-        }
-    }
 }
 
 @Composable
