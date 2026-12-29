@@ -396,71 +396,12 @@ fun HomeScreen(
             // 🔴 YouTube Clipboard Detection Banner
             if (detectedYouTubeUrl != null || detectedYouTubeTrack != null) {
                 Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = DreaminShapes.medium,
-                    color = LocalDreaminColors.current.brandYoutube.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, LocalDreaminColors.current.brandYoutube.copy(alpha = 0.40f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DreaminShapes.medium)
-                        .combinedClickable(
-                            onLongClickLabel = "More options",
-                            onLongClick = detectedYouTubeTrack?.let { track -> { haptic.longPress(); menu.openSong(track) } },
-                            onClick = onPlayDetectedYouTubeTrack
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(LocalDreaminColors.current.brandYoutube.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                tint = LocalDreaminColors.current.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = detectedYouTubeTrack?.displayTitle ?: "YouTube track detected",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (detectedYouTubeTrack != null) "Tap to stream in 160k Opus" else "Tap to resolve & play",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalDreaminColors.current.onErrorContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (detectedYouTubeTrack != null) {
-                            MoreOptionsButton(onClick = { menu.openSong(detectedYouTubeTrack) }, size = 32.dp, iconSize = 18.dp)
-                        }
-                        IconButton(
-                            onClick = onDismissDetectedYouTubeLink,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = "Dismiss",
-                                tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
+                YouTubeLinkCard(
+                    song = detectedYouTubeTrack,
+                    onPlay = onPlayDetectedYouTubeTrack,
+                    onDismiss = onDismissDetectedYouTubeLink,
+                    onMore = { track -> haptic.longPress(); menu.openSong(track) }
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -703,13 +644,13 @@ fun DreaminSearchBar(
 
     val composerHints = remember {
         listOf(
-            "Search AR Rahman...",
-            "Search Anirudh...",
-            "Search Yuvan Shankar Raja...",
-            "Search Harris Jayaraj...",
-            "Search Sid Sriram...",
-            "Search Ilaiyaraaja...",
-            "Search songs, artists..."
+            "Search AR Rahman",
+            "Search Anirudh",
+            "Search Yuvan Shankar Raja",
+            "Search Harris Jayaraj",
+            "Search Sid Sriram",
+            "Search Ilaiyaraaja",
+            "Search songs and artists"
         )
     }
     var hintIndex by remember { mutableIntStateOf(0) }

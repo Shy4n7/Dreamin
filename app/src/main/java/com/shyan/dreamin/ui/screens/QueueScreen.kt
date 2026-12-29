@@ -464,7 +464,7 @@ private fun QueueNowPlayingBar(
             ) { fav ->
                 Icon(
                     imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
+                    contentDescription = if (fav) "Remove from favourites" else "Add to favourites",
                     tint = favIconColor,
                     modifier = Modifier.size(22.dp)
                 )

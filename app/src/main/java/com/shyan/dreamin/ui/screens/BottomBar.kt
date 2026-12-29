@@ -472,7 +472,7 @@ private fun SongText(song: Song, hasError: Boolean) {
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
-            if (hasError) "Network error • Tap to retry" else song.artist,
+            if (hasError) "No connection, tap to try again" else song.artist,
             color = if (hasError) colors.error else colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,

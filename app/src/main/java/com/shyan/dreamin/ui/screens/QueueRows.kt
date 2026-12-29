@@ -197,7 +197,7 @@ internal fun QueueSongItemRow(
         label = "row_bg"
     )
     val durationMs = QueueSections.normalizedDurationMs(song.duration)
-    val subtitle = if (durationMs > 0L) "${song.artist} • ${formatDuration(durationMs)}" else song.artist
+    val subtitle = if (durationMs > 0L) "${song.artist}, ${formatDuration(durationMs)}" else song.artist
 
     Box(
         modifier = modifier

@@ -122,7 +122,7 @@ fun PosterPickerBottomSheet(
                         color = Color.White
                     )
                     Text(
-                        text = "${song.displayTitle} • ${song.artist}",
+                        text = "${song.displayTitle}, ${song.artist}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
@@ -150,7 +150,7 @@ fun PosterPickerBottomSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No alternate movie posters found for this track.",
+                        text = "No other covers found for this song",
                         color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )

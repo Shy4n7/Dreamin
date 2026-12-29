@@ -133,27 +133,13 @@ fun ArtistDetailScreen(
                             .align(Alignment.BottomStart)
                             .padding(horizontal = 20.dp, vertical = 16.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(DreaminShapes.small)
-                                .background(colors.primary.copy(alpha = 0.8f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                "ARTIST",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = profile.name,
+                            text = profile.name.uppercase(),
                             color = Color.White,
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
+                            letterSpacing = 2.5.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -162,59 +148,12 @@ fun ArtistDetailScreen(
 
             // Shuffle & Play Action Buttons Row
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            if (profile.topSongs.isNotEmpty()) {
-                                onShuffleAll(profile.topSongs.shuffled())
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        shape = DreaminShapes.medium,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary
-                        )
-                    ) {
-                        Icon(
-                            Icons.Filled.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Shuffle play",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    if (profile.topSongs.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSongClick(profile.topSongs.first()) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(colors.surfaceHighest)
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = "Play",
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
+                PlayAndShuffle(
+                    isEnabled = profile.topSongs.isNotEmpty(),
+                    onPlay = { onSongClick(profile.topSongs.first()) },
+                    onShuffle = { onShuffleAll(profile.topSongs.shuffled()) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
 
             // Popular Songs Header
@@ -236,7 +175,7 @@ fun ArtistDetailScreen(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = colors.primary, strokeWidth = 3.dp)
+                        CircularProgressIndicator(color = colors.onSurface, strokeWidth = 3.dp)
                     }
                 }
             } else if (profile.topSongs.isEmpty()) {

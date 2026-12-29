@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
@@ -26,13 +25,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shyan.dreamin.ui.theme.DreaminShapes
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
 /** Shown while the phone has no internet. Tapping it opens the downloads, which still play. */
 @Composable
 fun OfflineBar(onOpenDownloads: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalDreaminColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = DreaminShapes.large
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -58,7 +58,7 @@ fun OfflineBar(onOpenDownloads: () -> Unit, modifier: Modifier = Modifier) {
             "Your downloads",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = colors.primary
+            color = Color.White
         )
     }
 }

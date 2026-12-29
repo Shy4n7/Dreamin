@@ -144,7 +144,7 @@ internal fun HeaderMesh(
 
 /** A faint glow from the top edge, in the colour of the playing song. */
 @Composable
-private fun HeaderGlow(color: Color) {
+internal fun HeaderGlow(color: Color) {
     val glow by animateColorAsState(color, DreaminMotion.ambient(), label = "header_glow")
     Spacer(
         Modifier

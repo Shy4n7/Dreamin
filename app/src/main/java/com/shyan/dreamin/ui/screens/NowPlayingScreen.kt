@@ -1193,7 +1193,7 @@ fun NowPlayingScreen(
                                 ) { fav ->
                                     Icon(
                                         imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                        contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
+                                        contentDescription = if (fav) "Remove from favourites" else "Add to favourites",
                                         tint = favIconColor,
                                         modifier = Modifier.size(24.dp)
                                     )

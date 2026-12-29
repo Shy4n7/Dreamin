@@ -386,45 +386,13 @@ fun LibraryScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = (bottomPadding + 8.dp).coerceAtLeast(16.dp), start = 16.dp, end = 16.dp)
         ) {
-            Surface(
-                shape = DreaminShapes.medium,
-                color = colors.surfaceHigh,
-                tonalElevation = 6.dp,
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        val url = state.detectedSpotifyClipboardUrl ?: ""
-                        onImportSpotifyPlaylist(url)
-                        onDismissDetectedSpotifyLink()
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Spotify playlist detected", color = colors.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                        Text("Tap to import into your library", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                    }
-                    IconButton(
-                        onClick = onDismissDetectedSpotifyLink,
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
+            SpotifyLinkCard(
+                onImport = {
+                    onImportSpotifyPlaylist(state.detectedSpotifyClipboardUrl ?: "")
+                    onDismissDetectedSpotifyLink()
+                },
+                onDismiss = onDismissDetectedSpotifyLink
+            )
         }
     }
 
@@ -501,12 +469,14 @@ private fun LibraryPage(
         }
 
         items(state.spotifySyncAlerts, key = { "alert_${it.playlistId}" }, contentType = { "SpotifySyncAlert" }) { alert ->
-            SpotifySyncAlertBanner(
+            SpotifySyncCard(
                 alert = alert,
+                playlist = playlists.firstOrNull { it.id == alert.playlistId },
+                artworkUrls = state.playlistArtworks[alert.playlistId].orEmpty(),
+                isSyncing = state.isSyncingSpotifyPlaylist,
                 onSync = { onSyncSpotifyPlaylist(alert.playlistId) },
-                onDismiss = { onDismissSpotifySyncAlert(alert.playlistId) },
                 onUnlink = { onUnlinkSpotifyPlaylist(alert.playlistId) },
-                isSyncing = state.isSyncingSpotifyPlaylist
+                onDismiss = { onDismissSpotifySyncAlert(alert.playlistId) }
             )
         }
 
@@ -1029,112 +999,3 @@ fun StatsCard(modifier: Modifier = Modifier, label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
-
-@Composable
-fun SpotifySyncAlertBanner(
-    alert: com.shyan.dreamin.data.model.SpotifySyncAlert,
-    onSync: () -> Unit,
-    onDismiss: () -> Unit,
-    onUnlink: () -> Unit,
-    isSyncing: Boolean = false
-) {
-    val colors = LocalDreaminColors.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        shape = DreaminShapes.medium,
-        color = colors.surfaceHigh,
-        border = BorderStroke(1.dp, if (alert.isUnavailable) colors.surfaceHighest else colors.primary.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(DreaminShapes.small)
-                    .background(if (alert.isUnavailable) colors.surfaceHigh else colors.primary.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (alert.isUnavailable) Icons.Filled.LinkOff else Icons.Filled.Sync,
-                    contentDescription = null,
-                    tint = if (alert.isUnavailable) colors.onSurfaceVariant else colors.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (alert.isUnavailable) {
-                        "${alert.playlistName} is unavailable"
-                    } else {
-                        "${alert.newTrackCount} new ${if (alert.newTrackCount == 1) "song" else "songs"} in ${alert.playlistName}"
-                    },
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (alert.isUnavailable) "Spotify playlist is no longer public" else "Spotify playlist updated — tap to sync",
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            if (alert.isUnavailable) {
-                Button(
-                    onClick = onUnlink,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.surfaceHighest,
-                        contentColor = colors.onSurface
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    shape = DreaminShapes.small,
-                    modifier = Modifier.height(30.dp)
-                ) {
-                    Text("Keep local", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                }
-            } else {
-                Button(
-                    onClick = onSync,
-                    enabled = !isSyncing,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    shape = DreaminShapes.small,
-                    modifier = Modifier.height(30.dp)
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            color = Color.Black,
-                            strokeWidth = 1.5.dp
-                        )
-                    } else {
-                        Text("Sync now", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-}
-
