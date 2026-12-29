@@ -6,9 +6,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.shyan.dreamin.ui.components.AmbientSoundwaveHeader
 import com.shyan.dreamin.ui.components.AppLight
@@ -33,6 +36,7 @@ import com.shyan.dreamin.ui.components.LightView
 import com.shyan.dreamin.ui.theme.DreaminMotion
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
+/** How far the glow reaches from the top edge of the screen. */
 private val GLOW_HEIGHT = 240.dp
 private const val GLOW = 0.14f
 /** How far a list moves until the header above it has folded away. */
@@ -47,7 +51,6 @@ private const val MESH_FOLDED_PX = 400f
 @Stable
 class LitHeader {
     private var hiddenByPage: () -> Float by mutableStateOf({ 0f })
-    private var scrolledByPage: () -> Boolean by mutableStateOf({ false })
     private var hiddenBefore by mutableFloatStateOf(0f)
     private val change = Animatable(1f)
 
@@ -58,13 +61,10 @@ class LitHeader {
             return if (change.value == 1f) now else hiddenBefore + (now - hiddenBefore) * change.value
         }
 
-    val isScrolling: Boolean get() = scrolledByPage()
-
     /** Follows another page from now on. Its light fades over from what was on screen. */
-    internal suspend fun follow(isScrolling: () -> Boolean, hidden: () -> Float) {
+    internal suspend fun follow(hidden: () -> Float) {
         hiddenBefore = this.hidden
         change.snapTo(0f)
-        scrolledByPage = isScrolling
         hiddenByPage = hidden
         change.animateTo(1f, tween(DreaminMotion.DurationMedium, easing = FastOutSlowInEasing))
     }
@@ -72,11 +72,10 @@ class LitHeader {
 
 /** Gives the light behind the header to this page while it [isShown]. */
 @Composable
-internal fun LitHeaderPage(header: LitHeader, isShown: Boolean, isScrolling: () -> Boolean, hidden: () -> Float) {
-    val currentScrolling by rememberUpdatedState(isScrolling)
+internal fun LitHeaderPage(header: LitHeader, isShown: Boolean, hidden: () -> Float) {
     val currentHidden by rememberUpdatedState(hidden)
     LaunchedEffect(header, isShown) {
-        if (isShown) header.follow({ currentScrolling() }, { currentHidden() })
+        if (isShown) header.follow { currentHidden() }
     }
 }
 
@@ -85,18 +84,11 @@ internal fun LazyListState.headerFold(): Float =
     if (firstVisibleItemIndex == 0) (firstVisibleItemScrollOffset / HEADER_FOLD_PX).coerceIn(0f, 1f) else 1f
 
 /**
- * The app's light behind the [header] of Home and Library. It fades out as the header folds away and
- * rests while the page scrolls. A faint, still glow keeps the header from being plain black then.
+ * The app's light behind the [header] of Home and Library. It fades out as the header folds away, and
+ * rests once it has gone. A faint, still glow keeps the header from being plain black then.
  */
 @Composable
 internal fun HeaderLight(light: AppLight, glowColor: Color, header: LitHeader, modifier: Modifier = Modifier) {
-    LaunchedEffect(light, header) {
-        try {
-            snapshotFlow { header.isScrolling }.collect(light::hold)
-        } finally {
-            light.hold(false)
-        }
-    }
     LaunchedEffect(light, header) {
         try {
             snapshotFlow { header.hidden == 1f }.collect { light.isHomeCovered = it }
@@ -154,4 +146,19 @@ private fun HeaderGlow(color: Color) {
             .height(GLOW_HEIGHT)
             .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.copy(alpha = GLOW), Color.Transparent))) }
     )
+}
+
+/**
+ * Hides the rows that pass below a bar pinned to the top of a list, once [isPinned]. By then the light has
+ * faded, so this paints what is left there, the background with the glow, and no edge of the bar shows.
+ */
+@Composable
+internal fun Modifier.coversRowsWhen(glowColor: Color, isPinned: () -> Boolean): Modifier {
+    val background = LocalDreaminColors.current.background
+    val top = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    return drawBehind {
+        if (!isPinned()) return@drawBehind
+        drawRect(background)
+        drawRect(Brush.verticalGradient(listOf(glowColor.copy(alpha = GLOW), Color.Transparent), startY = -top, endY = GLOW_HEIGHT.toPx() - top))
+    }
 }

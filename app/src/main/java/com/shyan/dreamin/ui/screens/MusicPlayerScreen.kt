@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shyan.dreamin.data.model.AlbumItem
@@ -72,6 +73,7 @@ import com.shyan.dreamin.viewmodel.MusicPlayerViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+import com.shyan.dreamin.ui.components.LightPage
 import com.shyan.dreamin.ui.components.LightPlace
 import com.shyan.dreamin.ui.components.designPx
 import com.shyan.dreamin.ui.components.rememberAppLight
@@ -155,11 +157,15 @@ private fun MainAppScaffold(
     // One light for Home, Library and Now Playing. It belongs to Now Playing from the tap that opens it
     // until it has left the screen again, and rests when none of them can be seen.
     val isNowPlayingGone = nowPlayingVisibility.isIdle && !nowPlayingVisibility.currentState
+    // The playlist page has the light behind its header too.
+    val isHeaderUncovered = !detailCovers
     val lightPlace = when {
         isNowPlayingOpen || !isNowPlayingGone -> LightPlace.NowPlaying
-        !playlistVisibility.fullyShown() && !detailCovers -> LightPlace.Home
+        isHeaderUncovered -> LightPlace.Home
         else -> null
     }
+    var lastLightPage by remember { mutableStateOf<LightPage?>(null) }
+    val lightPage = lastLightPage?.takeIf { openPlaylistVisible && it.key == state.openPlaylistId }
     val light = rememberAppLight(
         isEnabled = state.lightBackgroundEnabled,
         songId = state.currentSong?.id,
@@ -171,7 +177,8 @@ private fun MainAppScaffold(
         isMoving = state.playbackState is PlaybackState.Playing || state.playbackState is PlaybackState.Loading,
         place = lightPlace,
         isGrown = isNowPlayingOpen,
-        isHomeInView = nowPlayingVisibility.currentState && !nowPlayingCovers
+        isHomeInView = isHeaderUncovered && !isNowPlayingGone && !nowPlayingCovers,
+        page = lightPage
     )
     // Android paints everything that is on the page, also what nobody can see. Under Now Playing that
     // was the whole home screen with its blurred bar, again in every frame.
@@ -205,8 +212,8 @@ private fun MainAppScaffold(
     )
     // One menu for every row and card, drawn above whatever is open.
     val itemMenu = remember(vm) { ItemMenu(loadPicks = vm::playlistPicks) }
-    // These pages cover the bottom bar with its messages, so the messages move on top of them.
-    val messagesOnTop = isNowPlayingOpen || state.selectedAlbum != null || state.selectedArtistProfile != null
+    // Now Playing covers the bottom bar with its messages, so the messages move on top of it.
+    val messagesOnTop = isNowPlayingOpen
     val navScreens = Screen.entries
     val trendingCharts = state.trendingCharts
     val onHomeSongClick = remember(onOpenNowPlaying) {
@@ -215,14 +222,21 @@ private fun MainAppScaffold(
     val onSongClickFromList = remember(onOpenNowPlaying) {
         { song: Song, list: List<Song> -> vm.playSongFromList(song, list); onOpenNowPlaying() }
     }
-    val onHomeShuffleFab = remember(onOpenNowPlaying, trendingCharts) {
-        {
-            val seed = trendingCharts.randomOrNull()
-            if (seed != null) {
-                vm.playSong(seed)
-                onOpenNowPlaying()
-            }
-        }
+    val onHomeShuffleFab = remember(onOpenNowPlaying) { { vm.shuffleMySongs(onOpenNowPlaying) } }
+    val onRandomChartSong = remember(onOpenNowPlaying) { { vm.playRandomChartSong(onOpenNowPlaying) } }
+    val hasOwnSongs = state.favorites.isNotEmpty() || state.downloadedSongs.isNotEmpty() || state.playlists.any { it.songCount > 0 }
+    var bottomAction by remember { mutableStateOf<BottomAction?>(null) }
+    val libraryActions = remember(vm) {
+        LibraryActions(
+            loadOwnSongs = vm::ownSongs,
+            toggleFavourite = vm::toggleFavoriteFor,
+            loadDownloadOffer = vm::downloadOffer,
+            download = vm::downloadMany,
+            downloadAll = { vm.download(SongSource.Many(it)) },
+            downloadPlanNow = vm::downloadPlanNow,
+            cancelDownloadPlan = vm::cancelDownloadPlan,
+            removeDownloads = vm::removeDownloads
+        )
     }
     val onLibraryPlayPlaylist = remember(onOpenNowPlaying) {
         { id: Long -> vm.playSongsFromPlaylist(id); onOpenNowPlaying() }
@@ -239,7 +253,8 @@ private fun MainAppScaffold(
             if (idx > 0) onScreenChange(navScreens[idx - 1])
         }
     }
-    BackHandler(enabled = (openLibraryList != null || openNight != null) && currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
+    val isLibraryOnTop = currentScreen == Screen.Library && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null
+    BackHandler(enabled = (openLibraryList != null || openNight != null) && isLibraryOnTop) {
         if (openNight != null) openNight = null else openLibraryList = null
     }
     BackHandler(enabled = isYourDreaminOpen && currentScreen == Screen.Home && !isNowPlayingOpen && !isRecognizeMusicOpen && state.openPlaylistId == null && state.selectedAlbum == null) {
@@ -297,13 +312,26 @@ private fun MainAppScaffold(
                             onOpenDownloads = openDownloads
                         )
                     }
+                    // The last action stays while it fades out.
+                    val shownAction = remember { arrayOfNulls<BottomAction>(1) }
+                    bottomAction?.let { shownAction[0] = it }
+                    val actionShare = animateFloatAsState(if (bottomAction != null) 1f else 0f, tween(DreaminMotion.DurationShort), label = "bottom_action")
+                    Box {
+                    // Before anything plays, the bar has the song from last time and goes on where it stopped.
+                    val waitingSong = state.lastSession?.takeIf { state.currentSong == null }?.let { BarSong(it.song, 0, 1) }
+                    val isSongWaiting = waitingSong != null
                     BottomBar(
+                        modifier       = Modifier
+                            .graphicsLayer { alpha = 1f - actionShare.value }
+                            .then(if (bottomAction != null) Modifier.clearAndSetSemantics { } else Modifier),
                         currentScreen  = currentScreen,
                         onScreenChange = { screen ->
                             isRecognizeMusicOpen = false
                             if (state.openPlaylistId != null) {
                                 vm.closePlaylist()
                             }
+                            vm.closeAlbum()
+                            vm.closeArtistProfile()
                             if (screen == Screen.Home && state.isSearchActive) {
                                 keyboard?.hide()
                                 vm.clearSearch()
@@ -313,23 +341,30 @@ private fun MainAppScaffold(
                             isYourDreaminOpen = false
                             onScreenChange(screen)
                         },
-                        playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) },
+                        playing        = state.currentSong?.let { BarSong(it, state.currentQueueIndex, state.queue.size) } ?: waitingSong,
                         playbackState  = state.playbackState,
                         progressFlow   = vm.progressFlow,
                         skipEvents     = vm.skipEvents,
                         isSongOpen     = isNowPlayingOpen,
-                        onOpenSong     = onOpenNowPlaying,
-                        onPlayPause    = vm::togglePlayPause,
-                        onNext         = vm::playNext,
-                        onPrevious     = vm::playPrevious,
+                        onOpenSong     = if (isSongWaiting) onResumeSession else onOpenNowPlaying,
+                        onPlayPause    = if (isSongWaiting) vm::resumeLastSession else vm::togglePlayPause,
+                        onNext         = if (isSongWaiting) vm::resumeLastSession else vm::playNext,
+                        onPrevious     = if (isSongWaiting) vm::resumeLastSession else vm::playPrevious,
                         dominantColor  = Color(state.dominantColor),
                         hazeState      = hazeState
                     )
+                    val isActionShown by remember { derivedStateOf { actionShare.value > 0f } }
+                    shownAction[0]?.takeIf { isActionShown || bottomAction != null }?.let { action ->
+                        BottomActionBar(action, hazeState, Modifier.graphicsLayer { alpha = actionShare.value })
+                    }
+                    }
                 }
             }
         ) { padding ->
             val openPlaylist = state.openPlaylistId?.let { id -> state.playlists.find { it.id == id } }
             val isPlaylistOpen = openPlaylist != null
+            // The playlist page has no background with the light behind it, so the page below fades out.
+            val playlistCover = animateFloatAsState(if (isPlaylistOpen) 1f else 0f, tween(DreaminMotion.DurationShort), label = "playlist_cover")
             val isHome = currentScreen == Screen.Home
             val isLibrary = currentScreen == Screen.Library
             val isHomeInFront = isHome && !isYourDreaminOpen
@@ -372,7 +407,7 @@ private fun MainAppScaffold(
                 // The light behind the header, which stays where it is when Home and Library change places.
                 val headerLight = light?.takeIf { it.isAvailable }
                 if (headerLight != null) {
-                    HeaderLight(headerLight, Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
+                    HeaderLight(headerLight, lightPage?.dominant ?: Color(state.dominantColor), litHeader, Modifier.zIndex(-1f))
                 } else {
                     CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides tabAmbient) {
                         HeaderMesh(
@@ -392,7 +427,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = tabAlpha(homeAlpha)
+                                alpha = tabAlpha(homeAlpha) * (1f - playlistCover.value)
                                 translationX = homeParallaxX * size.width
                             }
                             .zIndex(if (isHomeInFront && !isPlaylistOpen) 1f else 0f)
@@ -407,7 +442,7 @@ private fun MainAppScaffold(
                             currentSong              = state.currentSong,
                             light                    = headerLight,
                             litHeader                = litHeader,
-                            isShown                  = isHomeInFront,
+                            isShown                  = isHomeInFront && !isPlaylistOpen,
                             isSearchActive           = state.isSearchActive,
                             searchQuery              = state.searchQuery,
                             searchResults            = state.searchResults,
@@ -425,6 +460,8 @@ private fun MainAppScaffold(
                             onSongClickFromList      = onSongClickFromList,
                             onAlbumClick             = vm::openAlbum,
                             onShuffleFab             = onHomeShuffleFab,
+                            hasOwnSongs              = hasOwnSongs,
+                            onRandomChartSong        = onRandomChartSong,
                             onAddToQueue             = vm::addToQueue,
                             onSearchChange           = vm::setSearchQuery,
                             onClearSearch            = vm::clearSearch,
@@ -497,7 +534,7 @@ private fun MainAppScaffold(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = tabAlpha(libraryAlpha)
+                                alpha = tabAlpha(libraryAlpha) * (1f - playlistCover.value)
                                 translationX = libraryParallaxX * size.width
                             }
                             .zIndex(if (isLibrary && !isPlaylistOpen) 1f else 0f)
@@ -507,6 +544,9 @@ private fun MainAppScaffold(
                         ) {
                         val nights by vm.nights.collectAsStateWithLifecycle()
                         val coverColors by vm.coverColors.collectAsStateWithLifecycle()
+                        val downloadSizes by vm.downloadSizes.collectAsStateWithLifecycle()
+                        val downloadPlan by vm.downloadPlan.collectAsStateWithLifecycle()
+                        val isDownloadingPlan by vm.isDownloadingPlan.collectAsStateWithLifecycle()
                         LibraryScreen(
                             bottomPadding            = padding.calculateBottomPadding(),
                             openList                 = openLibraryList,
@@ -516,7 +556,8 @@ private fun MainAppScaffold(
                             onOpenNight              = { openNight = it },
                             onPlaySongs              = { songs, isShuffled -> vm.play(SongSource.Many(songs), isShuffled) { onOpenNowPlaying() } },
                             litHeader                = litHeader,
-                            isShown                  = isLibrary,
+                            isShown                  = isLibrary && !isPlaylistOpen,
+                            isOnTop                  = isLibraryOnTop,
                             state                    = state,
                             onCreatePlaylist         = { name, coverUri -> vm.createPlaylist(name, coverUri) },
                             onPlayPlaylist           = onLibraryPlayPlaylist,
@@ -536,64 +577,83 @@ private fun MainAppScaffold(
                             onSyncSpotifyPlaylist    = vm::syncSpotifyPlaylist,
                             onDismissSpotifySyncAlert = vm::dismissSpotifySyncAlert,
                             onUnlinkSpotifyPlaylist  = vm::unlinkSpotifyPlaylist,
-                            onAddToQueue             = vm::addToQueue
+                            onAddToQueue             = vm::addToQueue,
+                            downloadSizes            = downloadSizes,
+                            downloadPlan             = downloadPlan,
+                            isDownloadingPlan        = isDownloadingPlan,
+                            actions                  = libraryActions,
+                            onBottomAction           = { bottomAction = it }
                         )
                         }
                     }
                 }
 
-                // 3. Playlist Detail Screen (Seamless horizontal slide transition + persistent bottom bar)
+                // 3. Playlist Detail Screen (slides in over the page below, which fades: neither has a background)
                 AnimatedVisibility(
                     visibleState = playlistVisibility,
                     enter = slideInHorizontally(
-                        initialOffsetX = { it },
+                        initialOffsetX = { it / 4 },
                         animationSpec = DreaminMotion.standard()
                     ) + fadeIn(tween(DreaminMotion.DurationMedium)),
                     exit = slideOutHorizontally(
-                        targetOffsetX = { it },
+                        targetOffsetX = { it / 4 },
                         animationSpec = DreaminMotion.standard()
-                    ) + fadeOut(tween(DreaminMotion.DurationMedium)),
+                    ) + fadeOut(tween(DreaminMotion.DurationShort)),
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(2f)
                 ) {
+                    // Closing a playlist empties the state at once, but the page is still leaving then.
+                    val leaving = remember { LeavingPlaylist() }
                     if (openPlaylist != null) {
+                        leaving.playlist = openPlaylist
+                        leaving.songs = state.openPlaylistSongs
+                    }
+                    val shownPlaylist = leaving.playlist
+                    val playlistSongs = leaving.songs
+                    if (shownPlaylist != null) {
                         CompositionLocalProvider(com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled provides playlistAmbient) {
                         PlaylistDetailScreen(
-                            playlist = openPlaylist,
-                            songs = state.openPlaylistSongs,
+                            playlist = shownPlaylist,
+                            songs = playlistSongs,
                             bottomPadding = padding.calculateBottomPadding(),
-                            initialArtworkUrl = openPlaylist.coverUrl ?: state.playlistArtworks[openPlaylist.id]?.firstOrNull(),
+                            initialArtworkUrl = shownPlaylist.coverUrl ?: state.playlistArtworks[shownPlaylist.id]?.firstOrNull(),
                             currentSong = state.currentSong,
                             playbackState = state.playbackState,
                             onPlayPause = vm::togglePlayPause,
-                            downloadedSongIds = remember(state.downloads, state.openPlaylistSongs) {
-                                state.openPlaylistSongs.filter(state.downloads::contains).mapTo(HashSet()) { it.id }
+                            downloadedSongIds = remember(state.downloads, playlistSongs) {
+                                playlistSongs.filter(state.downloads::contains).mapTo(HashSet()) { it.id }
                             },
                             downloadingSongIds = state.downloadingSongIds,
                             onBack = vm::closePlaylist,
-                            onSongClick = { song -> vm.playSongFromPlaylist(song, state.openPlaylistSongs); onOpenNowPlaying() },
-                            onPlayAll = { vm.playSongsFromPlaylist(openPlaylist.id); onOpenNowPlaying() },
-                            onShuffle = { vm.shuffleAndPlayPlaylist(state.openPlaylistSongs); onOpenNowPlaying() },
-                            onDownloadAll = { vm.downloadAllSongsInPlaylist(state.openPlaylistSongs) },
+                            onSongClick = { song, songs -> vm.playSongFromPlaylist(song, songs); onOpenNowPlaying() },
+                            onPlaySongs = { songs, isShuffled ->
+                                if (isShuffled) vm.shuffleAndPlayPlaylist(songs) else vm.playSongFromPlaylist(songs.first(), songs)
+                                onOpenNowPlaying()
+                            },
+                            onDownloadAll = { vm.downloadAllSongsInPlaylist(playlistSongs) },
                             onDownloadSong = vm::downloadSong,
-                            onRemoveSong = { songId -> vm.removeSongFromPlaylist(openPlaylist.id, songId) },
-                            onRemoveSongs = { songIds -> vm.removeSongsFromPlaylist(openPlaylist.id, songIds) },
-                            onReorderSong = { from, to -> vm.reorderPlaylistSongs(openPlaylist.id, from, to) },
-                            onReorderFinished = { vm.commitPlaylistOrder(openPlaylist.id) },
-                            onRename = { newName -> vm.renamePlaylist(openPlaylist.id, newName) },
-                            onUpdateCover = { uri -> vm.updatePlaylistCover(openPlaylist.id, uri) },
-                            onAddSong = { song -> vm.addSongToPlaylist(openPlaylist.id, song) },
+                            onRemoveSong = { songId -> vm.removeSongFromPlaylist(shownPlaylist.id, songId) },
+                            onRemoveSongs = { songIds -> vm.removeSongsFromPlaylist(shownPlaylist.id, songIds) },
+                            onReorderSong = { from, to -> vm.reorderPlaylistSongs(shownPlaylist.id, from, to) },
+                            onReorderFinished = { vm.commitPlaylistOrder(shownPlaylist.id) },
+                            onRename = { newName -> vm.renamePlaylist(shownPlaylist.id, newName) },
+                            onUpdateCover = { uri -> vm.updatePlaylistCover(shownPlaylist.id, uri) },
+                            onAddSong = { song -> vm.addSongToPlaylist(shownPlaylist.id, song) },
                             onSearchOnline = vm::searchSongsDirect,
                             onAddToQueue = vm::addToQueue,
                             onUpdateSongArtwork = { song, poster -> vm.updateSongArtworkAcrossApp(song.id, poster) },
-                            onSyncSpotify = { vm.syncSpotifyPlaylist(openPlaylist.id) },
+                            onSyncSpotify = { vm.syncSpotifyPlaylist(shownPlaylist.id) },
                             isSyncingSpotify = state.isSyncingSpotifyPlaylist,
                             spotifySyncResult = state.spotifySyncResult,
                             quickPickSongs = remember(state.favorites, state.trendingCharts, state.recentlyPlayed) {
                                 (state.favorites + state.trendingCharts + state.recentlyPlayed).distinctBy { it.id }
                             },
-                            ambientDominantColor = Color(state.dominantColor)
+                            ambientDominantColor = Color(state.dominantColor),
+                            isShown = isPlaylistOpen,
+                            isLit = headerLight != null,
+                            litHeader = litHeader,
+                            onLight = { lastLightPage = it }
                         )
                         }
                     }
@@ -612,7 +672,7 @@ private fun MainAppScaffold(
                     ) + fadeOut(tween(DreaminMotion.DurationMedium)),
                     modifier = Modifier
                         .fillMaxSize()
-                        .zIndex(2.5f)
+                        .zIndex(2.1f)
                 ) {
                     RecognizeMusicScreen(
                         state = state,
@@ -624,6 +684,72 @@ private fun MainAppScaffold(
                         onOpenNowPlaying = onOpenNowPlaying,
                         onBack = { isRecognizeMusicOpen = false }
                     )
+                }
+
+                // 5. An album, and an artist on top of it. The bar with the playing song stays below them.
+                AnimatedVisibility(
+                    visibleState = albumVisibility,
+                    enter = slideInVertically(
+                        animationSpec = DreaminMotion.standard()
+                    ) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = slideOutVertically(
+                        animationSpec = DreaminMotion.standard()
+                    ) { it } + fadeOut(tween(DreaminMotion.DurationMedium)),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(2.3f)
+                ) {
+                    val album = state.selectedAlbum
+                    if (album != null) {
+                        AlbumDetailScreen(
+                            album             = album,
+                            currentSongId     = state.currentSong?.id,
+                            onBack            = vm::closeAlbum,
+                            bottomPadding     = padding.calculateBottomPadding(),
+                            onSongClick       = { song -> vm.playAlbum(album, song); onOpenNowPlaying() },
+                            onPlayAll         = { vm.playAlbum(album); onOpenNowPlaying() },
+                            onShuffleAll      = {
+                                if (album.songs.isNotEmpty()) {
+                                    vm.shuffleAndPlayList(album.songs)
+                                    onOpenNowPlaying()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visibleState = artistVisibility,
+                    enter = scaleIn(
+                        initialScale = 0.93f,
+                        animationSpec = DreaminMotion.emphasized()
+                    ) + slideInVertically(
+                        animationSpec = DreaminMotion.emphasized()
+                    ) { artistSlidePx } + fadeIn(tween(DreaminMotion.DurationMedium)),
+                    exit = scaleOut(
+                        targetScale = 0.93f,
+                        animationSpec = DreaminMotion.emphasized()
+                    ) + slideOutVertically(
+                        animationSpec = DreaminMotion.emphasized()
+                    ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
+                    modifier = Modifier.fillMaxSize().zIndex(2.4f)
+                ) {
+                    val profile = state.selectedArtistProfile
+                    if (profile != null) {
+                        ArtistDetailScreen(
+                            profile = profile,
+                            currentSongId = state.currentSong?.id,
+                            onBack = vm::closeArtistProfile,
+                            bottomPadding = padding.calculateBottomPadding(),
+                            onSongClick = { song -> vm.playSong(song); onOpenNowPlaying() },
+                            onShuffleAll = { songs ->
+                                if (songs.isNotEmpty()) {
+                                    vm.shuffleAndPlayList(songs)
+                                    onOpenNowPlaying()
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -643,71 +769,6 @@ private fun MainAppScaffold(
                         indication = null
                     ) { onCloseNowPlaying() }
             )
-        }
-
-        // 4. Album Detail Screen overlay (slides in from bottom, over home)
-        AnimatedVisibility(
-            visibleState = albumVisibility,
-            enter = slideInVertically(
-                animationSpec = DreaminMotion.standard()
-            ) { it } + fadeIn(tween(DreaminMotion.DurationMedium)),
-            exit = slideOutVertically(
-                animationSpec = DreaminMotion.standard()
-            ) { it } + fadeOut(tween(DreaminMotion.DurationMedium)),
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(3f)
-                .then(unlessCovered)
-        ) {
-            val album = state.selectedAlbum
-            if (album != null) {
-                AlbumDetailScreen(
-                    album             = album,
-                    currentSongId     = state.currentSong?.id,
-                    onBack            = vm::closeAlbum,
-                    onSongClick       = { song -> vm.playAlbum(album, song); onOpenNowPlaying() },
-                    onPlayAll         = { vm.playAlbum(album); onOpenNowPlaying() },
-                    onShuffleAll      = {
-                        if (album.songs.isNotEmpty()) {
-                            vm.shuffleAndPlayList(album.songs)
-                            onOpenNowPlaying()
-                        }
-                    }
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visibleState = artistVisibility,
-            enter = scaleIn(
-                initialScale = 0.93f,
-                animationSpec = DreaminMotion.emphasized()
-            ) + slideInVertically(
-                animationSpec = DreaminMotion.emphasized()
-            ) { artistSlidePx } + fadeIn(tween(DreaminMotion.DurationMedium)),
-            exit = scaleOut(
-                targetScale = 0.93f,
-                animationSpec = DreaminMotion.emphasized()
-            ) + slideOutVertically(
-                animationSpec = DreaminMotion.emphasized()
-            ) { artistSlidePx } + fadeOut(tween(DreaminMotion.DurationMedium)),
-            modifier = Modifier.fillMaxSize().zIndex(3.5f).then(unlessCovered)
-        ) {
-            val profile = state.selectedArtistProfile
-            if (profile != null) {
-                ArtistDetailScreen(
-                    profile = profile,
-                    currentSongId = state.currentSong?.id,
-                    onBack = vm::closeArtistProfile,
-                    onSongClick = { song -> vm.playSong(song); onOpenNowPlaying() },
-                    onShuffleAll = { songs ->
-                        if (songs.isNotEmpty()) {
-                            vm.shuffleAndPlayList(songs)
-                            onOpenNowPlaying()
-                        }
-                    }
-                )
-            }
         }
 
         // NowPlaying full-screen sheet overlay (Topmost in stack)
@@ -782,6 +843,12 @@ private fun MainAppScaffold(
 }
 
 private fun MutableTransitionState<Boolean>.fullyShown(): Boolean = isIdle && currentState
+
+/** What the playlist page shows while it slides away. */
+private class LeavingPlaylist {
+    var playlist: com.shyan.dreamin.data.local.Playlist? = null
+    var songs: List<Song> = emptyList()
+}
 
 private const val ARTIST_SLIDE_DESIGN_PX = 70f
 

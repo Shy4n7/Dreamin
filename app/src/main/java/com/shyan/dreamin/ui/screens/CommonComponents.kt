@@ -123,6 +123,7 @@ internal fun readableOn(button: Color): Color {
 /**
  * Renders an individual song item with album art, title, artist, playback indicator,
  * queue action, and an overflow menu (Add to playlist, Add to queue, Go to album, Download).
+ * With a [size], which is how large its file is, that takes the place of the playlist button.
  */
 @Composable
 fun SongRow(
@@ -130,7 +131,8 @@ fun SongRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onAddToQueue: () -> Unit,
-    rank: Int? = null
+    rank: Int? = null,
+    size: String? = null
 ) {
     val colors = LocalDreaminColors.current
     val menu = LocalItemMenu.current
@@ -352,7 +354,8 @@ fun SongRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
+                if (size != null) SizeText(size)
+                else IconButton(onClick = { menu.addToPlaylist(song) }, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.AutoMirrored.Outlined.PlaylistAdd,
                         contentDescription = "Add to playlist",

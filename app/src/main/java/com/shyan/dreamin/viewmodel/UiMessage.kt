@@ -3,7 +3,9 @@ package com.shyan.dreamin.viewmodel
 data class UiMessage(
     val text: String,
     val actionLabel: String? = null,
-    val onAction: (() -> Unit)? = null
+    val onAction: (() -> Unit)? = null,
+    /** Runs when the message leaves without its action having been taken. */
+    val onGone: (() -> Unit)? = null
 )
 
 internal fun songsLabel(count: Int): String = if (count == 1) "1 song" else "$count songs"
