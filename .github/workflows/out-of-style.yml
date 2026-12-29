@@ -1,0 +1,31 @@
+name: Dreamin out of style check (temporary)
+on:
+  push:
+    branches: [tmp/out-of-style-check]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    if: "contains(github.event.head_commit.message, '[pictures]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-34 }
+      - run: |
+          mkdir -p ~/.gradle; echo "org.gradle.java.home=$JAVA_HOME" >> ~/.gradle/gradle.properties
+          for n in 1 2 3; do timeout 1500 bash ./gradlew testDebugUnitTest --continue --tests '*HuntRoboTest' > out.txt 2>&1 && break; grep -q 'code: 429\|code 429' out.txt || break; sleep 60; done
+          grep -vE '^SHOT' out.txt | cut -c1-600 | tail -300
+          ls app/build/shots
+          cd app/build/shots; pip -q install pillow; python3 - <<'P'
+          import base64, io, glob
+          from PIL import Image
+          for f in sorted(glob.glob('*.png')):
+              im = Image.open(f).convert('RGB'); im = im.resize((720, 720*im.height//im.width)); b = io.BytesIO(); im.save(b, 'JPEG', quality=88)
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 3000): print('SHOT', f[:-4], '%03d' % (i//3000), t[i:i+3000])
+          P
