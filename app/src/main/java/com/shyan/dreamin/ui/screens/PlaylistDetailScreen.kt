@@ -141,8 +141,7 @@ private fun formatTotalPlaylistDuration(songs: List<Song>): String {
 enum class PlaylistSortOrder(val label: String) {
     Custom("Custom"),
     Title("Title"),
-    Artist("Artist"),
-    Duration("Duration")
+    Artist("Artist")
 }
 
 
@@ -370,7 +369,6 @@ fun PlaylistDetailScreen(
             PlaylistSortOrder.Custom -> songs
             PlaylistSortOrder.Title -> sortByPrecomputedKey(songs, sortAscending) { it.displayTitle.lowercase() }
             PlaylistSortOrder.Artist -> sortByPrecomputedKey(songs, sortAscending) { it.artist.lowercase() }
-            PlaylistSortOrder.Duration -> if (sortAscending) songs.sortedBy { it.duration } else songs.sortedByDescending { it.duration }
         }
     }
     val finder = remember(sortedSongs) { SongFinder(sortedSongs) }
@@ -622,7 +620,6 @@ fun PlaylistDetailScreen(
                                                         PlaylistSortOrder.Custom -> Icons.Outlined.Reorder
                                                         PlaylistSortOrder.Title -> Icons.Outlined.SortByAlpha
                                                         PlaylistSortOrder.Artist -> Icons.Outlined.Person
-                                                        PlaylistSortOrder.Duration -> Icons.Outlined.Schedule
                                                     },
                                                     isChosen = sortOrder == order,
                                                     direction = if (order == PlaylistSortOrder.Custom) null else if (sortAscending) "Asc" else "Desc"
