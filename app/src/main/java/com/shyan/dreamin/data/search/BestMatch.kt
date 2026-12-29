@@ -17,9 +17,13 @@ object BestMatch {
     private const val MIN_PLAYS = 250_000L
     /** One word is the name of many songs, so it takes a well known one. */
     private const val MIN_PLAYS_ONE_WORD = 1_000_000L
+    /** A song played this much is meant even when a film in the person's own language has its name. */
+    private const val A_HIT = 30_000_000L
     /** How alike two spellings are that sound the same, from 0 to 1. */
     private const val SAME_WORD = 0.93
     private const val CLOSE_SPELLING = 0.95
+    /** With this many sounds in a row alike, two spellings are one name, as "kaakka kaakka" and "Kaakha Kaakha". */
+    private const val LONG_NAME = 7
     /** A longer title that starts with the search beats the exact one only when it is played this much more. */
     private const val MUCH_MORE = 20
     private const val SMALLEST_FILM = 3
@@ -36,11 +40,13 @@ object BestMatch {
         private val core = text.replace(ARTICLE, "")
         val plain = core.lowercase().replace(PLAIN, "")
         private val sound = IntelliMatchEngine.normalizePhonetics(core).replace("ae", "e")
+        private val roughSound = LatinNames.soundsOf(core)
         val words = core.trim().split(' ').filter { it.isNotBlank() }
 
         fun matches(other: Name) = isSameAs(other) || isCloseTo(other)
 
         fun isSameAs(other: Name) = plain == other.plain ||
+            (roughSound.length >= LONG_NAME && roughSound == other.roughSound) ||
             (sound.length >= 4 && sound == other.sound && IntelliMatchEngine.jaroWinkler(plain, other.plain) >= SAME_WORD)
 
         private fun isCloseTo(other: Name) =
@@ -72,8 +78,12 @@ object BestMatch {
         // The film in the person's own language, else one whose songs were found too, else the only one there is.
         val film = films.firstOrNull { rank(it.language) == 0 && languages.isNotEmpty() }
             ?: films.filter { playsOf(it) > 0 }.minByOrNull { rank(it.language) }
-            ?: films.minByOrNull { rank(it.language) }?.takeIf { f -> asked.plain.length > 4 && films.all { sameYears(it, f) } }
-        val filmPlays = songs.filter { s -> nameOf(s.album).matches(asked) && !FROM.containsMatchIn(s.title) }.maxOfOrNull { it.playCount } ?: 0L
+            ?: films.minByOrNull { rank(it.language) }?.takeIf { f ->
+                asked.plain.length > 4 && films.all { sameYears(it, f) } &&
+                    // Someone who hears Tamil may mean the Tamil song of that name.
+                    songs.none { rank(it.language) < rank(f.language) && nameOf(it.title).isSameAs(asked) }
+            }
+        val filmPlays = songs.filter { s -> s.language == film?.language && nameOf(s.album).matches(asked) && !FROM.containsMatchIn(s.title) }.maxOfOrNull { it.playCount } ?: 0L
 
         val playsNeeded = if (asked.words.size == 1) MIN_PLAYS_ONE_WORD else MIN_PLAYS
         val known = songs.filter {
@@ -87,7 +97,11 @@ object BestMatch {
         return when {
             film == null -> song?.takeUnless { isWordAdded }?.let { BestResult.Track(it) }
             isWordAdded && filmPlays == 0L -> null
-            song == null || song === longer || song.playCount <= filmPlays || nameOf(song.album).isSameAs(asked) -> BestResult.Movie(film)
+            // "raja rani" is the Tamil film for someone who hears Tamil, not a Bengali song that some people play.
+            song != null && song === exact && rank(film.language) < rank(song.language) && song.playCount < A_HIT -> BestResult.Movie(film)
+            // The very name of a film beats a song whose name is only close to it.
+            song != null && song === exact && !nameOf(song.title).isSameAs(asked) && nameOf(film.title).isSameAs(asked) -> BestResult.Movie(film)
+            song == null || song === longer || song.playCount <= filmPlays || (song.language == film.language && nameOf(song.album).isSameAs(asked)) -> BestResult.Movie(film)
             else -> BestResult.Track(song)
         }
     }

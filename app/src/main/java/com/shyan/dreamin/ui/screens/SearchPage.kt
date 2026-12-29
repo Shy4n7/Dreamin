@@ -100,6 +100,7 @@ import com.shyan.dreamin.data.model.SearchList
 import com.shyan.dreamin.data.model.SearchSections
 import com.shyan.dreamin.data.model.SearchTop
 import com.shyan.dreamin.data.model.Song
+import com.shyan.dreamin.data.model.languageToShow
 import com.shyan.dreamin.data.model.sections
 import com.shyan.dreamin.data.model.withKnownYear
 import com.shyan.dreamin.data.search.SameSongs
@@ -285,7 +286,7 @@ internal fun SearchPage(
                 }
             }
             SearchFilter.Movies -> filterResults(shown.page.movies, "No movies found for", DreaminShapes.medium, actions.retryFilter) { movies ->
-                items(movies, key = { "movie_${it.id}" }, contentType = { "Movie" }) { MovieRow(shown.page.top.withKnownYear(it)) { onAlbumClick(it) } }
+                items(movies, key = { "movie_${it.id}" }, contentType = { "Movie" }) { MovieRow(shown.page.top.withKnownYear(it), movies.languageToShow(it)) { onAlbumClick(it) } }
             }
             SearchFilter.Artists -> filterResults(shown.page.artists, "No artist found for", CircleShape, actions.retryFilter) { artists ->
                 items(artists, key = { "artist_${it.id}" }, contentType = { "Artist" }) { ArtistRow(it) { actions.openArtist(it) } }
@@ -448,7 +449,7 @@ private fun LazyListScope.allResults(
         item(key = "albums_heading", contentType = "Heading") { Heading("Albums") }
         item(key = "albums", contentType = "Albums") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(sections.albums, key = { it.id }, contentType = { "Album" }) { album -> AlbumCard(top.withKnownYear(album)) { onAlbumClick(album) } }
+                items(sections.albums, key = { it.id }, contentType = { "Album" }) { album -> AlbumCard(top.withKnownYear(album), sections.albums.languageToShow(album)) { onAlbumClick(album) } }
             }
         }
     }
@@ -736,13 +737,13 @@ private fun PlaceholderText() {
 }
 
 @Composable
-private fun MovieRow(album: AlbumItem, onClick: () -> Unit) {
+private fun MovieRow(album: AlbumItem, language: String, onClick: () -> Unit) {
     val menu = LocalItemMenu.current
     PlainRow(
         coverUrl = album.displayArtworkUrl,
         cover = DreaminShapes.medium,
         name = shortTitle(album),
-        line = listOf(album.year, songCount(album), knownArtist(album)).filter { it.isNotBlank() }.joinToString(", "),
+        line = listOf(language, album.year, songCount(album), knownArtist(album)).filter { it.isNotBlank() }.joinToString(", "),
         onClick = onClick,
         onLongClick = { menu.openAlbum(album) }
     ) { MoreOptionsButton(onClick = { menu.openAlbum(album) }) }
@@ -796,7 +797,7 @@ private fun PlainRow(
 
 /** A cover in the row of albums. */
 @Composable
-private fun AlbumCard(album: AlbumItem, onClick: () -> Unit) {
+private fun AlbumCard(album: AlbumItem, language: String, onClick: () -> Unit) {
     val colors = LocalDreaminColors.current
     val menu = LocalItemMenu.current
     val haptic = rememberDreaminHaptics()
@@ -814,7 +815,7 @@ private fun AlbumCard(album: AlbumItem, onClick: () -> Unit) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    listOf(album.year, songCount(album)).filter { it.isNotBlank() }.joinToString(", "),
+                    listOf(language, album.year, songCount(album)).filter { it.isNotBlank() }.joinToString(", "),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }

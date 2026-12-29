@@ -89,6 +89,10 @@ fun SearchTop.sections(songs: List<Song>, albums: List<AlbumItem>): SearchSectio
     )
 }
 
+/** "Tamil" or "Telugu" when the list has [album]'s name in another language too, and "" when it does not. */
+fun List<AlbumItem>.languageToShow(album: AlbumItem): String =
+    if (any { it.title.equals(album.title, ignoreCase = true) && it.language != album.language }) album.language.replaceFirstChar(Char::uppercase) else ""
+
 /** [album] with the year that the songs of the shown film gave, so that the page never says two years for one film. */
 fun SearchTop.withKnownYear(album: AlbumItem): AlbumItem {
     val year = movie?.takeIf { it.id == album.id }?.year.orEmpty()

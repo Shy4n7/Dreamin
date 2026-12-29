@@ -98,6 +98,16 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
         LyricLineMatch.pickSong(found, searches, inCatalog.awaitAll().flatten() + onYouTubeMusic.await() + uploads)
     }
 
+    /** The titles that YouTube Music finds for [name], which it also understands in Tamil script. Empty when it can't be asked. */
+    suspend fun titlesFor(name: String): List<String> = try {
+        withTimeoutOrNull(TITLES_TIMEOUT_MS) { withContext(Dispatchers.IO) { searchYouTubeMusic(name) } }.orEmpty().map { it.title }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.d(TAG, "Title lookup failed: ${e.message}")
+        emptyList()
+    }
+
     private suspend fun searchYouTubeMusic(query: String): List<VideoHit>? {
         val json = youTubeSearch("music.youtube.com", "WEB_REMIX", "1.20250101.01.00", query) ?: return null
         val hits = mutableListOf<VideoHit>()
@@ -176,6 +186,7 @@ class LyricLineSearch(private val catalog: CatalogRepository) {
     private companion object {
         const val TAG = "LyricLineSearch"
         const val TIMEOUT_MS = 8_000L
+        const val TITLES_TIMEOUT_MS = 2_500L
         const val NAMES_AT_ONCE = 4
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
