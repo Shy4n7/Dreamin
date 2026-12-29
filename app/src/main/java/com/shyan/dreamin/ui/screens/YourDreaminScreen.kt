@@ -73,6 +73,8 @@ import com.shyan.dreamin.data.model.WhatsNew
 import com.shyan.dreamin.service.AudioFxManager
 import com.shyan.dreamin.service.EqualizerUiState
 import com.shyan.dreamin.service.PreBufferManager
+import com.shyan.dreamin.ui.components.CatCard
+import com.shyan.dreamin.ui.components.CatCardButton
 import com.shyan.dreamin.ui.components.DreaminCat
 import com.shyan.dreamin.ui.components.LocalBackupActions
 import com.shyan.dreamin.ui.components.SoundSettingsSheet
@@ -155,7 +157,7 @@ fun YourDreaminScreen(
                 Spacer(Modifier.height(4.dp))
                 state.needs.forEachIndexed { i, need ->
                     when (need) {
-                        is Need.Update -> NeedCard("Dreamin ${need.version} is out", "You have ${BuildConfig.VERSION_NAME}", "Get it", isFirst = i == 0, openReleasePage)
+                        is Need.Update -> CatCard("Dreamin ${need.version} is out. You have ${BuildConfig.VERSION_NAME}.", CatCardButton("Get it", onClick = openReleasePage), Modifier.padding(bottom = 8.dp))
                         Need.RunInBackground -> NeedCard("Your phone may stop the music", "When the screen is off", "Allow", isFirst = i == 0) { openBackgroundPlaybackSettings(context) }
                     }
                 }
@@ -169,7 +171,8 @@ fun YourDreaminScreen(
                 }
                 LinkRow(Icons.Outlined.Save, "Backup", backupDay(state.lastBackupAt)) { isBackupOpen = true }
             }
-            AboutDreamin { isNewsOpen = true }
+            // One cat is enough, so it leaves this place while it lies on the card.
+            AboutDreamin(hasCat = state.needs.none { it is Need.Update }) { isNewsOpen = true }
         }
     }
 
@@ -283,10 +286,10 @@ private fun LinkRow(icon: ImageVector, title: String, value: String, onClick: ()
 
 /** The cat sleeps under everything else, with the app's version. */
 @Composable
-private fun AboutDreamin(onOpenNews: () -> Unit) {
+private fun AboutDreamin(hasCat: Boolean, onOpenNews: () -> Unit) {
     val colors = LocalDreaminColors.current
     Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        DreaminCat(Modifier.width(CAT_WIDTH))
+        if (hasCat) DreaminCat(Modifier.width(CAT_WIDTH))
         Text(
             "Dreamin ${BuildConfig.VERSION_NAME}, made by Shyan",
             style = MaterialTheme.typography.bodySmall,

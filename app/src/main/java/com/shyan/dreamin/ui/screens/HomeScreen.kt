@@ -61,6 +61,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import com.shyan.dreamin.ui.components.CatCardButton
+import com.shyan.dreamin.ui.components.CatCard
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.filled.*
@@ -178,7 +181,12 @@ fun HomeScreen(
     homeLayoutOpen: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     updateVersion: String? = null,
     hasNews: Boolean = false,
-    onOpenYourDreamin: () -> Unit = {}
+    onOpenYourDreamin: () -> Unit = {},
+    isOnline: Boolean = true,
+    downloads: Int = 0,
+    onOpenDownloads: () -> Unit = {},
+    /** Whether Home's own card is in sight, which says all that the offline bar would say. */
+    onNotLoadedShown: (Boolean) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     val menu = LocalItemMenu.current
@@ -501,7 +509,11 @@ fun HomeScreen(
                                 lastSession = lastSession,
                                 onResumeLastSession = onResumeLastSession,
                                 layout = homeLayout,
-                                onEditHome = { showHomeLayout = true }
+                                onEditHome = { showHomeLayout = true },
+                                isOnline = isOnline,
+                                downloads = downloads,
+                                onOpenDownloads = onOpenDownloads,
+                                onNotLoadedShown = onNotLoadedShown
                             )
                         }
                     }
@@ -1855,7 +1867,11 @@ fun HomeFeedOnlyContent(
     lastSession: com.shyan.dreamin.data.local.UserPreferencesDataStore.LastSession?,
     onResumeLastSession: () -> Unit = {},
     layout: HomeLayout = HomeLayout(),
-    onEditHome: () -> Unit = {}
+    onEditHome: () -> Unit = {},
+    isOnline: Boolean = true,
+    downloads: Int = 0,
+    onOpenDownloads: () -> Unit = {},
+    onNotLoadedShown: (Boolean) -> Unit = {}
 ) {
     val colors = LocalDreaminColors.current
     val trendingTop = remember(trending) { trending.take(10) }
@@ -1885,6 +1901,7 @@ fun HomeFeedOnlyContent(
     }
     val sections = if (chosen.isEmpty() && showRest) layout.order.filter { it in filled } else chosen
 
+    TellWhenShown(listState, bottomPadding, onNotLoadedShown)
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(
@@ -1983,34 +2000,8 @@ fun HomeFeedOnlyContent(
                     ShimmerSongList(count = 7)
                 }
             } else {
-                
-                item(key = "home_empty_state", contentType = "EmptyState") {
-                    val colors = LocalDreaminColors.current
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                "Couldn't load songs",
-                                color = colors.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            TextButton(
-                                onClick = onRefresh,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = colors.primary
-                                )
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Retry")
-                            }
-                        }
-                    }
+                item(key = NOT_LOADED, contentType = "EmptyState") {
+                    NotLoaded(isOnline, downloads, onOpenDownloads, onRefresh)
                 }
             }
         }
@@ -2021,4 +2012,41 @@ fun HomeFeedOnlyContent(
 
         item(key = "home_bottom_spacer", contentType = "Spacer") { Spacer(modifier = Modifier.height(bottomPadding + 16.dp)) }
     }
+}
+
+private const val NOT_LOADED = "home_empty_state"
+
+/** What Home shows in place of songs when none came. */
+@Composable
+private fun NotLoaded(isOnline: Boolean, downloads: Int, onOpenDownloads: () -> Unit, onRetry: () -> Unit) {
+    val retry = CatCardButton("Retry", Icons.Default.Refresh, onRetry)
+    val toDownloads = CatCardButton("Your downloads", Icons.Outlined.Download, onOpenDownloads)
+    val canPlay = !isOnline && downloads > 0
+    CatCard(
+        words = notLoadedWords(isOnline, downloads),
+        button = if (canPlay) toDownloads else retry,
+        otherButton = if (canPlay) retry else null,
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
+}
+
+internal fun notLoadedWords(isOnline: Boolean, downloads: Int): String = when {
+    isOnline -> "Couldn't load songs. Try again in a moment."
+    downloads == 0 -> "No internet. Songs you download play without it."
+    downloads == 1 -> "No internet. You can play your 1 download."
+    else -> "No internet. You can play your $downloads downloads."
+}
+
+/** Tells whether the upper half of [NotLoaded] is above the bar at the bottom. */
+@Composable
+private fun TellWhenShown(list: LazyListState, bottomPadding: Dp, onShown: (Boolean) -> Unit) {
+    val covered by rememberUpdatedState(with(LocalDensity.current) { bottomPadding.roundToPx() })
+    val tell by rememberUpdatedState(onShown)
+    LaunchedEffect(list) {
+        snapshotFlow {
+            val page = list.layoutInfo
+            page.visibleItemsInfo.any { it.key == NOT_LOADED && it.offset + it.size / 2 < page.viewportEndOffset - covered }
+        }.collect { tell(it) }
+    }
+    DisposableEffect(Unit) { onDispose { tell(false) } }
 }

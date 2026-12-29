@@ -132,6 +132,7 @@ private fun MainAppScaffold(
     var openLibraryList by remember { mutableStateOf<LibraryList?>(null) }
     var openNight by remember { mutableStateOf<java.time.LocalDate?>(null) }
     var isYourDreaminOpen by remember { mutableStateOf(false) }
+    var isHomeNotLoadedShown by remember { mutableStateOf(false) }
     val homeLayoutOpen = rememberSaveable { mutableStateOf(false) }
     val litHeader = remember { LitHeader() }
     val colors = LocalDreaminColors.current
@@ -252,6 +253,16 @@ private fun MainAppScaffold(
     }
 
     androidx.compose.animation.SharedTransitionLayout {
+    val openDownloads = {
+        if (state.openPlaylistId != null) vm.closePlaylist()
+        if (state.selectedAlbum != null) vm.closeAlbum()
+        if (state.selectedArtistProfile != null) vm.closeArtistProfile()
+        onScreenChange(Screen.Library)
+        isYourDreaminOpen = false
+        openNight = null
+        openLibraryList = LibraryList.Downloads
+    }
+
     CompositionLocalProvider(
         com.shyan.dreamin.ui.components.LocalSharedTransitionScope provides this,
         LocalCreatePlaylistWithSong provides vm::createPlaylistWithSong,
@@ -266,6 +277,9 @@ private fun MainAppScaffold(
                 if (!messagesOnTop) com.shyan.dreamin.ui.components.DreaminSnackbarHost(snackbarHostState)
             },
             bottomBar = {
+                // Home's card already says that there is no internet, with the same way to the downloads.
+                val homeSaysIt = isHomeNotLoadedShown && currentScreen == Screen.Home && !isYourDreaminOpen &&
+                    state.openPlaylistId == null && state.selectedAlbum == null && state.selectedArtistProfile == null
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -273,21 +287,14 @@ private fun MainAppScaffold(
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to colors.background.copy(alpha = 0.3f), 0.9f to colors.background.copy(alpha = 0.9f)))
                 ) {
                     AnimatedVisibility(
-                        visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen,
+                        visible = !isOnline && !isNowPlayingOpen && !isRecognizeMusicOpen && !homeSaysIt,
                         enter = expandVertically(DreaminMotion.standard(), expandFrom = androidx.compose.ui.Alignment.Bottom) +
                             fadeIn(tween(DreaminMotion.DurationMedium)),
                         exit = shrinkVertically(DreaminMotion.standard(), shrinkTowards = androidx.compose.ui.Alignment.Bottom) +
                             fadeOut(tween(DreaminMotion.DurationShort))
                     ) {
                         com.shyan.dreamin.ui.components.OfflineBar(
-                            onOpenDownloads = {
-                                if (state.openPlaylistId != null) vm.closePlaylist()
-                                if (state.selectedAlbum != null) vm.closeAlbum()
-                                onScreenChange(Screen.Library)
-                                isYourDreaminOpen = false
-                                openNight = null
-                                openLibraryList = LibraryList.Downloads
-                            }
+                            onOpenDownloads = openDownloads
                         )
                     }
                     BottomBar(
@@ -444,7 +451,11 @@ private fun MainAppScaffold(
                             homeLayoutOpen           = homeLayoutOpen,
                             updateVersion            = state.updateVersion,
                             hasNews                  = hasNews(needs, state.seenNeeds, wasAskedToRun),
-                            onOpenYourDreamin        = { isYourDreaminOpen = true }
+                            onOpenYourDreamin        = { isYourDreaminOpen = true },
+                            isOnline                 = isOnline,
+                            downloads                = state.downloadedSongs.size,
+                            onOpenDownloads          = openDownloads,
+                            onNotLoadedShown         = { isHomeNotLoadedShown = it }
                         )
                         }
                     }
@@ -476,12 +487,7 @@ private fun MainAppScaffold(
                         onSaveName = vm::saveUserName,
                         onToggleLight = vm::toggleLightBackground,
                         onEditHome = { homeLayoutOpen.value = true },
-                        onOpenDownloads = {
-                            isYourDreaminOpen = false
-                            openNight = null
-                            openLibraryList = LibraryList.Downloads
-                            onScreenChange(Screen.Library)
-                        }
+                        onOpenDownloads = openDownloads
                     )
                 }
 

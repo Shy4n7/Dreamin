@@ -96,7 +96,6 @@ import coil.compose.AsyncImage
 import com.shyan.dreamin.data.model.PlaybackProgress
 import com.shyan.dreamin.data.model.PlaybackState
 import com.shyan.dreamin.data.model.Song
-import com.shyan.dreamin.ui.components.LocalAmbientMotionEnabled
 import com.shyan.dreamin.ui.components.SleepCat
 import com.shyan.dreamin.ui.components.steadyBarsPadding
 import com.shyan.dreamin.ui.theme.DreaminMotion
@@ -115,9 +114,6 @@ private const val SETTLE_MS = 1_500
 private const val SMALL_STEP = 0.01f
 private const val HOLD_MS = 450L
 private const val REPEAT_MS = 130L
-private const val BLINK_EVERY_MS = 6_500L
-private const val EYES_AT_START = 0.56f
-private const val EYES_AT_END = 0.05f
 private val CLOCK = 124.dp
 private val CLOCK_SIDEWAYS = 100.dp
 private val ButtonGround = Color(0xE61C1C2A)
@@ -134,9 +130,9 @@ data class SleepTimer(
 }
 
 /**
- * The bedside screen: the time, and the cat of the logo as the sleep timer. The tail grows round the cat
- * while the light behind it fades. Once it closes, the music stops, the cat sleeps, and the screen is let
- * go a little later. [onLightChange] tells how strong the light behind it should be.
+ * The bedside screen: the time, and the sleeping cat of the logo as the sleep timer. The tail grows round
+ * the cat while the light behind it fades. Once it closes, the music stops, and the screen is let go a
+ * little later. [onLightChange] tells how strong the light behind it should be.
  */
 @Composable
 fun SleepScreen(
@@ -205,7 +201,6 @@ fun SleepScreen(
         burnInShift(now).let { (x, y) -> if (rests) IntOffset(x, y) else IntOffset.Zero }, tween(SETTLE_MS), label = "sleep_shift"
     )
     val restBrightness = if (isDone) 0.34f else 0.80f - 0.36f * passed
-    val eyes = rememberEyes(if (isDone) 0f else EYES_AT_START + (EYES_AT_END - EYES_AT_START) * passed, blinks = !rests && !isDone)
     fun lit(rest: Float, full: Float = 1f) = rest + (full - rest) * awake.value
 
     val header: @Composable () -> Unit = {
@@ -241,7 +236,7 @@ fun SleepScreen(
     val cat: @Composable (Modifier) -> Unit = { modifier ->
         val total = if (timer.endMs != null && !isDone) timer.endMs - (timer.startMs ?: now) else 0L
         SleepCat(
-            passed = { tail.value }, eyesOpen = { eyes.value }, brightness = { lit(restBrightness) },
+            passed = { tail.value }, brightness = { lit(restBrightness) },
             dots = remember(total) { sleepDots(total) },
             modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)
         )
@@ -344,23 +339,6 @@ private fun rememberSettling(target: Float): State<Float> {
         if (abs(target - shown.value) < SMALL_STEP) shown.snapTo(target) else shown.animateTo(target, tween(SETTLE_MS, easing = FastOutSlowInEasing))
     }
     return shown.asState()
-}
-
-/** How far the eyes are open, with a blink now and then while someone is looking. */
-@Composable
-private fun rememberEyes(open: Float, blinks: Boolean): State<Float> {
-    val level = rememberSettling(open)
-    val lids = remember { Animatable(1f) }
-    val isAnimated = LocalAmbientMotionEnabled.current
-    LaunchedEffect(blinks, isAnimated) {
-        lids.snapTo(1f)
-        while (blinks && isAnimated) {
-            delay(BLINK_EVERY_MS)
-            lids.animateTo(0f, tween(90))
-            lids.animateTo(1f, tween(170))
-        }
-    }
-    return remember { derivedStateOf { level.value * lids.value } }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
