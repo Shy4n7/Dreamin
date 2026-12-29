@@ -101,6 +101,8 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
         const val OFFLINE_TO_BRING = "You're offline. Connect to the internet, then"
         const val REMOVED_SETTLE_MS = 600L
         const val OWN_SONGS_LISTED = 100
+        // Home shows four of these with different covers.
+        const val TOP_SONGS_FOR_HOME = 20
     }
 
     private val appVisible = MutableStateFlow(true)
@@ -352,7 +354,7 @@ class MusicPlayerViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun loadTopSongs() {
         viewModelScope.launch {
-            historyRepo.getTopSongs().distinctUntilChanged().collect { songs ->
+            historyRepo.getTopSongs(TOP_SONGS_FOR_HOME).distinctUntilChanged().collect { songs ->
                 _uiState.update { it.copy(topSongs = songs) }
                 // Throttle background poster resolution for top 5 top songs after initial render settles
                 delay(4000L)

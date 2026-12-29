@@ -20,14 +20,22 @@ data class HomeSongs(val last: List<Song>, val top: List<Song>) {
             return HomeSongs(last, if (top.size >= TOP) differentCovers(top).take(TOP) else emptyList())
         }
 
-        /** These covers have no names, so two songs of one album look the same: the second one moves to the end. */
+        /** These covers have no names, so songs that look the same go to the end: two of one film, or one song from two albums. */
         private fun differentCovers(songs: List<Song>): List<Song> {
             val seen = HashSet<String>()
             val (first, again) = songs.partition { song ->
-                val looks = listOf(song.displayArtworkUrl, song.album.trim().lowercase()).filter { it.isNotEmpty() }
+                val looks = listOf(song.displayArtworkUrl, filmOf(song), nameOf(song)).filter { it.isNotEmpty() }
                 looks.none { it in seen }.also { seen += looks }
             }
             return first + again
         }
+
+        /** "96" for a song called: Kaathalae (From "96"). Empty when nothing says which film it is from. */
+        private fun filmOf(song: Song): String =
+            (FILM.find(song.title) ?: FILM.find(song.album))?.let { "film " + it.groupValues[1].trim().lowercase() }.orEmpty()
+
+        private fun nameOf(song: Song): String = song.title.substringBefore('(').trim().lowercase()
+
+        private val FILM = Regex("""(?i)\bfrom\s+["“]([^"”]+)["”]""")
     }
 }
