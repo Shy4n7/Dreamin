@@ -200,7 +200,7 @@ class ItemMenuTest {
         shot("favourites-menu")
         tapText("Remove from favourites")
         assertTrue(device.wait(Until.gone(By.text("Loved Song")), 5_000))
-        see(By.text("No favourites yet"))
+        see(By.text("Tap the heart on songs you like."))
 
         dotsOf("Saved Song").click()
         see(By.text("Delete download"))

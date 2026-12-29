@@ -33,7 +33,13 @@ import androidx.compose.ui.unit.sp
 import com.shyan.dreamin.ui.theme.DreaminShapes
 import com.shyan.dreamin.ui.theme.LocalDreaminColors
 
-class CatCardButton(val text: String, val icon: ImageVector? = null, val onClick: () -> Unit)
+class CatCardButton(
+    val text: String,
+    val icon: ImageVector? = null,
+    val color: Color = Color.White,
+    val textColor: Color = Color(0xFF07070A),
+    val onClick: () -> Unit
+)
 
 /**
  * How the cat talks: a card with a few words and what to do about them, and the cat asleep on its edge.
@@ -41,7 +47,7 @@ class CatCardButton(val text: String, val icon: ImageVector? = null, val onClick
  * with the words, and its buttons go below each other when they don't fit side by side.
  */
 @Composable
-fun CatCard(words: String, button: CatCardButton, modifier: Modifier = Modifier, otherButton: CatCardButton? = null) {
+fun CatCard(words: String, button: CatCardButton? = null, modifier: Modifier = Modifier, otherButton: CatCardButton? = null) {
     val colors = LocalDreaminColors.current
     Box(modifier.fillMaxWidth()) {
         Column(
@@ -55,14 +61,14 @@ fun CatCard(words: String, button: CatCardButton, modifier: Modifier = Modifier,
                 .padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 16.dp)
         ) {
             Text(words, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp), fontWeight = FontWeight.SemiBold, color = Color.White)
-            FlowRow(
+            if (button != null) FlowRow(
                 Modifier.padding(top = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Button(
                     onClick = button.onClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = colors.background),
+                    colors = ButtonDefaults.buttonColors(containerColor = button.color, contentColor = button.textColor),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { ButtonWords(button) }
                 if (otherButton != null) {
